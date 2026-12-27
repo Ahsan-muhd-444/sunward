@@ -1,0 +1,60 @@
+.note {
+  display: none;
+}
+
+@media (orientation: portrait) and (pointer: coarse) and (max-width: 700px) {
+  .note {
+    position: fixed;
+    inset: 0;
+    z-index: 80;
+    display: grid;
+    place-content: center;
+    justify-items: center;
+    gap: 2.6rem;
+    background: radial-gradient(circle at 50% 42%, #123640, #040d10 70%);
+    font-size: 1.4rem;
+    pointer-events: auto;
+  }
+}
+
+.phone {
+  position: relative;
+  width: 6.4rem;
+  height: 11.6rem;
+  border: 0.32rem solid var(--bone);
+  border-radius: 1.1rem;
+  animation: turn 2.8s cubic-bezier(0.6, 0, 0.2, 1) infinite;
+}
+
+/* The half sun of the logo. It is the right way round once the phone lies on its side. */
+.phone::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 1.7rem;
+  height: 3.4rem;
+  margin: -1.7rem 0 0 -0.85rem;
+  border-radius: 0 1.7rem 1.7rem 0;
+  background: var(--solar);
+  transform: rotate(90deg);
+}
+
+@keyframes turn {
+  0%,
+  20% {
+    transform: none;
+  }
+
+  60%,
+  100% {
+    transform: rotate(-90deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .phone {
+    animation: none;
+    transform: rotate(-90deg);
+  }
+}

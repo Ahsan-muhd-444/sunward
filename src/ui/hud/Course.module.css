@@ -1,0 +1,95 @@
+.course {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 38em;
+  margin-left: -19em;
+  /* A long score needs 21em on the left. Before the two would touch, this gets smaller. */
+  font-size: min(1em, calc((100cqw - 42em) / 38));
+  text-align: center;
+  transition:
+    opacity 0.45s,
+    transform 0.55s var(--out);
+}
+
+.goal {
+  position: absolute;
+  width: 0.75em;
+  height: 0.75em;
+  margin: -0.375em;
+  border: 0.1em solid rgb(242 230 206 / 0.6);
+  border-radius: 50%;
+  background: rgb(4 13 16 / 0.6);
+}
+
+.goal[data-on] {
+  background: var(--red);
+  border-color: var(--red);
+}
+
+.count {
+  padding-top: 0.5em;
+  font-family: var(--display);
+  font-size: 1.8em;
+  font-weight: 800;
+  line-height: 1;
+  text-shadow: 0 0 0.5em var(--ink-0);
+}
+
+/* The bar grows out of its middle. Stretching a finished picture is cheap, cutting it is not. */
+.boss > canvas {
+  animation: open 0.7s var(--out) both;
+}
+
+.boss > .name {
+  animation: appear 0.45s 0.2s both;
+}
+
+@keyframes open {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+
+.name {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 0.6em;
+  margin-top: 0.15em;
+  font-family: var(--display);
+  font-size: 1.55em;
+  font-weight: 800;
+  line-height: 1;
+  text-shadow: 0 0 0.5em var(--ink-0);
+}
+
+.phases {
+  display: flex;
+  gap: 0.2em;
+}
+
+.phases i {
+  width: 0.62em;
+  height: 0.42em;
+  border-radius: 0.06em 1em 1em 0.06em;
+  background: rgb(242 230 206 / 0.24);
+}
+
+.phases i[data-on] {
+  background: linear-gradient(90deg, #ff2446, #ff7a45);
+}
+
+/* In a narrow window the score gets the whole first row. */
+@container (width <= 72em) {
+  .course {
+    top: 3.4em;
+    font-size: 1em;
+  }
+}

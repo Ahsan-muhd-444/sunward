@@ -1,0 +1,76 @@
+.hud {
+  position: fixed;
+  inset: 0;
+  font-size: var(--em);
+  overflow: hidden;
+  contain: strict;
+  /* Inside the display, 1em also contains the size that the player has chosen in the settings. */
+  container-type: size;
+  transition: opacity 0.2s;
+}
+
+.hud[data-hidden] {
+  opacity: 0;
+}
+
+/* Black bars while the player only watches. */
+.film::before,
+.film::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: var(--bar);
+  background: #000;
+  transition: transform 0.7s cubic-bezier(0.6, 0, 0.2, 1);
+}
+
+.film::before {
+  top: 0;
+  transform: translateY(-101%);
+}
+
+.film::after {
+  bottom: 0;
+  transform: translateY(101%);
+}
+
+.film[data-on]::before,
+.film[data-on]::after {
+  transform: none;
+}
+
+/* The instruments slide out to their corners when they are not needed. */
+.instruments {
+  position: absolute;
+  inset: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
+}
+
+.instruments:not([data-shown]) > * {
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 0.45s,
+    transform 0.55s,
+    visibility 0s 0.55s;
+}
+
+.instruments:not([data-shown]) > :nth-child(1) {
+  transform: translate(-3em, -3em);
+}
+
+.instruments:not([data-shown]) > :nth-child(2) {
+  transform: translateY(-4em);
+}
+
+.instruments:not([data-shown]) > :nth-child(3) {
+  transform: translate(3em, -3em);
+}
+
+.instruments:not([data-shown]) > :nth-child(4) {
+  transform: translate(-3em, 3em);
+}
+
+.instruments:not([data-shown]) > :nth-child(5) {
+  transform: translate(3em, 3em);
+}

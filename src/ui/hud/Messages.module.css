@@ -1,0 +1,391 @@
+/* ------------------------------------------------------------ pickups */
+
+.notes {
+  position: absolute;
+  right: 1.5em;
+  bottom: 15.2em;
+  display: grid;
+  justify-items: end;
+  gap: 0.6em;
+  text-shadow: 0 0 0.5em rgb(4 13 16 / 0.95);
+}
+
+/* Touch screens have the button for Overdrive there. The notes go to its left, and on an upright tablet above it. */
+:global([data-device='touch']) .notes {
+  right: 11.2em;
+  bottom: 19.2em;
+}
+
+@container (aspect-ratio < 1) {
+  :global([data-device='touch']) .notes {
+    right: 1.5em;
+    bottom: 23.2em;
+  }
+}
+
+/* There can be four at once. A small phone with large text has room for fewer, so the oldest ones give way. */
+@container (height <= 37.8em) {
+  :global([data-device='touch']) .notes li:nth-last-child(n + 4) {
+    display: none;
+  }
+}
+
+@container (height <= 34.3em) {
+  :global([data-device='touch']) .notes li:nth-last-child(n + 3) {
+    display: none;
+  }
+}
+
+@container (height <= 30.8em) {
+  :global([data-device='touch']) .notes li:nth-last-child(n + 2) {
+    display: none;
+  }
+}
+
+.notes li {
+  display: flex;
+  align-items: center;
+  gap: 0.7em;
+  text-align: right;
+  animation: note 2.6s both;
+}
+
+.notes b {
+  display: block;
+  font-family: var(--display);
+  font-size: 1.45em;
+  font-weight: 800;
+  line-height: 1.05;
+}
+
+.notes span {
+  font-size: 1em;
+  color: var(--bone);
+}
+
+.notes li[data-tone='mint'] {
+  color: var(--mint);
+}
+
+.notes li[data-tone='gold'] {
+  color: var(--sun-1);
+}
+
+.notes li[data-tone='red'] {
+  color: var(--red);
+}
+
+@keyframes note {
+  0% {
+    opacity: 0;
+    transform: translateX(2em);
+    animation-timing-function: cubic-bezier(0.16, 0.84, 0.3, 1);
+  }
+  10%,
+  86% {
+    opacity: 1;
+    transform: none;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+/* ------------------------------------------------------------ titles */
+
+/* The window and its content move against each other. Both only need a transform. */
+.wipe {
+  width: fit-content;
+  overflow: hidden;
+  animation: window 0.7s var(--out) both;
+}
+
+.wipe > div {
+  animation: content 0.7s var(--out) both;
+}
+
+.wipe[data-from='left'],
+.wipe[data-from='right'] > div {
+  --side: -100%;
+}
+
+.wipe[data-from='right'],
+.wipe[data-from='left'] > div {
+  --side: 100%;
+}
+
+@keyframes window {
+  from {
+    transform: translateX(var(--side));
+  }
+}
+
+@keyframes content {
+  from {
+    transform: translateX(var(--side));
+  }
+}
+
+.title {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(24% - 2em);
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  /* Keeps the words readable in front of a bright planet. Half as high as the box, so it has no edge. */
+  background: radial-gradient(34em 50% at 50% 50%, rgb(4 13 16 / 0.62), rgb(4 13 16 / 0.32) 55%, transparent);
+  animation: title 3.2s both;
+}
+
+/* The words light up from the side of the sun, like the name of the game. */
+.title .wipe > div {
+  display: grid;
+  justify-items: center;
+  gap: 0.4em;
+  padding: 2.6em 2em;
+}
+
+.title strong {
+  font-family: var(--display);
+  font-size: min(9em, 17cqw);
+  font-weight: 900;
+  line-height: 0.95;
+  background: linear-gradient(92deg, #a9e3e6 8%, #dfeadb 34%, #ffe0a0 60%, #ffab4e 92%);
+  background-clip: text;
+  -webkit-background-clip: text;
+  color: transparent;
+}
+
+.title span {
+  font-size: 1.5em;
+  text-shadow: 0 0 0.6em var(--ink-0);
+}
+
+.title[data-small] {
+  top: calc(15% - 2em);
+  background: radial-gradient(20em 50% at 50% 50%, rgb(4 13 16 / 0.62), rgb(4 13 16 / 0.32) 55%, transparent);
+  animation-duration: 2.6s;
+}
+
+.title[data-small] strong {
+  font-size: 4em;
+}
+
+.title[data-small] span {
+  font-size: 1.15em;
+}
+
+@keyframes title {
+  0% {
+    opacity: 0;
+    transform: translateX(1.5em);
+    animation-timing-function: cubic-bezier(0.16, 0.84, 0.3, 1);
+  }
+  22%,
+  84% {
+    opacity: 1;
+    transform: none;
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(-0.6em);
+  }
+}
+
+/* ------------------------------------------------------------ boss */
+
+.entrance {
+  position: absolute;
+  left: var(--safe-left);
+  bottom: calc(13% - 2.6em);
+  display: grid;
+  padding: 2.6em 4.2em;
+  background: radial-gradient(closest-side, rgb(4 13 16 / 0.6), rgb(4 13 16 / 0.32) 55%, transparent);
+  animation: leave 4.5s both;
+}
+
+.entrance .wipe {
+  animation-delay: 0.8s;
+}
+
+.entrance .wipe > div {
+  padding: 0.2em 0.8em;
+  animation-delay: 0.8s;
+}
+
+.entrance .wipe:last-child,
+.entrance .wipe:last-child > div {
+  animation-delay: 1.05s;
+}
+
+@keyframes leave {
+  0%,
+  88% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+.entrance strong {
+  display: block;
+  font-family: var(--display);
+  font-size: min(11em, 13.5cqw);
+  font-weight: 900;
+  line-height: 0.86;
+  background: linear-gradient(92deg, #ff2446, #ff7a45 70%, #ffd98a);
+  background-clip: text;
+  -webkit-background-clip: text;
+  color: transparent;
+}
+
+.entrance span {
+  padding-left: 0.2em;
+  font-size: 1.7em;
+  text-shadow: 0 0 0.6em var(--ink-0);
+}
+
+.warning {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+/* Only a narrow strip of each huge circle is ever painted. */
+.warning i {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 9em;
+  --rim: calc(75vh + 0.18em);
+  background: radial-gradient(
+    circle at calc(3.2em - 75vh) 50%,
+    transparent calc(75vh - 0.08em),
+    var(--red) 75vh,
+    var(--red) var(--rim),
+    rgb(255 36 70 / 0.5) calc(var(--rim) + 0.12em),
+    rgb(255 36 70 / 0.2) calc(75vh + 1.8em),
+    transparent calc(75vh + 4.6em)
+  );
+  animation: siren 1.15s ease-in-out infinite;
+}
+
+.warning i:nth-child(2) {
+  left: auto;
+  right: 0;
+  scale: -1 1;
+}
+
+.warning strong {
+  position: absolute;
+  top: 17%;
+  left: 0;
+  right: 0;
+  text-align: center;
+  font-family: var(--display);
+  font-size: 3.4em;
+  font-weight: 860;
+  line-height: 1;
+  color: var(--red);
+  text-shadow: 0 0 0.5em var(--ink-0);
+  animation: siren 1.15s ease-in-out infinite;
+}
+
+@keyframes siren {
+  0%,
+  100% {
+    opacity: 0.15;
+  }
+  45% {
+    opacity: 1;
+  }
+}
+
+/* ------------------------------------------------------------ first flight */
+
+.hint {
+  position: absolute;
+  left: 50%;
+  bottom: 2.4%;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  align-content: flex-start;
+  gap: 0.35em;
+  width: max-content;
+  /* Between the gauges. A key with a long name may need a second line, and that goes below the first one. */
+  max-width: calc(100cqw - 23 * var(--em));
+  height: 1.5em;
+  font-size: 1.5em;
+  white-space: nowrap;
+  text-shadow: 0 0 0.5em var(--ink-0);
+  transform: translateX(-50%);
+  transition: opacity 0.25s;
+  animation: hint 0.4s var(--out);
+}
+
+/* The ship is behind it, see useStepBack.ts. Weak, so that a hint that is done still disappears. */
+.hint:where([data-back]) {
+  opacity: 0.4;
+}
+
+.hint kbd + span {
+  margin-left: 0.4em;
+}
+
+.hint[data-done] {
+  color: var(--mint);
+  opacity: 0;
+  transition: opacity 0.4s 0.45s;
+}
+
+.hint[data-done] kbd {
+  color: var(--ink);
+  background: var(--mint);
+}
+
+@keyframes hint {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 0.8em);
+  }
+}
+
+/* Less room between the two lower corners. It moves up to where they get narrower, but stays below the radio. */
+@container (width <= 64em) and (aspect-ratio < 3/2) {
+  .hint {
+    bottom: min(8.6em, 17cqh);
+  }
+}
+
+@container (width <= 50em) and (aspect-ratio < 3/2) {
+  .hint {
+    bottom: min(10em, 17cqh);
+    font-size: 2.7cqw;
+  }
+}
+
+/*
+ * An upright tablet has the buttons for the right thumb as well. They start 18.5 em from the right, and the left corner
+ * takes 9 em. The hint goes into the middle between them. The longest one is 13 times as wide as its own letters are
+ * high, and it needs some air at both ends.
+ */
+@container (width <= 64em) and (aspect-ratio < 1) {
+  :global([data-device='touch']) .hint {
+    left: calc(50% - 4.7 * var(--em));
+    bottom: calc(10.4 * var(--em));
+    font-size: min(1.5em, (100cqw - 28em) / 13.6);
+  }
+}
+
+/* The wider the window, the lower the ship stands in it, and the hint has to stay below that too. */
+@container (width <= 64em) and (6/5 <= aspect-ratio < 3/2) {
+  .hint {
+    bottom: calc(18cqh - 1.5em);
+  }
+}

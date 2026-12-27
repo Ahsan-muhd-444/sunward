@@ -1,0 +1,33 @@
+.corner {
+  position: absolute;
+  right: max(2rem, calc(var(--safe-right) + 0.7rem));
+  bottom: max(1.7rem, var(--safe-bottom));
+  display: flex;
+  gap: 0.5rem;
+}
+
+.corner button {
+  display: grid;
+  place-items: center;
+  width: 2.7rem;
+  height: 2.7rem;
+  border-radius: 50%;
+  color: var(--dim);
+  background: rgb(6 20 24 / 0.55);
+  transition:
+    color 0.15s,
+    background 0.15s;
+}
+
+.corner svg {
+  width: 1.35rem;
+  height: 1.35rem;
+  fill: currentcolor;
+}
+
+@media (hover: hover) {
+  .corner button:hover {
+    color: var(--ink);
+    background: var(--sun-1);
+  }
+}

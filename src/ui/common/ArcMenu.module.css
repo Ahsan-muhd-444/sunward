@@ -1,0 +1,106 @@
+@property --at {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 0;
+}
+
+.menu {
+  --r: 30rem;
+  --step: 6.6deg;
+  position: relative;
+  height: calc(var(--n) * 3.45rem);
+  width: 26rem;
+  transition: --at 0.32s var(--out);
+}
+
+.orbit {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  width: calc(var(--r) * 2);
+  height: calc(var(--r) * 2);
+  margin: calc(var(--r) * -1) 0 0 calc(var(--r) * -2);
+  border-radius: 50%;
+  border: 0.1rem solid rgb(181 232 234 / 0.42);
+  /* Only the part next to the entries is visible. */
+  mask-image: radial-gradient(circle calc(var(--n) * 2.3rem) at 100% 50%, #000 55%, transparent);
+  pointer-events: none;
+}
+
+.planet {
+  --a: calc((var(--at) - (var(--n) - 1) / 2) * var(--step));
+  position: absolute;
+  top: calc(50% + sin(var(--a)) * var(--r));
+  left: calc((cos(var(--a)) - 1) * var(--r));
+  width: 1.1rem;
+  height: 1.1rem;
+  margin: -0.55rem 0 0 -0.58rem;
+  border-radius: 50%;
+  background: radial-gradient(circle at 68% 34%, #fff3d6, var(--sun-1) 30%, var(--sun-2) 62%, var(--sun-3));
+  box-shadow:
+    0 0 0 0.32rem rgb(6 20 24 / 0.75),
+    0 0 1.6rem 0.4rem rgb(255 154 61 / 0.6);
+  pointer-events: none;
+}
+
+.item {
+  --a: calc((var(--i) - (var(--n) - 1) / 2) * var(--step));
+  position: absolute;
+  top: calc(50% + sin(var(--a)) * var(--r));
+  left: calc((cos(var(--a)) - 1) * var(--r) + 1.5rem);
+  transform: translateY(-52%);
+  display: flex;
+  align-items: baseline;
+  gap: 1rem;
+  padding: 0.35rem 1.2rem 0.45rem 0.4rem;
+  white-space: nowrap;
+  /* The planet and the colour already show where the focus is. */
+  outline: none !important;
+}
+
+.label {
+  font-family: var(--display);
+  font-size: 2.25rem;
+  font-weight: 600;
+  line-height: 1.05;
+  color: rgb(242 230 206 / 0.78);
+  text-shadow: 0 0.05rem 1rem rgb(4 13 16 / 0.8);
+  transform-origin: 0 60%;
+  transition:
+    transform 0.28s var(--out),
+    color 0.2s,
+    font-weight 0.28s var(--out);
+}
+
+.item[data-on] .label {
+  color: var(--sun-1);
+  font-weight: 860;
+  transform: translateX(0.5rem) scale(1.12);
+}
+
+.hint {
+  font-size: 0.92rem;
+  color: var(--dim);
+  opacity: 0;
+  transform: translateX(-0.4rem);
+  transition:
+    opacity 0.2s,
+    transform 0.28s var(--out);
+  text-shadow: 0 0 0.8rem var(--ink-0);
+}
+
+.item[data-on] .hint {
+  opacity: 1;
+  transform: translateX(1.2rem);
+}
+
+@container (height <= 45.3rem) {
+  .menu {
+    --step: 5.6deg;
+    height: calc(var(--n) * 2.9rem);
+  }
+
+  .label {
+    font-size: 2rem;
+  }
+}

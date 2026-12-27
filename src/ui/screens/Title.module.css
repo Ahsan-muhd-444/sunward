@@ -1,0 +1,56 @@
+.screen {
+  position: fixed;
+  inset: 0;
+  background:
+    linear-gradient(90deg, rgb(4 13 16 / 0.86) 0%, rgb(4 13 16 / 0.62) 26%, rgb(4 13 16 / 0.12) 52%, transparent 66%),
+    linear-gradient(0deg, rgb(4 13 16 / 0.5), transparent 26%);
+  animation: appear 0.5s both;
+}
+
+.name {
+  position: absolute;
+  left: 7.2rem;
+  top: 15%;
+}
+
+.menu {
+  position: absolute;
+  left: 9rem;
+  top: 38%;
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+
+@container (height <= 45.3rem) {
+  .name {
+    zoom: 0.68;
+    left: max(4.5rem, calc(var(--left) / 0.68));
+    top: 9%;
+  }
+
+  .menu {
+    left: max(6rem, calc(var(--safe-left) + 2rem));
+    top: 34%;
+  }
+}
+
+.author {
+  position: absolute;
+  left: max(3.2rem, var(--left));
+  bottom: max(2.2rem, var(--safe-bottom));
+  color: var(--dim);
+}
+
+/* On a phone the menu needs the whole height. There the name stands next to the two round buttons. */
+@container (height <= 31rem) {
+  .author {
+    left: auto;
+    right: calc(max(2rem, var(--safe-right) + 0.7rem) + 7.1rem);
+    bottom: max(1.7rem, var(--safe-bottom));
+    line-height: 2.7rem;
+  }
+}

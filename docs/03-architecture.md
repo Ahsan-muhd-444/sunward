@@ -1,0 +1,162 @@
+# Sunward: how it is built
+
+How the code is organised, and why. It is worth reading before you change something.
+
+## The main idea
+
+The rules of the game do not know that there is a screen. They run on their own, 120 times per
+second, and write down what happened: this ship was hit, that rock broke. Everything you see and hear
+listens to that list.
+
+```mermaid
+flowchart LR
+  input[Keyboard, mouse, gamepad, touch] --> sim
+  sim["src/sim<br/>rules of the game"] -- "list of events<br/>(kill, hit, dash, ...)" --> render["src/render<br/>3D picture"]
+  sim --> audio["src/audio<br/>music and sounds"]
+  sim --> hud["src/game + src/ui<br/>display, records, awards"]
+  content["src/content<br/>ships, enemies, sectors, texts"] --> sim
+```
+
+This has two advantages. The rules can be tested without a browser, and then a whole sector takes less than
+half a second. And every flight can be repeated, because all random numbers come from one seed. The same seed
+with the same keys always gives the same flight, so when a test finds a bug I can look at it again.
+
+## Folders
+
+| Folder | What is inside |
+|---|---|
+| `src/core` | Small helpers: maths, random numbers, object pools, scripts that can wait |
+| `src/content` | Data: ships, weapons, enemies, flight paths, sectors, story texts, icons |
+| `src/sim` | The rules: player, enemies, shots, collisions, bosses, score. No graphics, no DOM |
+| `src/game` | Glue: the main loop, input, saves, settings, records, awards, the ending |
+| `src/render` | The 3D picture: models, skies, effects, camera, picture size control |
+| `src/audio` | The synthesizer, the 14 songs and the recipes for the 54 sounds |
+| `src/ui` | Menus and flight display in React |
+| `src/lab` | A page for looking at one model or effect alone (`lab.html`) |
+| `tests`, `e2e` | Unit tests and browser tests |
+| `tools` | Scripts that measure speed, balance and loudness, and take pictures |
+
+## What happens in one picture
+
+1. `game/engine.ts` gets called by the browser and reads the input.
+2. `game/clock.ts` works out how many steps of 1/120 second have passed and runs `sim/world.ts`
+   that many times. In slow motion it runs fewer.
+3. The events of these steps go to the picture, the sound and the display.
+4. `render/gameView.ts` moves all models. It draws them *between* the last two steps, so the
+   movement is even on a 60 Hz screen and on a 144 Hz screen.
+5. `render/stage.ts` draws the sky, then the scene, then glow, light shafts, bent space and colours.
+
+## How sectors and bosses are written
+
+A sector is a script that can wait. It reads almost like a list:
+
+```ts
+yield* d.squad('mite', 'swoop', 6);
+yield d.cleared(8);
+yield* d.boss('harrow');
+```
+
+`yield` means "go on when this is done". The bosses in `src/sim/bosses` work the same way, so even an
+attack that takes ten seconds is only a few lines that you read from top to bottom.
+
+## Where the graphics come from
+
+The models are put together in code from cross-sections and simple shapes (`render/models`).
+`render/kit.ts` merges a whole ship into one mesh, and `render/materials/hull.ts` paints panel lines and
+dirt on it. When a ship gets hit, the same material shows soot and glowing cracks.
+
+Skies and planets are noise, which means random numbers that are smoothed until they look like clouds or
+rock. The game paints them once into a texture while it loads, so even a very detailed sky costs almost
+nothing during the flight. Explosions are different: they are small clouds of fire that the graphics card
+calculates for every pixel, every time.
+
+The ships in the menus are photos of the real models. To take them again, run `npm run dev` and then
+`node tools/portraits.ts`.
+
+## How it stays smooth
+
+This was the hardest part. Everything in this table fixed something I could measure:
+
+| Problem | What helped |
+|---|---|
+| Creating and deleting thousands of shots makes the browser clean up in the middle of a fight | All shots, enemies and sparks come from pools that are filled at the start |
+| Hundreds of ships and rocks mean hundreds of draw calls | One call per kind (instancing) |
+| Weaker graphics chips cannot draw every pixel of a full screen | `render/adaptive.ts` changes the size of the 3D picture a little, many times per minute. Text and menus stay sharp |
+| The first explosion stuttered because its shader was built at that moment | `render/warmUp.ts` draws one of everything behind the loading screen |
+| Building these shaders one after the other made the loading screen slow | `render/gl/ahead.ts` first asks the browser for all of them together. It builds them side by side on all cores, and the first visit became more than two seconds shorter |
+| Menus stopped for up to 0.17 seconds when they opened for the first time | Chrome builds small programs of its own for every new kind of button, blur or moving text. `ui/hud/Rehearsal.tsx` shows all screens once, hidden behind the loading screen |
+| Animated widths, shadows and filters make the browser paint again and again | Everything in the display moves with `transform` and `opacity` only |
+| React is too slow for 144 updates per second | Bars and numbers read the mutable `live` object once per picture. React only hears about slow changes like a new weapon |
+
+The numbers are in [04-testing.md](04-testing.md).
+
+## Windows of every shape
+
+Everything in the menus is measured in text sizes (`rem`). A column is 30 of them wide, a gap is 2. The text
+grows and shrinks with the window, so a small laptop and a big monitor show the same page.
+
+Then I opened the game in half of my screen. Text must stay readable, so at some point it stops shrinking, and
+from there on things ran into each other. My first rules asked for the shape of the window. That did not help,
+because a small window and a tablet can have the same shape. Now every rule asks how many text sizes fit:
+
+```css
+@container (width <= 90rem) {
+  /* two columns instead of three */
+}
+```
+
+The hangar works in a similar way. The style sheet says which part of the window is free, and `HangarScene.fit`
+in `src/game/menuScenes.ts` moves the camera until the whole ship is in it, from whatever side you look. On phones
+the menus also stay away from the round corners and from the hole for the front camera.
+
+![The hangar on an upright tablet, on the same tablet turned to its side, and on a phone](images/windows.webp)
+
+Some pages are longer than a phone is high. `ui/common/useMore.ts` finds that out, and an arrow at the lower edge
+shows that the page goes on. You can move it with a finger, the wheel, the arrow keys or the gamepad.
+
+The display in flight has a text size of its own, `--em` in `ui/styles/base.css`. It follows the setting "Size of the
+display". On phones the setting changes less, because the text there is already close to the smallest size one can
+read.
+
+During a flight there is one thing the display must never hide, and that is the ship. `ui/hud/useStepBack.ts` calculates
+in every picture where the ship is in the window. If a gauge, a button, a message or the card of a new achievement is in
+front of it, that part turns see-through until the ship is gone.
+
+## When the graphics card is reset
+
+A driver update can take the graphics card away from the browser for a moment. So can a laptop that wakes up,
+or a phone that needs the memory for another app. Everything the game had put on the card is gone then: the
+shaders, the models and the painted skies.
+
+`game/engine.ts` notices it and stops drawing. The flight pauses, a short note explains what happened, and the
+game prepares everything again in the same way as on the loading screen. Since the rules never needed the
+card, the fight goes on exactly where it stopped. It takes about two seconds on my laptop. If the browser does
+not give the card back at all, the note offers to load the page again.
+
+## Sound
+
+`src/audio/synth` is a small synthesizer. It runs on the audio thread of the browser, so the music
+keeps playing even if the picture has to wait. A song is a list of sections with chords, a bass line and a
+melody. Each instrument has a "heat" at which it joins in: when the fight gets wild, drums and
+lead come in, and when it calms down they leave again.
+
+The sounds are calculated once while loading, in a worker. Shots and explosions get a slightly
+different pitch each time, and you hear them from the side where they happen. If a browser has no audio
+thread or no workers, the same code runs on the main thread.
+
+## Saves
+
+Progress, settings and records are kept in the `localStorage` of the browser, under names that begin
+with `sunward:`. The game checks everything it reads. If a save is damaged, it repairs what it can and
+goes on.
+
+## Where to change things
+
+| I want to ... | Go to |
+|---|---|
+| put my name on the title screen and in the credits | `src/content/credits.ts` |
+| change how strong a ship, weapon or enemy is | `ships.ts`, `weapons.ts` and `enemies.ts` in `src/content` |
+| write a new wave or a sector | `src/content/sectors.ts` |
+| add an enemy | `src/sim/types.ts` (its name), `src/content/enemies.ts` (its values), `src/sim/enemies.ts` (what it does), `src/render/models/enemyShips.ts` (how it looks) |
+| change the story | `src/content/story.ts` |
+| write a song | `src/audio/songs` |

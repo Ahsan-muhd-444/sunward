@@ -1,0 +1,187 @@
+.screen {
+  position: fixed;
+  inset: 0;
+  background: linear-gradient(100deg, rgb(4 13 16 / 0.93), rgb(4 13 16 / 0.84) 60%, rgb(36 20 10 / 0.8));
+  backdrop-filter: blur(0.5rem);
+  animation: appear 0.3s both;
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+
+.columns {
+  position: absolute;
+  inset: calc(6.6rem + var(--safe-top)) 0 0;
+  padding: 0.6rem var(--right) calc(2rem + var(--safe-bottom)) var(--left);
+  display: grid;
+  grid-template-columns: 29rem 19rem minmax(0, 1fr);
+  gap: 2rem 4.4rem;
+  overflow-y: auto;
+  pointer-events: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--ink-4) transparent;
+}
+
+.columns h2 {
+  margin-bottom: 1.2rem;
+  font-size: 2rem;
+  color: var(--sun-1);
+}
+
+.columns h2 small {
+  margin-left: 0.5rem;
+  font-family: var(--text);
+  font-size: 1rem;
+  font-weight: 400;
+  color: var(--dim);
+}
+
+.empty {
+  display: grid;
+  justify-items: start;
+  gap: 1.3rem;
+  color: var(--dim);
+}
+
+.scores {
+  display: grid;
+  gap: 0.2rem;
+}
+
+.scores li {
+  display: grid;
+  grid-template-columns: 1.7rem 8.6rem 1fr 1.6rem;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 3.6rem;
+  padding-right: 0.7rem;
+  background: linear-gradient(90deg, transparent, rgb(18 54 64 / 0.55));
+  border-radius: 0.2rem 3rem 3rem 0.2rem;
+}
+
+.scores b {
+  font-weight: 400;
+  font-size: 1.5rem;
+  color: var(--bone);
+}
+
+.scores li:first-child b {
+  color: var(--sun-1);
+}
+
+.place {
+  color: var(--faint);
+}
+
+.where {
+  line-height: 1.25;
+}
+
+.where small {
+  display: block;
+  font-size: var(--small);
+  color: var(--faint);
+}
+
+.letter {
+  font-family: var(--display);
+  font-size: 1.8rem;
+  font-weight: 900;
+  color: var(--sun-2);
+}
+
+.facts {
+  display: grid;
+  gap: 1.05rem;
+}
+
+.facts dt {
+  font-size: 0.95rem;
+  line-height: 1.2;
+  color: var(--dim);
+}
+
+.facts dd {
+  font-size: 1.7rem;
+  line-height: 1.25;
+}
+
+.awards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(17.5rem, 1fr));
+  gap: 1rem 1.6rem;
+}
+
+.awards li {
+  display: flex;
+  align-items: center;
+  gap: 0.95rem;
+  color: var(--faint);
+}
+
+.awards i {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 3.5rem;
+  height: 3.5rem;
+  border-radius: 50%;
+  background: rgb(4 13 16 / 0.7);
+  box-shadow: inset 0 0 0 0.1rem var(--ink-4);
+}
+
+.awards b {
+  display: block;
+  font-family: var(--display);
+  font-size: 1.3rem;
+  font-weight: 700;
+  line-height: 1.15;
+  color: var(--dim);
+}
+
+.awards span {
+  display: block;
+  font-size: max(0.88rem, var(--small));
+  line-height: 1.32;
+}
+
+/* An eclipse for what is still missing, the sun for what is done. */
+.awards li[data-on] i {
+  color: var(--ink);
+  background: radial-gradient(circle at 66% 32%, #fff3d6, var(--sun-1) 38%, var(--sun-2) 78%, var(--sun-3));
+  box-shadow: 0 0 1.5rem rgb(255 154 61 / 0.45);
+}
+
+.awards li[data-on] b {
+  color: var(--bone);
+}
+
+.awards li[data-on] span {
+  color: var(--dim);
+}
+
+@container (height <= 45.3rem) {
+  .columns {
+    top: calc(4.6rem + var(--safe-top));
+  }
+}
+
+@container (width <= 96rem) {
+  .columns {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .columns section:last-child {
+    grid-column: span 2;
+  }
+}
+
+@container (width <= 62rem) {
+  .columns {
+    grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr);
+    column-gap: 2.6rem;
+  }
+}

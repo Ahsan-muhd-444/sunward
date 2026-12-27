@@ -1,0 +1,222 @@
+import { patch } from '../synth/voice';
+
+/** The band. Songs pick from here and adjust what they need. */
+
+/** Wide, slow strings. */
+export const pad = patch({
+  wave: 'saw',
+  unison: 6,
+  detune: 24,
+  width: 1,
+  attack: 0.7,
+  decay: 1.2,
+  sustain: 0.85,
+  release: 1.5,
+  cutoff: 820,
+  follow: 0.25,
+  resonance: 0.7,
+  heat: 1.1,
+  gain: 0.085,
+  reverb: 0.42,
+  duck: 0.4,
+});
+
+/** Warmer, closer to voices. */
+export const choir = patch({
+  wave: 'reed',
+  unison: 6,
+  detune: 20,
+  width: 1,
+  attack: 0.45,
+  decay: 1,
+  sustain: 0.9,
+  release: 1.3,
+  cutoff: 1300,
+  follow: 0.3,
+  resonance: 0.8,
+  vibrato: 7,
+  vibratoRate: 4.6,
+  heat: 0.9,
+  gain: 0.1,
+  reverb: 0.5,
+  duck: 0.35,
+});
+
+/** Frozen glass. */
+export const glass = patch({
+  wave: 'sine',
+  bell: [3, 1.5, 0.16],
+  unison: 2,
+  detune: 9,
+  width: 0.9,
+  attack: 0.002,
+  decay: 0.42,
+  sustain: 0.04,
+  release: 0.32,
+  cutoff: 5200,
+  follow: 0.3,
+  heat: 0.7,
+  gain: 0.105,
+  reverb: 0.34,
+  delay: 0.42,
+  duck: 0.15,
+});
+
+/** Short synth notes for fast runs. */
+export const pluck = patch({
+  wave: 'saw',
+  unison: 3,
+  detune: 14,
+  width: 0.8,
+  attack: 0.002,
+  decay: 0.17,
+  sustain: 0.05,
+  release: 0.12,
+  cutoff: 900,
+  follow: 0.5,
+  sweep: 2.4,
+  sweepTime: 0.16,
+  resonance: 1.5,
+  heat: 1.1,
+  gain: 0.1,
+  reverb: 0.18,
+  delay: 0.34,
+  duck: 0.3,
+});
+
+/** Large bell for slow melodies. */
+export const bell = patch({
+  wave: 'sine',
+  bell: [2, 1.15, 0.7],
+  unison: 2,
+  detune: 7,
+  width: 0.7,
+  attack: 0.003,
+  decay: 1.5,
+  sustain: 0.02,
+  release: 1.4,
+  cutoff: 6200,
+  follow: 0.2,
+  heat: 0.2,
+  gain: 0.15,
+  reverb: 0.5,
+  delay: 0.3,
+});
+
+/** Round bass with a sine underneath. */
+export const bass = patch({
+  wave: 'saw',
+  unison: 1,
+  sub: 0.75,
+  attack: 0.004,
+  decay: 0.3,
+  sustain: 0.55,
+  release: 0.09,
+  cutoff: 260,
+  follow: 0.4,
+  sweep: 2,
+  sweepTime: 0.17,
+  resonance: 1.3,
+  steep: true,
+  drive: 0.28,
+  heat: 0.7,
+  gain: 0.3,
+  reverb: 0.02,
+  duck: 0.55,
+});
+
+/** Growling bass for machines. */
+export const growl = patch({
+  wave: 'square',
+  unison: 2,
+  detune: 16,
+  width: 0.25,
+  sub: 0.7,
+  attack: 0.003,
+  decay: 0.24,
+  sustain: 0.5,
+  release: 0.07,
+  cutoff: 300,
+  follow: 0.4,
+  sweep: 2.6,
+  sweepTime: 0.2,
+  resonance: 2.1,
+  steep: true,
+  drive: 0.75,
+  heat: 0.9,
+  gain: 0.29,
+  reverb: 0.04,
+  duck: 0.5,
+});
+
+/** Singing lead. */
+export const lead = patch({
+  wave: 'saw',
+  unison: 4,
+  detune: 16,
+  width: 0.55,
+  attack: 0.012,
+  decay: 0.5,
+  sustain: 0.75,
+  release: 0.22,
+  cutoff: 2300,
+  follow: 0.35,
+  sweep: 0.9,
+  sweepTime: 0.3,
+  resonance: 1,
+  vibrato: 13,
+  vibratoRate: 5.4,
+  glide: 0.06,
+  heat: 0.5,
+  gain: 0.115,
+  reverb: 0.32,
+  delay: 0.36,
+  duck: 0.12,
+});
+
+/** Brass section. */
+export const brass = patch({
+  wave: 'reed',
+  unison: 5,
+  detune: 18,
+  width: 0.7,
+  attack: 0.035,
+  decay: 0.4,
+  sustain: 0.8,
+  release: 0.25,
+  cutoff: 900,
+  follow: 0.4,
+  sweep: 1.7,
+  sweepTime: 0.4,
+  resonance: 0.9,
+  vibrato: 8,
+  vibratoRate: 5,
+  drive: 0.12,
+  heat: 0.7,
+  gain: 0.15,
+  reverb: 0.34,
+  delay: 0.12,
+  duck: 0.15,
+});
+
+/** Short chords. */
+export const stab = patch({
+  wave: 'saw',
+  unison: 5,
+  detune: 26,
+  width: 1,
+  attack: 0.003,
+  decay: 0.16,
+  sustain: 0.12,
+  release: 0.14,
+  cutoff: 1100,
+  follow: 0.3,
+  sweep: 1.9,
+  sweepTime: 0.18,
+  resonance: 1.1,
+  heat: 0.8,
+  gain: 0.055,
+  reverb: 0.3,
+  delay: 0.22,
+  duck: 0.25,
+});

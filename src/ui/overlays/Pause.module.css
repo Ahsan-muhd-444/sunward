@@ -1,0 +1,75 @@
+.screen {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  background: linear-gradient(90deg, rgb(4 13 16 / 0.9), rgb(4 13 16 / 0.72) 40%, rgb(4 13 16 / 0.36));
+  backdrop-filter: blur(0.35rem);
+  animation: appear 0.22s both;
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+
+.head {
+  position: absolute;
+  left: 7.2rem;
+  top: 13%;
+}
+
+.head h1 {
+  font-size: 6.4rem;
+  font-weight: 900;
+}
+
+.head p {
+  margin-top: 0.7rem;
+  font-size: 1.15rem;
+  color: var(--sun-1);
+}
+
+.menu {
+  position: absolute;
+  left: 9rem;
+  top: 38%;
+}
+
+.facts {
+  position: absolute;
+  right: 5rem;
+  bottom: 4.4rem;
+  display: flex;
+  gap: 3.4rem;
+}
+
+.facts dt {
+  color: var(--dim);
+}
+
+.facts dd {
+  font-size: 2rem;
+  line-height: 1.2;
+}
+
+@container (height <= 45.3rem) {
+  .head {
+    left: max(4.5rem, var(--left));
+    top: 6%;
+  }
+
+  .head h1 {
+    font-size: 4rem;
+  }
+
+  .menu {
+    left: max(6rem, calc(var(--safe-left) + 2rem));
+    top: 31%;
+  }
+
+  .facts {
+    bottom: max(1.6rem, var(--safe-bottom));
+    right: max(2rem, calc(var(--safe-right) + 0.7rem));
+  }
+}

@@ -1,0 +1,56 @@
+import type { BossId } from './types';
+
+/** Length of one simulation step in seconds. The renderer draws between steps. */
+export const STEP = 1 / 120;
+
+export const ARENA = {
+  /** The ship can move this far left and right. */
+  halfW: 19,
+  minZ: -24,
+  maxZ: 6,
+  /** Things that fly in from the front start here, beyond the top edge of the view. */
+  spawnZ: -64,
+  /** Things that pass this line are gone. */
+  cullZ: 19,
+  cullX: 46,
+  cullTop: -92,
+} as const;
+
+/** An object can be hit when it is this close to the fight plane. */
+export const HIT_HEIGHT = 1.4;
+
+export const LIMITS = {
+  friendlyShots: 420,
+  hostileShots: 1100,
+  enemies: 96,
+  rocks: 90,
+  pickups: 160,
+  beams: 24,
+} as const;
+
+export const CHAIN = {
+  /** Kills needed for each extra step of the multiplier. */
+  killsPerStep: 7,
+  maxMultiplier: 8,
+  /** Seconds without a kill before the multiplier starts to drop. */
+  holdTime: 3.4,
+  dropTime: 0.9,
+} as const;
+
+export const SCORE_FOR_LIFE = [60_000, 180_000, 400_000, 800_000] as const;
+
+export const GRAZE_DISTANCE = 1.35;
+
+/** The boss models are drawn at their natural size and scaled up here, together with their hit circles. */
+export const BOSS_SIZE: Record<BossId, number> = {
+  harrow: 1.34,
+  leviathan: 1.32,
+  anvil: 1.16,
+  twins: 1.6,
+  eclipse: 1.24,
+};
+
+export const INTRO_TIME = 3.2;
+export const BOSS_INTRO_TIME = 4.6;
+export const OUTRO_TIME = 6.4;
+export const RESPAWN_TIME = 1.7;

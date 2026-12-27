@@ -1,0 +1,196 @@
+.row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 0.2rem 1.4rem;
+  width: 100%;
+  min-height: 2.7rem;
+  padding: 0.28rem 0;
+}
+
+.press {
+  border-radius: 0.3rem;
+}
+
+.name {
+  display: block;
+  font-size: 1rem;
+}
+
+.text {
+  display: block;
+  font-size: var(--small);
+  line-height: 1.4;
+  color: var(--faint);
+}
+
+/* ------------------------------------------------------------ slider */
+
+.slider {
+  display: grid;
+  grid-template-columns: var(--track, 10rem) 3rem;
+  align-items: center;
+  gap: 0.8rem;
+}
+
+.value {
+  font-size: 0.9rem;
+  color: var(--dim);
+  text-align: right;
+}
+
+.slider input {
+  appearance: none;
+  width: 100%;
+  height: 1.8rem;
+  margin: 0;
+  background: none;
+  cursor: pointer;
+  border-radius: 1rem;
+}
+
+.slider input::-webkit-slider-runnable-track {
+  height: 0.28rem;
+  border-radius: 1rem;
+  background:
+    linear-gradient(90deg, var(--sun-3), var(--sun-2) 60%, var(--sun-1)) 0 0 /
+      calc(var(--part) * (100% - 1.2rem) + 0.6rem) 100% no-repeat,
+    var(--ink-4);
+}
+
+.slider input::-moz-range-track {
+  height: 0.28rem;
+  border-radius: 1rem;
+  background:
+    linear-gradient(90deg, var(--sun-3), var(--sun-2) 60%, var(--sun-1)) 0 0 /
+      calc(var(--part) * (100% - 1.2rem) + 0.6rem) 100% no-repeat,
+    var(--ink-4);
+}
+
+.slider input::-webkit-slider-thumb {
+  appearance: none;
+  width: 1.2rem;
+  height: 1.2rem;
+  margin-top: -0.46rem;
+  border-radius: 50%;
+  background: radial-gradient(circle at 66% 32%, #fff3d6, var(--sun-1) 40%, var(--sun-2));
+  box-shadow: 0 0 0.9rem rgb(255 154 61 / 0.55);
+}
+
+.slider input::-moz-range-thumb {
+  width: 1.2rem;
+  height: 1.2rem;
+  border: 0;
+  border-radius: 50%;
+  background: radial-gradient(circle at 66% 32%, #fff3d6, var(--sun-1) 40%, var(--sun-2));
+}
+
+/* ------------------------------------------------------------ switch */
+
+.switch {
+  position: relative;
+  width: 3.3rem;
+  height: 1.6rem;
+  border-radius: 2rem;
+  background: var(--ink);
+  box-shadow: inset 0 0 0 0.08rem var(--ink-4);
+  transition: background 0.25s;
+}
+
+.switch::after {
+  content: '';
+  position: absolute;
+  top: 0.22rem;
+  left: 0.22rem;
+  width: 1.16rem;
+  height: 1.16rem;
+  border-radius: 50%;
+  background: var(--ink-3);
+  box-shadow: 0 0 0 0.08rem var(--faint);
+  transition:
+    transform 0.28s var(--out),
+    background 0.2s,
+    box-shadow 0.2s;
+}
+
+.press[aria-checked='true'] .switch {
+  background: linear-gradient(90deg, rgb(242 84 45 / 0.25), rgb(255 217 138 / 0.4));
+}
+
+.press[aria-checked='true'] .switch::after {
+  transform: translateX(1.7rem);
+  background: radial-gradient(circle at 66% 32%, #fff3d6, var(--sun-1) 40%, var(--sun-2));
+  box-shadow: 0 0 0.9rem rgb(255 154 61 / 0.6);
+}
+
+/* ------------------------------------------------------------ choice */
+
+.choice {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+
+.option {
+  position: relative;
+  padding: 0.3rem 0.75rem 0.42rem;
+  font-size: 0.98rem;
+  color: var(--dim);
+  border-radius: 0.3rem;
+  transition: color 0.15s;
+}
+
+.option::after {
+  content: '';
+  position: absolute;
+  left: 0.75rem;
+  right: 0.75rem;
+  bottom: 0.1rem;
+  height: 0.16rem;
+  border-radius: 0.05rem 1rem 1rem 0.05rem;
+  background: var(--solar);
+  transform: scaleX(0);
+  transform-origin: 0 50%;
+  transition: transform 0.25s var(--out);
+}
+
+.option[aria-checked='true'] {
+  color: var(--sun-1);
+}
+
+.option[aria-checked='true']::after {
+  transform: none;
+}
+
+.option:disabled {
+  color: var(--faint);
+  opacity: 0.6;
+}
+
+@media (hover: hover) {
+  .option:hover:not(:disabled) {
+    color: var(--bone);
+  }
+
+  .press:hover .name {
+    color: var(--sun-1);
+  }
+}
+
+/* ------------------------------------------------------------ key */
+
+.key {
+  display: inline-block;
+  min-width: 1.75em;
+  padding: 0.12em 0.5em 0.16em;
+  font-family: var(--text);
+  font-size: 0.92em;
+  line-height: 1.35;
+  text-align: center;
+  color: var(--bone);
+  background: var(--ink-3);
+  border-radius: 0.28em;
+  box-shadow:
+    inset 0 0 0 0.07em rgb(163 203 200 / 0.4),
+    0 0.14em 0 rgb(163 203 200 / 0.3);
+}

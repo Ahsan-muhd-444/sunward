@@ -1,0 +1,8 @@
+# The same line endings on every computer
+* text=auto eol=lf
+*.webp binary
+*.png binary
+*.jpg binary
+
+# Made by "npm run build:single", not written by hand
+play/index.html -diff linguist-generated

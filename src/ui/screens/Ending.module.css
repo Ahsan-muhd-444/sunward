@@ -1,0 +1,183 @@
+.screen {
+  position: fixed;
+  inset: 0;
+}
+
+/* Keeps the words readable in front of a bright sun. */
+.shade {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: var(--bar);
+  height: 15rem;
+  background: linear-gradient(0deg, rgb(4 13 16 / 0.82), rgb(4 13 16 / 0.5) 42%, transparent);
+  opacity: 0;
+  transition: opacity 0.9s;
+}
+
+.shade[data-on] {
+  opacity: 1;
+}
+
+.bars::before,
+.bars::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: var(--bar);
+  background: #000;
+  transition: transform 1.2s cubic-bezier(0.6, 0, 0.2, 1);
+}
+
+.bars::before {
+  top: 0;
+}
+
+.bars::after {
+  bottom: 0;
+}
+
+.screen[data-credits] .bars::before {
+  transform: translateY(-101%);
+}
+
+.screen[data-credits] .bars::after {
+  transform: translateY(101%);
+}
+
+.line {
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--bar) + 2.2rem);
+  width: max-content;
+  max-width: min(44rem, 86vw);
+  transform: translateX(-50%);
+  font-size: 1.5rem;
+  line-height: 1.5;
+  text-align: center;
+  text-wrap: balance;
+  text-shadow:
+    0 0 0.4rem rgb(4 13 16 / 0.9),
+    0 0 1.6rem rgb(4 13 16 / 0.9);
+  opacity: 0;
+  transition: opacity 0.7s;
+}
+
+.line[data-on] {
+  opacity: 1;
+}
+
+.skip {
+  position: absolute;
+  right: var(--right);
+  bottom: 0;
+  height: var(--bar);
+  padding-bottom: var(--safe-bottom);
+  display: flex;
+  align-items: center;
+}
+
+.skip button {
+  padding: 0.4em 0.8em;
+  color: var(--dim);
+  font-size: 1.05rem;
+  transition: color 0.2s;
+}
+
+.skip button:hover {
+  color: var(--bone);
+}
+
+.credits {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 1.1rem;
+  padding-left: 7.2rem;
+  /* Dark only as far as the words go, so that the sun next to them stays bright in every window. */
+  --words: 40rem;
+  background: linear-gradient(
+    90deg,
+    rgb(4 13 16 / 0.94),
+    rgb(4 13 16 / 0.8) var(--words),
+    transparent calc(var(--words) + 22rem)
+  );
+  animation: appear 1.4s both;
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+
+.author {
+  margin-top: 0.4rem;
+  color: var(--sun-1);
+  font-family: var(--display);
+  font-size: 2.1rem;
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+.thanks {
+  margin-top: 0.9rem;
+  font-size: 1.5rem;
+}
+
+.facts {
+  max-width: 33rem;
+  color: var(--dim);
+  line-height: 1.5;
+  text-wrap: balance;
+}
+
+.credits button {
+  margin-top: 1.4rem;
+}
+
+/* No room next to the sun, so the names stand below and the sun rises above them. */
+@container (width <= 84rem) and (height > 45.3rem) and (aspect-ratio < 3/2) {
+  .credits {
+    --dawn: 9rem;
+    top: auto;
+    padding: calc(var(--dawn) + 1rem) 0 max(3.6rem, var(--safe-bottom)) 4.2rem;
+    background: linear-gradient(0deg, rgb(4 13 16 / 0.95), rgb(4 13 16 / 0.86) calc(100% - var(--dawn)), transparent);
+  }
+}
+
+@container (height <= 45.3rem) {
+  .line {
+    font-size: 1.15rem;
+    bottom: calc(var(--bar) + 1rem);
+  }
+
+  /* The letters of the title grow to the right and reach above their line. That is the space at the top. */
+  .credits {
+    --words: 36rem;
+    padding: 11cqh 0 max(1rem, var(--safe-bottom)) max(3rem, var(--left));
+    gap: 0.5rem;
+  }
+
+  .author {
+    margin-top: 0.45rem;
+    font-size: 1.7rem;
+  }
+
+  .thanks {
+    margin-top: 0.4rem;
+  }
+
+  /* Wide enough for the last sentence to stay in one line. */
+  .facts {
+    max-width: 38rem;
+  }
+
+  .credits button {
+    margin-top: 0.7rem;
+  }
+}

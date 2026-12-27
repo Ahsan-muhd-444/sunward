@@ -1,0 +1,157 @@
+.award {
+  position: fixed;
+  z-index: 60;
+  top: calc(5.4rem + var(--safe-top));
+  right: 0;
+  display: flex;
+  align-items: center;
+  gap: 1.1em;
+  padding: 0.75em max(1.9em, calc(var(--safe-right) + 0.7em)) 0.75em 0.75em;
+  background: linear-gradient(90deg, rgb(9 30 36 / 0.96), rgb(58 32 12 / 0.94));
+  border-radius: 99em 0 0 99em;
+  box-shadow: 0 0.4em 2.4em rgb(4 13 16 / 0.6);
+  --out-of-sight: 105%;
+  transition: opacity 0.25s;
+  animation: slide 4.6s both;
+}
+
+/* The ship is behind it, see useStepBack.ts. */
+.award[data-back] {
+  opacity: 0.35;
+}
+
+@keyframes slide {
+  0% {
+    transform: translateX(var(--out-of-sight));
+    animation-timing-function: cubic-bezier(0.16, 0.84, 0.3, 1);
+  }
+  11%,
+  90% {
+    transform: none;
+    animation-timing-function: cubic-bezier(0.6, 0, 0.9, 0.4);
+  }
+  100% {
+    transform: translateX(var(--out-of-sight));
+  }
+}
+
+/* In a narrow window the upper corner is needed: for the boss, for the ships in the hangar and for the score. */
+@container (width <= 84rem) and (height > 45.3rem) {
+  .award {
+    top: calc(16rem + var(--safe-top));
+  }
+
+  .award[data-place='result'] {
+    top: auto;
+    bottom: 8.4rem;
+  }
+}
+
+/* On a phone the only free place next to the result is beside the headline. */
+@container (height <= 45.3rem) {
+  .award[data-place='result'] {
+    font-size: 0.8rem;
+    top: calc(0.4rem + var(--safe-top));
+  }
+}
+
+/* It comes in from the left and is as large as a message on the radio. Like there, 1em is the text size of the display. */
+.award[data-place='touch'] {
+  --out-of-sight: -105%;
+  left: 0;
+  right: auto;
+  top: auto;
+  bottom: calc(15.6em + var(--safe-bottom));
+  display: grid;
+  grid-template: 'name reward sign' auto 'text text sign' auto / auto 1fr auto;
+  align-items: baseline;
+  gap: 0.1em 0.9em;
+  width: calc(clamp(15.5em, 50cqw - 6.2em, 25em) + 1.6em + var(--safe-left));
+  padding: 0.5em 0.5em 0.5em calc(1.6em + var(--safe-left));
+  font-size: var(--em);
+  background: linear-gradient(270deg, rgb(9 30 36 / 0.94), rgb(58 32 12 / 0.92));
+  border-radius: 0 99em 99em 0;
+}
+
+.award[data-place='touch'] div {
+  display: contents;
+}
+
+.award[data-place='touch'] i {
+  grid-area: sign;
+  align-self: center;
+  font-size: 0.9em;
+}
+
+.award[data-place='touch'] b {
+  grid-area: name;
+  font-size: 1.55em;
+}
+
+.award[data-place='touch'] span {
+  grid-area: text;
+  font-size: 1.02em;
+}
+
+/* An upright tablet with large text only has room for the name. The width jumps to nothing below 52 em of the display. */
+.award[data-place='touch'] em {
+  grid-area: reward;
+  max-width: clamp(0em, (100cqw - 41.6em) * 99, 6em);
+  margin: 0;
+  overflow: hidden;
+}
+
+/* The eclipse ends: light comes out from behind the dark disc. */
+.award i {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 4em;
+  height: 4em;
+  border-radius: 50%;
+  color: var(--ink);
+  background: radial-gradient(circle at 66% 32%, #fff3d6, var(--sun-1) 38%, var(--sun-2) 78%, var(--sun-3));
+  box-shadow: 0 0 1.8em rgb(255 154 61 / 0.7);
+  overflow: hidden;
+}
+
+.award i::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: #040d10;
+  animation: uncover 1s 0.45s cubic-bezier(0.5, 0, 0.2, 1) both;
+  /* Keeps the disc a layer of its own, so the card is not painted again when the disc has left. */
+  will-change: transform;
+}
+
+@keyframes uncover {
+  to {
+    transform: translateX(-104%);
+  }
+}
+
+.award b {
+  display: block;
+  font-family: var(--display);
+  font-size: 1.7em;
+  font-weight: 800;
+  line-height: 1.1;
+}
+
+.award span {
+  font-size: 0.95em;
+  color: var(--dim);
+  text-wrap: balance;
+}
+
+.award em {
+  display: flex;
+  align-items: center;
+  gap: 0.28em;
+  margin-left: 0.48em;
+  font-style: normal;
+  font-size: 1.25em;
+  color: var(--sun-1);
+}

@@ -1,0 +1,150 @@
+.trip {
+  flex: 1;
+  min-width: 0;
+  max-width: 62rem;
+}
+
+.way {
+  position: relative;
+  aspect-ratio: 3;
+}
+
+.way svg {
+  width: 100%;
+  overflow: visible;
+}
+
+.ahead,
+.flown {
+  fill: none;
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+
+.ahead {
+  stroke: rgb(163 191 186 / 0.35);
+  stroke-dasharray: 2 11;
+}
+
+.flown {
+  stroke: url(#flownWay);
+  stroke-width: 6;
+  stroke-dasharray: 1;
+  animation: fly 1.5s 0.35s cubic-bezier(0.3, 0, 0.2, 1) both;
+}
+
+@keyframes fly {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+
+.wave {
+  fill: #160d10;
+  stroke: rgb(163 191 186 / 0.6);
+  stroke-width: 2.4;
+}
+
+.wave[data-state='done'] {
+  fill: var(--sun-1);
+  stroke: none;
+}
+
+.wave[data-state='now'] {
+  fill: var(--red);
+  stroke: rgb(255 68 86 / 0.35);
+  stroke-width: 12;
+}
+
+.ship {
+  position: absolute;
+  width: 17%;
+  /* The ship floats above the place where the flight ended. */
+  transform: translate(-58%, -112%);
+  animation: arrive 0.5s 1.5s var(--out) both;
+}
+
+.ship img,
+.boss img {
+  width: 100%;
+}
+
+@keyframes arrive {
+  from {
+    opacity: 0;
+    translate: -1.4rem 0.5rem;
+  }
+}
+
+.boss {
+  position: absolute;
+  right: 0;
+  top: -4%;
+  width: 25%;
+}
+
+.boss:not([data-met]) img {
+  filter: brightness(0.5) saturate(0.6);
+}
+
+.boss i {
+  display: block;
+  height: 0.42rem;
+  margin: 0.5rem 8% 0;
+  border-radius: 0.06rem 1rem 1rem 0.06rem;
+  background:
+    linear-gradient(90deg, #ff2446, #ff7a45) 0 0 / calc(var(--left) * 100%) 100% no-repeat,
+    rgb(90 50 54 / 0.6);
+}
+
+.best {
+  position: absolute;
+  transform: translate(-50%, 1.1rem);
+  font-size: 0.95rem;
+  color: var(--dim);
+  white-space: nowrap;
+}
+
+.numbers {
+  display: flex;
+  gap: 3.4rem;
+  margin-top: 2.2rem;
+}
+
+.numbers dt {
+  color: var(--dim);
+}
+
+.numbers dd {
+  font-size: 1.9rem;
+  line-height: 1.25;
+}
+
+@container (width <= 84rem) and (height > 66rem) {
+  .trip {
+    flex: 0 0 100%;
+  }
+}
+
+@container (width <= 84rem) and (45.3rem < height <= 66rem) {
+  .numbers {
+    gap: 1.6rem;
+    margin-top: 1.4rem;
+  }
+}
+
+@container (height <= 45.3rem) {
+  .trip {
+    max-width: 30rem;
+  }
+
+  .numbers {
+    gap: 1.6rem;
+    margin-top: 0.4rem;
+    font-size: max(0.85rem, var(--small));
+  }
+
+  .numbers dd {
+    font-size: 1.2rem;
+  }
+}

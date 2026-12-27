@@ -1,0 +1,62 @@
+@property --p {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 0;
+}
+
+.eclipse {
+  position: relative;
+  width: 15rem;
+  height: 15rem;
+  transition: --p 0.4s linear;
+}
+
+.eclipse i {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+}
+
+/* The light grows clockwise around the dark disc. */
+.corona,
+.ring {
+  background: conic-gradient(
+    from 210deg,
+    #fff3d6,
+    #ffd98a,
+    #ff9a3d,
+    #f2542d calc(var(--p) * 100%),
+    transparent calc(var(--p) * 100% + 1.5%)
+  );
+}
+
+.corona {
+  inset: -1.2rem !important;
+  filter: blur(1.7rem);
+  opacity: calc(0.35 + var(--p) * 0.5);
+}
+
+.ring {
+  inset: -0.14rem !important;
+}
+
+.moon {
+  background: radial-gradient(circle at 42% 38%, #0a1c21, #040d10 70%);
+}
+
+.eclipse[data-ready] .corona {
+  animation: breathe 3.4s ease-in-out infinite;
+}
+
+@keyframes breathe {
+  50% {
+    opacity: 0.45;
+  }
+}
+
+@container (height <= 45.3rem) {
+  .eclipse {
+    width: 9rem;
+    height: 9rem;
+  }
+}

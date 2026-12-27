@@ -1,0 +1,48 @@
+.sheet {
+  position: fixed;
+  inset: 0;
+  z-index: 12;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  background: linear-gradient(100deg, rgb(4 13 16 / 0.95), rgb(9 30 36 / 0.9) 62%, rgb(46 26 14 / 0.86));
+  backdrop-filter: blur(0.7rem);
+  animation: appear 0.2s both;
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: 1.5rem;
+  padding: calc(1.7rem + var(--safe-top)) var(--right) 1rem var(--left);
+}
+
+.head h1 {
+  font-size: 2.9rem;
+}
+
+.aside {
+  margin-left: auto;
+}
+
+.body {
+  overflow-y: auto;
+  padding: 0.6rem var(--right) calc(2rem + var(--safe-bottom)) var(--left);
+  /* Who goes through the list with the keys sees the heading above, and never lands under the arrow. */
+  scroll-padding: 4rem 0 calc(4.6rem + var(--safe-bottom));
+  pointer-events: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--ink-4) transparent;
+}
+
+@container (height <= 45.3rem) {
+  .head {
+    padding-top: calc(0.8rem + var(--safe-top));
+    padding-bottom: 0.4rem;
+  }
+}

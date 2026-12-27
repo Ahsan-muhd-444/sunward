@@ -1,0 +1,33 @@
+.disc {
+  position: fixed;
+  z-index: 40;
+  top: 50%;
+  left: 50%;
+  width: 146vmax;
+  height: 146vmax;
+  margin: -73vmax 0 0 -73vmax;
+  border-radius: 50%;
+  background: radial-gradient(circle, #050f12 40%, #030a0c 69%, #1a0d06 70.5%);
+  box-shadow:
+    0 0 0 0.16rem #ffe9bd,
+    0 0 1.6rem 0.5rem #ffb45a,
+    0 0 6rem 1.4rem rgb(242 84 45 / 0.75);
+  will-change: transform;
+}
+
+.right {
+  transform: translateX(calc(73vmax + 50vw + 9rem));
+  visibility: hidden;
+}
+
+/* Must match COVER_TIME in game/app.ts. */
+.over {
+  transform: none;
+  pointer-events: auto;
+  transition: transform 0.4s cubic-bezier(0.5, 0, 0.2, 1);
+}
+
+.left {
+  transform: translateX(calc(-73vmax - 50vw - 9rem));
+  transition: transform 0.62s cubic-bezier(0.55, 0, 0.3, 1);
+}

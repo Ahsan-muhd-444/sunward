@@ -1,0 +1,45 @@
+.screen {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  pointer-events: auto;
+}
+
+.name {
+  margin-top: 3.4rem;
+  /* The word is wider on the side of the sun, so its middle is not the middle of the box. */
+  transform: translateX(-0.9rem);
+}
+
+.line {
+  margin-top: 1.3rem;
+  font-size: 1.05rem;
+  color: var(--dim);
+}
+
+.screen[data-ready] .line {
+  color: var(--sun-1);
+  animation: breathe 2.2s ease-in-out infinite;
+}
+
+.problem {
+  max-width: 34rem;
+  margin-top: 1.4rem;
+  text-align: center;
+  text-wrap: balance;
+}
+
+@keyframes breathe {
+  50% {
+    opacity: 0.45;
+  }
+}
+
+@container (height <= 45.3rem) {
+  .name {
+    margin-top: 2rem;
+  }
+}

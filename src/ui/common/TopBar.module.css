@@ -1,0 +1,52 @@
+.bar {
+  position: absolute;
+  z-index: 3;
+  top: calc(1.7rem + var(--safe-top));
+  left: var(--left);
+  right: var(--right);
+  display: flex;
+  align-items: center;
+  gap: 1.5rem;
+}
+
+.title {
+  font-size: 2.5rem;
+}
+
+.right {
+  display: flex;
+  align-items: center;
+  gap: 1.5rem;
+  margin-left: auto;
+}
+
+.salvage {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  font-size: 1.35rem;
+  color: var(--sun-1);
+  text-shadow: 0 0 1rem var(--ink-0);
+}
+
+@container (height <= 45.3rem) {
+  .bar {
+    top: calc(0.8rem + var(--safe-top));
+  }
+
+  .title {
+    font-size: 2rem;
+  }
+}
+
+/* The smallest phones. */
+@container (height <= 45.3rem) and (width <= 66rem) {
+  .bar,
+  .right {
+    gap: 1rem;
+  }
+
+  .title {
+    font-size: 1.55rem;
+  }
+}

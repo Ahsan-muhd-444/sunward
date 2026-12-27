@@ -1,0 +1,32 @@
+/* The list fades out towards the lower edge, with an arrow in the middle. */
+.more {
+  position: absolute;
+  z-index: 1;
+  inset: auto 0 0;
+  height: calc(4.4rem + var(--safe-bottom));
+  padding-bottom: calc(0.3rem + var(--safe-bottom));
+  display: grid;
+  place-items: end center;
+  background: linear-gradient(transparent, rgb(4 13 16 / 0.92) 72%);
+  color: var(--sun-1);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+
+:global([data-list='more']) .more,
+:global([data-list='more']) + .more {
+  opacity: 1;
+}
+
+/* The icon points to the left. */
+.more svg {
+  rotate: -90deg;
+  animation: nod 2.4s ease-in-out infinite;
+}
+
+@keyframes nod {
+  50% {
+    translate: 0 0.3rem;
+  }
+}

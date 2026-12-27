@@ -1,0 +1,81 @@
+.mark {
+  display: inline-flex;
+  align-items: flex-start;
+  height: 0.79em;
+  line-height: 1;
+  font-weight: 900;
+  letter-spacing: 0.012em;
+  /* Seen a little from the side: the far end is cold and small, the near end is close to the sun. */
+  transform: perspective(5.2em) rotateY(-17deg);
+  transform-origin: 0 100%;
+  /* Here and not on the letters, because their mask would cut it off. */
+  filter: drop-shadow(0 0 0.32em rgb(4 13 16 / 0.7));
+}
+
+.letters {
+  display: block;
+  margin-top: -0.2em;
+  line-height: 1.2;
+  background: linear-gradient(92deg, #a9e3e6 0%, #dfeadb 30%, #ffe0a0 62%, #ffb45a 100%);
+  background-clip: text;
+  -webkit-background-clip: text;
+  color: transparent;
+}
+
+.sun {
+  position: relative;
+  align-self: flex-start;
+  width: 0.395em;
+  height: 0.79em;
+  margin-left: 0.055em;
+  border-radius: 0 99em 99em 0;
+  background: linear-gradient(90deg, #ffe6ad, #ffb14f 42%, #f2602f);
+  box-shadow: 0 0 0.5em rgb(255 138 50 / 0.55);
+}
+
+.animate .letters {
+  mask-image: linear-gradient(90deg, transparent 0 33%, #000 50%);
+  mask-size: 300% 100%;
+  animation: light 1.5s 0.25s var(--out) both;
+}
+
+.animate .sun {
+  animation: rise 1.1s 0.1s var(--out) both;
+}
+
+/* White hot at first. */
+.animate .sun::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: #fff8e8;
+  animation: cool 1.4s 0.1s ease-out both;
+}
+
+/* The light comes from the sun and reaches the cold end last. */
+@keyframes light {
+  from {
+    mask-position: 0 0;
+  }
+  to {
+    mask-position: 100% 0;
+  }
+}
+
+@keyframes rise {
+  from {
+    transform: scaleX(0);
+    transform-origin: 0 50%;
+  }
+  to {
+    transform: none;
+    transform-origin: 0 50%;
+  }
+}
+
+@keyframes cool {
+  to {
+    opacity: 0;
+  }
+}

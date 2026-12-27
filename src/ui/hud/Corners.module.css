@@ -1,0 +1,308 @@
+/* All gauges are parts of circles around the corners of the screen. The middle stays free. */
+.corner {
+  position: absolute;
+  width: 14em;
+  height: 14em;
+  text-shadow: 0 0 0.5em rgb(4 13 16 / 0.9);
+  transition:
+    opacity 0.45s,
+    transform 0.55s var(--out);
+}
+
+.corner > canvas {
+  position: absolute;
+  inset: 0;
+}
+
+/* The ship is behind it, see useStepBack.ts. Weak, so that a hidden display stays hidden. */
+.corner:where([data-back]) {
+  opacity: 0.4;
+}
+
+/* ------------------------------------------------------------ bottom left */
+
+.vitals {
+  left: 0;
+  bottom: 0;
+}
+
+.numbers {
+  position: absolute;
+  left: 1.5em;
+  bottom: 3.7em;
+  display: grid;
+  gap: 0.25em;
+}
+
+.numbers div {
+  display: flex;
+  align-items: center;
+  gap: 0.45em;
+  line-height: 1.2;
+}
+
+.shield {
+  font-size: 1.45em;
+  color: var(--mint);
+}
+
+.hull {
+  font-size: 1.9em;
+  color: var(--bone);
+}
+
+.shield[data-alarm],
+.hull[data-alarm] {
+  color: var(--red);
+  animation: alarm 0.8s ease-in-out infinite;
+}
+
+@keyframes alarm {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+.lives {
+  position: absolute;
+  left: 1.5em;
+  bottom: 1.4em;
+  display: flex;
+  gap: 0.35em;
+  color: var(--dim);
+}
+
+/* ------------------------------------------------------------ bottom right */
+
+.weapons {
+  right: 0;
+  bottom: 0;
+}
+
+.weapons > canvas {
+  transform: scaleX(-1);
+}
+
+.gear {
+  position: absolute;
+  right: 1.5em;
+  bottom: 1.3em;
+  display: grid;
+  justify-items: end;
+  gap: 0.35em;
+}
+
+.weapon {
+  display: flex;
+  align-items: center;
+  gap: 0.45em;
+  font-family: var(--display);
+  font-size: 1.35em;
+  font-weight: 700;
+  line-height: 1;
+  animation: swap 0.4s var(--out);
+}
+
+@keyframes swap {
+  from {
+    color: var(--mint);
+    transform: scale(1.25);
+  }
+}
+
+.level {
+  display: flex;
+  gap: 0.2em;
+}
+
+.level i {
+  width: 0.95em;
+  height: 0.62em;
+  border-radius: 0.1em 1em 1em 0.1em;
+  background: rgb(52 78 83 / 0.7);
+  transition: background 0.3s;
+}
+
+.level i[data-on] {
+  background: linear-gradient(90deg, var(--sun-2), var(--sun-1));
+}
+
+.extra {
+  display: flex;
+  gap: 0.9em;
+  min-height: 1.4em;
+  font-size: 1.05em;
+  color: var(--ice);
+}
+
+.extra span {
+  display: flex;
+  align-items: center;
+  gap: 0.25em;
+}
+
+/* There can be five. They get smaller then, because the row has to end before the gauge. */
+.nova {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.25em;
+  width: 8.4em;
+}
+
+.nova span {
+  flex: 0 1 1.75em;
+  color: rgb(52 78 83 / 0.9);
+  transition: color 0.3s;
+}
+
+.nova span[data-on] {
+  color: var(--sun-1);
+}
+
+.nova svg {
+  width: 100%;
+  height: auto;
+}
+
+/* Outside the gauge, where a key may have a long name. */
+.ready {
+  position: absolute;
+  right: 13.8em;
+  bottom: 1.2em;
+  display: grid;
+  justify-items: end;
+  gap: 0.6em;
+  transition: opacity 0.25s;
+}
+
+/* The ship is behind it, see useStepBack.ts. */
+.ready[data-back] {
+  opacity: 0.4;
+}
+
+.now {
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+  font-family: var(--display);
+  font-size: 1.3em;
+  font-weight: 700;
+  color: var(--sun-1);
+  white-space: nowrap;
+  opacity: 0;
+  transform: translateX(1em);
+  transition:
+    opacity 0.25s,
+    transform 0.4s var(--out);
+}
+
+.now[data-on] {
+  opacity: 1;
+  transform: none;
+}
+
+.now[data-on][data-empty] {
+  opacity: 0.35;
+}
+
+/* A very narrow window has no room for words next to a key with a long name. There the signs are enough. */
+@container (width <= 42em) {
+  .now {
+    font-size: 1.15em;
+  }
+
+  .now span {
+    display: none;
+  }
+}
+
+/* ------------------------------------------------------------ top left */
+
+.score {
+  left: 0;
+  top: 0;
+}
+
+.score > canvas {
+  transform: scaleY(-1);
+}
+
+.multiplier {
+  position: absolute;
+  left: 0.42em;
+  top: 0.32em;
+  font-family: var(--display);
+  font-size: 3em;
+  font-weight: 860;
+  line-height: 1;
+  color: var(--dim);
+}
+
+.multiplier[data-on] {
+  color: var(--sun-1);
+  animation: grow 0.4s var(--out);
+}
+
+@keyframes grow {
+  from {
+    transform: scale(1.45);
+    transform-origin: 0 0;
+    color: #fff6e2;
+  }
+}
+
+.points {
+  position: absolute;
+  left: 3.75em;
+  top: 0.42em;
+  font-size: 2.2em;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+/* ------------------------------------------------------------ top right */
+
+.earned {
+  right: 0;
+  top: 0;
+}
+
+.salvage {
+  position: absolute;
+  right: 1.05em;
+  top: 0.8em;
+  display: flex;
+  align-items: center;
+  gap: 0.45em;
+  font-size: 1.55em;
+  line-height: 1.2;
+  color: var(--sun-1);
+}
+
+.pause {
+  display: grid;
+  place-items: center;
+  width: 2.2em;
+  height: 2.2em;
+  margin: -0.4em -0.3em -0.4em 0.4em;
+  border-radius: 50%;
+  color: var(--bone);
+  background: rgb(6 20 24 / 0.6);
+}
+
+.fps {
+  position: absolute;
+  right: 1.7em;
+  top: 3.6em;
+  font-size: 0.95em;
+  white-space: nowrap;
+  color: var(--dim);
+}
+
+/* A phone has buttons in the upper corner. The free place is left of the lower one, below Nova. */
+.weapons .fps {
+  right: 12em;
+  top: auto;
+  bottom: 1em;
+  font-size: 1.25em;
+}

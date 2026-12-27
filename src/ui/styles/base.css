@@ -1,0 +1,198 @@
+/*
+ * Look of the whole interface.
+ *
+ * Everything points from the cold edge of the system to the sun. The left side is cold and dark,
+ * the right side is warm and bright. Buttons that lead on are flat on the left and round on the
+ * right, like half a sun. Buttons that lead back are turned around.
+ */
+:root {
+  /* For notes. On a phone 0.8rem would be too small to read. */
+  --small: max(0.8rem, 10.5px);
+  --ink-0: #040d10;
+  --ink: #061418;
+  --ink-2: #0b2228;
+  --ink-3: #123640;
+  --ink-4: #1d4b56;
+  --bone: #f2e6ce;
+  --dim: #a3bfba;
+  --faint: #6c8d8b;
+  --ice: #b5e8ea;
+  --mint: #6ff0d6;
+  --red: #ff4456;
+  --sun-1: #ffd98a;
+  --sun-2: #ff9a3d;
+  --sun-3: #f2542d;
+  --line: rgb(163 203 200 / 0.2);
+
+  --solar: linear-gradient(90deg, var(--sun-3), var(--sun-2) 46%, var(--sun-1));
+  --journey: linear-gradient(92deg, #a9e3e6 0%, #dfeadb 26%, #ffe0a0 52%, #ffab4e 78%, #f2602f 100%);
+  --sun-end: 0.2em 99em 99em 0.2em;
+  --cold-end: 99em 0.2em 0.2em 99em;
+
+  /*
+   * Phones have a camera and round corners in the way. The picture goes on behind them, but text and
+   * buttons stay clear. On every other screen the first four are zero.
+   */
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  /* Distance of text and buttons from the sides. */
+  --left: max(2.4rem, calc(var(--safe-left) + 0.7rem));
+  --right: max(2.4rem, calc(var(--safe-right) + 0.7rem));
+  /* Height of the black bars in a film. The lower one has a button in it. */
+  --bar: max(9.5vh, calc(var(--safe-bottom) + 2.4rem));
+
+  --display: 'Big Shoulders Variable', 'Arial Narrow', sans-serif;
+  --text: 'B612', 'Segoe UI', sans-serif;
+  --out: cubic-bezier(0.16, 0.84, 0.3, 1);
+
+  color-scheme: dark;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  /* The interface grows with the window, like the picture behind it. */
+  font-size: clamp(11.5px, calc(0.42vw + 0.92vh), 30px);
+}
+
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: var(--ink-0);
+  color: var(--bone);
+  font-family: var(--text);
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+  -webkit-user-select: none;
+  overscroll-behavior: none;
+}
+
+#stage,
+#ghost {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+}
+
+#ghost {
+  pointer-events: none;
+}
+
+#root {
+  position: fixed;
+  inset: 0;
+  /*
+   * Lets every style sheet ask how much room there is, with "@container (width <= 90rem)". Pixels would be
+   * the wrong unit, because the text grows with the window. A usual screen is 107rem wide and 60rem high.
+   * A phone that lies on its side is less than 45.3rem high.
+   */
+  container-type: size;
+  /* Clicks go through to the game wherever there is no button. */
+  pointer-events: none;
+}
+
+/*
+ * The text size of the flight display, and of everything that is measured in it. --hud is what the player has chosen in
+ * the settings. A phone has less room, so there the choice changes less, and the letters never get too small to read.
+ */
+[data-device] {
+  --em: calc(1rem * var(--hud));
+}
+
+@container (height <= 45.3rem) {
+  [data-device] {
+    --em: calc(0.6rem + 0.3rem * var(--hud));
+  }
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+  text-align: left;
+  cursor: pointer;
+  pointer-events: auto;
+  touch-action: manipulation;
+}
+
+button:disabled {
+  cursor: default;
+}
+
+input {
+  pointer-events: auto;
+}
+
+h1,
+h2,
+h3,
+p,
+ul,
+ol,
+dl,
+dd {
+  margin: 0;
+  padding: 0;
+  font-weight: inherit;
+  list-style: none;
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--display);
+  font-weight: 800;
+  line-height: 0.95;
+  letter-spacing: 0.005em;
+  text-wrap: balance;
+}
+
+p {
+  text-wrap: pretty;
+}
+
+:focus {
+  outline: none;
+}
+
+:focus-visible,
+[data-device='pad'] :focus {
+  outline: 0.14rem solid var(--mint);
+  outline-offset: 0.2rem;
+}
+
+::selection {
+  background: var(--sun-2);
+  color: var(--ink);
+}
+
+::-webkit-scrollbar {
+  width: 0.5rem;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--ink-4);
+  border-radius: 1rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

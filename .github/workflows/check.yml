@@ -1,0 +1,78 @@
+# Runs on GitHub after every push: checks the code, plays the tests, and puts the game online.
+#
+# For the last step, the source under Settings > Pages has to be "GitHub Actions".
+name: Check and publish
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  # Where the game will be. Chats need the full address to show a picture with the link.
+  SITE: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/
+
+jobs:
+  check:
+    name: Types, lint and unit tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
+      - uses: actions/upload-pages-artifact@v5
+        if: github.ref == 'refs/heads/main'
+        with:
+          path: dist
+
+  # These computers have no graphics card, so only the tests that matter most run here. The processor
+  # has to draw the 3D picture, and that is slow. So every test gets a computer of its own.
+  play:
+    name: Browser test ${{ matrix.part }} of 5
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4, 5]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium-headless-shell
+      - run: >-
+          npx playwright test build --shard=${{ matrix.part }}/5
+          --grep "really drawn|without 3D|double click|inside a frame|old browser"
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: test-results-${{ matrix.part }}
+          path: test-results
+
+  publish:
+    name: Put the game online
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    needs: [check, play]
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    steps:
+      - id: pages
+        uses: actions/deploy-pages@v5

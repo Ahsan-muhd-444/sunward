@@ -1,0 +1,140 @@
+.stage {
+  position: fixed;
+  inset: 0;
+}
+
+/* ------------------------------------------------------------ samples */
+
+.samples {
+  position: absolute;
+  width: 50%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 1rem;
+}
+
+.samples canvas {
+  width: 8rem;
+}
+
+.tile,
+.window i,
+.disc i {
+  background: linear-gradient(90deg, #ff9a3d, #6ff0d6);
+}
+
+.tile {
+  animation: drift 1s alternate;
+}
+
+.window,
+.disc {
+  position: relative;
+  width: 4rem;
+  height: 4rem;
+  border-radius: 50%;
+  overflow: hidden;
+}
+
+.window i,
+.disc i {
+  position: absolute;
+  inset: 0;
+  will-change: transform;
+}
+
+/* Like the light that slides into a button, and like an award that comes in. */
+.window i,
+.disc {
+  animation: slide 1s alternate;
+}
+
+.stamp {
+  position: relative;
+  width: 9rem;
+  height: 5rem;
+  margin: 0;
+  overflow: hidden;
+  background: linear-gradient(90deg, #0b2228, #3a200c);
+  /* With an edge the browser first makes a picture of the colours and repeats it under the edge. */
+  border-left: 0.22rem solid #b5e8ea;
+  will-change: transform;
+}
+
+.stamp[data-round] {
+  border-radius: 1rem;
+}
+
+/* The same colours without an edge. */
+.stamp::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  left: 30%;
+  background: linear-gradient(90deg, #0b2228, #3a200c);
+}
+
+.stamp img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+}
+
+.stamp .dark {
+  width: 60%;
+  filter: brightness(0.5) saturate(0.6);
+}
+
+/* The number lies over a corner, so painting it again needs everything that is below it too. */
+.stamp svg,
+.stamp b {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+
+.stamp b {
+  background: rgb(11 34 40 / 0.6);
+}
+
+@keyframes drift {
+  from {
+    opacity: 0.2;
+    transform: translate(0.3px, 0.7px);
+  }
+  to {
+    opacity: 0.8;
+    transform: translate(9.6px, 5.4px);
+  }
+}
+
+@keyframes slide {
+  from {
+    transform: translate(-3.3px, 0.4px);
+  }
+  to {
+    transform: translate(9.6px, 1.7px);
+  }
+}
+
+/* ------------------------------------------------------------ how a scene is shown */
+
+/* As if the mouse was on every button at once. */
+.stage[data-lit] button::before {
+  transform: none !important;
+}
+
+.stage[data-still] * {
+  animation: none !important;
+  transition: none !important;
+}
+
+/* Everything really moves, only faster. */
+.stage:not([data-still]) * {
+  animation-delay: 0s !important;
+  animation-duration: 0.2s !important;
+  animation-iteration-count: infinite !important;
+  transition-delay: 0s !important;
+  transition-duration: 0.2s !important;
+}

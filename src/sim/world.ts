@@ -1,0 +1,483 @@
+import { damp } from '@/core/math';
+import { Pool } from '@/core/pool';
+import { Rng } from '@/core/rng';
+import { ScriptRunner } from '@/core/script';
+import { DIFFICULTIES, ENEMIES, ROCKS, type DifficultyDef } from '@/content/enemies';
+import type { PathId } from '@/content/paths';
+import { PATHS } from '@/content/paths';
+import { NOVA, OVERDRIVE } from '@/content/weapons';
+import { updateBeams } from './beams';
+import { updateBoss } from './boss';
+import { resolveCollisions } from './collisions';
+import { ARENA, INTRO_TIME, LIMITS, OUTRO_TIME, STEP } from './config';
+import { updateEnemies } from './enemies';
+import type { SimEvent } from './events';
+import { Loot } from './loot';
+import { updatePickups } from './pickups';
+import { createPlayer, updatePlayer } from './player';
+import { Score } from './score';
+import { updateShots } from './shots';
+import type {
+  Beam,
+  Boss,
+  Enemy,
+  EnemyId,
+  HostileShot,
+  Pickup,
+  PickupId,
+  Player,
+  PlayerInput,
+  Rock,
+  RockSize,
+  RunConfig,
+  RunPhase,
+  RunStats,
+  Shot,
+} from './types';
+
+const mover = () => ({ id: 0, x: 0, y: 0, z: 0, px: 0, py: 0, pz: 0, vx: 0, vz: 0, r: 1, age: 0 });
+
+const newShot = (): Shot => ({
+  ...mover(),
+  kind: 'bolt',
+  dmg: 0,
+  life: 0,
+  pierce: 0,
+  lastHit: 0,
+  heading: 0,
+  pheading: 0,
+  target: 0,
+  grazed: false,
+});
+
+const newEnemy = (): Enemy => ({
+  ...mover(),
+  kind: 'mite',
+  elite: false,
+  hp: 0,
+  maxHp: 0,
+  shield: 0,
+  shieldMax: 0,
+  shieldDown: 0,
+  heading: 0,
+  pheading: 0,
+  bank: 0,
+  pbank: 0,
+  flash: 0,
+  charge: 0,
+  path: null,
+  dist: 0,
+  speed: 0,
+  mirror: 1,
+  offX: 0,
+  offZ: 0,
+  sx: 0,
+  sy: 0,
+  sz: 0,
+  hx: 0,
+  hz: 0,
+  state: 0,
+  timer: 0,
+  fireT: 0,
+  burst: 0,
+  a: 0,
+  b: 0,
+  dead: false,
+});
+
+const newRock = (): Rock => ({
+  ...mover(),
+  size: 0,
+  hp: 0,
+  maxHp: 0,
+  flash: 0,
+  variant: 0,
+  spin: 0,
+  axisX: 0,
+  axisY: 1,
+  axisZ: 0,
+  angle: 0,
+  pangle: 0,
+  rich: false,
+});
+
+const newPickup = (): Pickup => ({
+  ...mover(),
+  kind: 'salvage',
+  variant: 'pulse',
+  value: 0,
+  life: 0,
+  pulled: false,
+});
+
+const newBeam = (): Beam => ({
+  ...mover(),
+  heading: 0,
+  pheading: 0,
+  len: 0,
+  width: 0,
+  warm: 0,
+  live: 0,
+  dmg: 0,
+  follow: null,
+});
+
+export interface NovaWave {
+  active: boolean;
+  x: number;
+  z: number;
+  r: number;
+  pr: number;
+  hit: Set<number>;
+}
+
+/**
+ * The whole game state plus the rules that move it forward.
+ *
+ * Nothing in here knows about graphics or sound. `step` advances the game by a fixed amount
+ * of time, and everything noteworthy is pushed into `events` for others to read.
+ */
+export class World {
+  readonly config: RunConfig;
+  readonly difficulty: DifficultyDef;
+  readonly rng: Rng;
+  readonly player: Player;
+  readonly friendly = new Pool<Shot>(LIMITS.friendlyShots, newShot);
+  readonly hostile = new Pool<Shot>(LIMITS.hostileShots, newShot);
+  readonly enemies = new Pool<Enemy>(LIMITS.enemies, newEnemy);
+  readonly rocks = new Pool<Rock>(LIMITS.rocks, newRock);
+  readonly pickups = new Pool<Pickup>(LIMITS.pickups, newPickup);
+  readonly beams = new Pool<Beam>(LIMITS.beams, newBeam);
+  readonly novaWave: NovaWave = { active: false, x: 0, z: 0, r: 0, pr: 0, hit: new Set() };
+  readonly script = new ScriptRunner();
+  readonly bossScript = new ScriptRunner();
+  readonly score = new Score();
+  readonly loot: Loot;
+  readonly stats: RunStats = {
+    time: 0,
+    shots: 0,
+    hits: 0,
+    kills: 0,
+    spawned: 0,
+    rocks: 0,
+    grazes: 0,
+    pickups: 0,
+    salvage: 0,
+    hullDamage: 0,
+    shieldDamage: 0,
+    deaths: 0,
+    novas: 0,
+    overdrives: 0,
+    bestMultiplier: 1,
+    bossTime: 0,
+  };
+
+  boss: Boss | null = null;
+  events: SimEvent[] = [];
+  phase: RunPhase = 'intro';
+  /** Seconds in the current phase. */
+  phaseT = 0;
+  time = 0;
+  /** 1 normally, lower while Overdrive slows the enemy side. */
+  hostileScale = 1;
+  waveIndex = 0;
+  waveTotal = 0;
+  /** Extra enemy strength added by endless mode. */
+  pressure = 0;
+
+  private nextId = 1;
+
+  constructor(config: RunConfig) {
+    this.config = config;
+    this.difficulty = DIFFICULTIES[config.difficulty];
+    this.rng = new Rng(config.seed);
+    this.player = createPlayer(config.stats);
+    this.loot = new Loot(this);
+  }
+
+  newId(): number {
+    return this.nextId++;
+  }
+
+  emit(event: SimEvent): void {
+    this.events.push(event);
+  }
+
+  /** Hands over all events since the last call. */
+  drainEvents(): SimEvent[] {
+    const out = this.events;
+    this.events = [];
+    return out;
+  }
+
+  setPhase(phase: RunPhase): void {
+    this.phase = phase;
+    this.phaseT = 0;
+  }
+
+  /** True while the player can steer and shoot. */
+  get playable(): boolean {
+    return this.phase === 'intro' || this.phase === 'fight';
+  }
+
+  get finished(): boolean {
+    return this.phase === 'complete' || this.phase === 'over';
+  }
+
+  step(input: PlayerInput): void {
+    const dt = STEP;
+    if (this.finished) return;
+    this.time += dt;
+    this.phaseT += dt;
+    if (this.phase === 'fight') this.stats.time += dt;
+
+    const slowed = this.player.overdriveT > 0;
+    this.hostileScale = damp(this.hostileScale, slowed ? OVERDRIVE.slow : 1, 9, dt);
+    const hdt = dt * this.hostileScale;
+
+    this.updatePhase();
+    // The run has just ended. Everything stays where it is for the last picture.
+    if (this.finished) return;
+    if (this.phase === 'fight') this.script.update(hdt);
+
+    updatePlayer(this, input, dt);
+    updateShots(this, dt, hdt);
+    updateEnemies(this, hdt);
+    updateBoss(this, hdt);
+    this.updateRocks(hdt);
+    updateBeams(this, hdt);
+    updatePickups(this, dt);
+    this.updateNova(dt);
+    resolveCollisions(this, dt);
+    this.score.update(this, dt);
+  }
+
+  private updatePhase(): void {
+    if (this.phase === 'intro' && this.phaseT >= INTRO_TIME) this.setPhase('fight');
+    if (this.phase === 'outro' && this.phaseT >= OUTRO_TIME) {
+      this.setPhase('complete');
+      this.emit({ t: 'sectorClear' });
+    }
+  }
+
+  // ---------------------------------------------------------------- spawning
+
+  spawnEnemy(kind: EnemyId, x: number, z: number, options: Partial<Enemy> = {}): Enemy | null {
+    const e = this.enemies.spawn();
+    if (!e) return null;
+    const def = ENEMIES[kind];
+    const elite = options.elite ?? false;
+    const toughness = this.difficulty.hp * (elite ? 2.3 : 1) * (1 + this.pressure * 0.09);
+    Object.assign(e, newEnemy());
+    e.id = this.newId();
+    e.kind = kind;
+    e.elite = elite;
+    e.hp = e.maxHp = def.hp * toughness;
+    e.shield = e.shieldMax = def.shield * toughness;
+    e.r = def.r * (elite ? 1.15 : 1);
+    e.x = e.px = e.sx = x;
+    e.z = e.pz = e.sz = z;
+    e.hx = x;
+    e.hz = z;
+    e.heading = e.pheading = Math.PI;
+    Object.assign(e, options);
+    e.elite = elite;
+    e.py = e.y;
+    e.sy = e.y;
+    if (kind !== 'mine') this.stats.spawned++;
+    return e;
+  }
+
+  /** Spawns something that follows one of the prepared flight paths. */
+  spawnOnPath(
+    kind: EnemyId,
+    path: PathId,
+    options: {
+      mirror?: boolean;
+      speed?: number;
+      offX?: number;
+      offZ?: number;
+      elite?: boolean;
+      shooter?: boolean;
+    } = {},
+  ): Enemy | null {
+    const curve = PATHS[path];
+    const mirror = options.mirror ? -1 : 1;
+    const x = curve.points[0]! * mirror + (options.offX ?? 0);
+    const y = curve.points[1]!;
+    const z = curve.points[2]! + (options.offZ ?? 0);
+    return this.spawnEnemy(kind, x, z, {
+      y,
+      path: curve,
+      mirror,
+      speed: options.speed ?? 22,
+      offX: options.offX ?? 0,
+      offZ: options.offZ ?? 0,
+      elite: options.elite ?? false,
+      a: options.shooter ? 1 : 0,
+      fireT: 0.8 + this.rng.next() * 1.2,
+    });
+  }
+
+  spawnRock(size: RockSize, x: number, z: number, vx: number, vz: number, rich = false): Rock | null {
+    const rock = this.rocks.spawn();
+    if (!rock) return null;
+    const def = ROCKS[size]!;
+    const { rng } = this;
+    Object.assign(rock, newRock());
+    rock.id = this.newId();
+    rock.size = size;
+    rock.x = rock.px = x;
+    rock.z = rock.pz = z;
+    rock.vx = vx;
+    rock.vz = vz;
+    rock.r = def.r * rng.range(0.9, 1.12);
+    rock.hp = rock.maxHp = def.hp * this.difficulty.hp * (rich ? 1.5 : 1) * (1 + this.pressure * 0.05);
+    rock.variant = rng.int(0, 7);
+    rock.spin = rng.range(0.5, 2) * rng.sign() * (1.5 - size * 0.32);
+    const theta = rng.range(0, Math.PI * 2);
+    const u = rng.range(-1, 1);
+    const s = Math.sqrt(1 - u * u);
+    rock.axisX = s * Math.cos(theta);
+    rock.axisY = u;
+    rock.axisZ = s * Math.sin(theta);
+    rock.angle = rock.pangle = rng.range(0, Math.PI * 2);
+    rock.rich = rich;
+    return rock;
+  }
+
+  /** Fires an enemy shot. Speed is scaled by the difficulty. */
+  shootHostile(
+    kind: HostileShot,
+    x: number,
+    z: number,
+    heading: number,
+    speed: number,
+    dmg = 16,
+    r = 0.42,
+  ): Shot | null {
+    const s = this.hostile.spawn();
+    if (!s) return null;
+    const v = speed * this.difficulty.shotSpeed;
+    s.id = this.newId();
+    s.kind = kind;
+    s.x = s.px = x;
+    s.z = s.pz = z;
+    s.y = s.py = 0;
+    s.vx = -Math.sin(heading) * v;
+    s.vz = -Math.cos(heading) * v;
+    s.heading = s.pheading = heading;
+    s.dmg = dmg;
+    s.r = r;
+    s.age = 0;
+    s.life = 14;
+    s.pierce = 0;
+    s.lastHit = 0;
+    s.target = 0;
+    s.grazed = false;
+    return s;
+  }
+
+  spawnPickup(kind: PickupId, x: number, z: number, value = 1): Pickup | null {
+    const p = this.pickups.spawn();
+    if (!p) return null;
+    const { rng } = this;
+    p.id = this.newId();
+    p.kind = kind;
+    p.variant = this.player.weapon;
+    p.value = value;
+    p.x = p.px = x;
+    p.z = p.pz = z;
+    p.y = p.py = 0;
+    p.age = 0;
+    p.pulled = false;
+    if (kind === 'salvage') {
+      const a = rng.range(0, Math.PI * 2);
+      const v = rng.range(3, 11);
+      p.vx = Math.cos(a) * v;
+      p.vz = Math.sin(a) * v;
+      p.r = 0.4;
+      p.life = 9;
+    } else {
+      p.vx = rng.range(-2, 2);
+      p.vz = -5;
+      p.r = 1.05;
+      p.life = 15;
+    }
+    return p;
+  }
+
+  spawnBeam(options: {
+    x: number;
+    z: number;
+    heading: number;
+    len?: number;
+    width: number;
+    warm: number;
+    live: number;
+    dmg?: number;
+    follow?: (beam: Beam) => boolean;
+  }): Beam | null {
+    const b = this.beams.spawn();
+    if (!b) return null;
+    b.id = this.newId();
+    b.x = b.px = options.x;
+    b.z = b.pz = options.z;
+    b.y = b.py = 0;
+    b.vx = b.vz = 0;
+    b.heading = b.pheading = options.heading;
+    b.len = options.len ?? 110;
+    b.width = options.width;
+    b.warm = options.warm;
+    b.live = options.live;
+    b.dmg = options.dmg ?? 34;
+    b.age = 0;
+    b.r = 0;
+    b.follow = options.follow ?? null;
+    this.emit({ t: 'beamWarn', x: b.x, z: b.z });
+    return b;
+  }
+
+  /** Heading from a point towards the player, optionally leading the target. */
+  aim(x: number, z: number, lead = 0): number {
+    const p = this.player;
+    const tx = p.x + p.vx * lead;
+    const tz = p.z + p.vz * lead;
+    return Math.atan2(-(tx - x), -(tz - z));
+  }
+
+  /** Clears every enemy shot, for example when a boss dies. Returns how many were removed. */
+  clearHostileShots(): number {
+    const n = this.hostile.count;
+    this.hostile.clear();
+    this.beams.clear();
+    return n;
+  }
+
+  // ---------------------------------------------------------------- small updates
+
+  private updateRocks(dt: number): void {
+    const { rocks } = this;
+    for (let i = rocks.count - 1; i >= 0; i--) {
+      const r = rocks.items[i]!;
+      r.px = r.x;
+      r.pz = r.z;
+      r.py = r.y;
+      r.pangle = r.angle;
+      r.x += r.vx * dt;
+      r.z += r.vz * dt;
+      r.angle += r.spin * dt;
+      r.age += dt;
+      r.flash = Math.max(0, r.flash - dt * 9);
+      if (r.z > ARENA.cullZ + r.r || Math.abs(r.x) > ARENA.cullX) rocks.free(i);
+    }
+  }
+
+  private updateNova(dt: number): void {
+    const n = this.novaWave;
+    if (!n.active) return;
+    n.pr = n.r;
+    n.r += dt * NOVA.speed;
+    if (n.r > NOVA.maxR) n.active = false;
+  }
+}

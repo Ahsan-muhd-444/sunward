@@ -1,0 +1,135 @@
+.card {
+  position: absolute;
+  left: calc(1.6em + var(--safe-left));
+  bottom: calc(15.6em + var(--safe-bottom));
+  /* Ends before the middle of the window, because that is where the ship usually is. */
+  width: clamp(15.5em, 50cqw - 6.2em, 25em);
+  padding: 0.75em 1.4em 0.9em 1.32em;
+  text-shadow: 0 0 0.5em rgb(4 13 16 / 0.9);
+  transform-origin: 0 50%;
+  transition: opacity 0.25s;
+  animation: call 0.35s var(--out);
+  /* Keeps the pane behind the words, but in front of the game. */
+  isolation: isolate;
+}
+
+/* The dark pane. It is a part of its own, so that it can disappear while the words stay. */
+.card::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(90deg, rgb(4 13 16 / 0.82), rgb(4 13 16 / 0.62) 60%, transparent);
+  transition: opacity 0.25s;
+}
+
+/* The ship is behind it, see useStepBack.ts. */
+.card[data-back] {
+  opacity: 0.8;
+}
+
+.card[data-back]::after {
+  opacity: 0.4;
+}
+
+/* Not a border: together with round corners the browser would need a slow way to paint the card. */
+.card::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 0.22em;
+  border-radius: 0.2em 0 0 0.2em;
+  background: var(--ice);
+}
+
+@keyframes call {
+  from {
+    opacity: 0;
+    transform: scaleY(0.2);
+  }
+}
+
+.card header {
+  display: flex;
+  align-items: baseline;
+  gap: 0.6em;
+  margin-bottom: 0.2em;
+  white-space: nowrap;
+}
+
+.card b {
+  font-family: var(--display);
+  font-size: 1.4em;
+  font-weight: 800;
+  line-height: 1.1;
+  color: var(--ice);
+}
+
+.card span {
+  font-size: 0.92em;
+  color: var(--dim);
+}
+
+.wave {
+  display: flex;
+  align-self: center;
+  align-items: center;
+  gap: 0.13em;
+  height: 1.1em;
+  margin-left: 0.4em;
+}
+
+.wave i {
+  width: 0.14em;
+  height: 100%;
+  border-radius: 1em;
+  background: var(--ice);
+  transform: scaleY(0.14);
+}
+
+.card[data-talking] .wave i {
+  animation: talk 0.41s ease-in-out infinite alternate;
+}
+
+@keyframes talk {
+  to {
+    transform: scaleY(1);
+  }
+}
+
+.text {
+  position: relative;
+  font-size: 1.06em;
+  line-height: 1.42;
+}
+
+.text p:first-child {
+  visibility: hidden;
+}
+
+.text p:last-child {
+  position: absolute;
+  inset: 0;
+}
+
+.card[data-who='shroud']::before {
+  background: var(--red);
+}
+
+.card[data-who='shroud'] b,
+.card[data-who='shroud'] .text {
+  color: var(--red);
+}
+
+.card[data-who='shroud'] .wave i {
+  background: var(--red);
+}
+
+/* The narrowest message has no room for both the name and the place. */
+@container (width <= 51em) {
+  .card span {
+    display: none;
+  }
+}

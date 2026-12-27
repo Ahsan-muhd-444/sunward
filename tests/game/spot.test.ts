@@ -1,0 +1,95 @@
+import { PerspectiveCamera, Vector3 } from 'three';
+import { describe, expect, it } from 'vitest';
+import { covers, findShip, type Box } from '@/game/spot';
+import { CameraRig, type CameraMode } from '@/render/cameraRig';
+import { shipModel } from '@/render/models/playerShips';
+import { emptyRun } from '../helpers';
+
+const [WIDTH, HEIGHT] = [1280, 720];
+
+/** The camera of the game, after it has followed the ship to this place. */
+const cameraAt = (x: number, z: number, mode: CameraMode = 'cinematic'): PerspectiveCamera => {
+  const world = emptyRun();
+  Object.assign(world.player, { x, px: x, z, pz: z });
+  const rig = new CameraRig();
+  rig.mode = mode;
+  rig.shakeScale = 0;
+  const camera = new PerspectiveCamera(46, WIDTH / HEIGHT, 0.5, 420);
+  for (let i = 0; i < 120; i++) rig.update(camera, world, 1, 1 / 60);
+  camera.updateMatrixWorld();
+  return camera;
+};
+
+const see = (x: number, z: number, camera = cameraAt(x, z)): Box => {
+  const box = { left: 0, top: 0, right: 0, bottom: 0 };
+  findShip(box, camera, x, z, WIDTH, HEIGHT);
+  return box;
+};
+const part = (left: number, top: number, width: number, height: number): Box => ({
+  left,
+  top,
+  right: left + width,
+  bottom: top + height,
+});
+
+describe('where the ship is in the window', () => {
+  it.each(['cinematic', 'arcade', 'chase'] as const)('finds the whole ship in the %s view', (mode) => {
+    const p = new Vector3();
+    for (const ship of ['kestrel', 'mistral', 'bastion'] as const) {
+      const corners = shipModel(ship).geometry.getAttribute('position');
+      for (const [x, z] of [
+        [0, 1],
+        [-14, 5],
+        [12, -10],
+      ] as const) {
+        const camera = cameraAt(x, z, mode);
+        const found = see(x, z, camera);
+        const real = { left: Infinity, right: -Infinity, bottom: -Infinity };
+        for (let i = 0; i < corners.count; i++) {
+          p.fromBufferAttribute(corners, i).add({ x, y: 0, z }).project(camera);
+          real.left = Math.min(real.left, ((p.x + 1) / 2) * WIDTH);
+          real.right = Math.max(real.right, ((p.x + 1) / 2) * WIDTH);
+          real.bottom = Math.max(real.bottom, ((1 - p.y) / 2) * HEIGHT);
+        }
+        // Never much smaller than the ship, and never much larger.
+        const where = `${ship} at ${x}, ${z}`;
+        const size = found.right - found.left;
+        expect((real.left - found.left) / size, where).toBeGreaterThan(-0.1);
+        expect((real.left - found.left) / size, where).toBeLessThan(0.15);
+        expect((found.right - real.right) / size, where).toBeGreaterThan(-0.1);
+        expect((found.right - real.right) / size, where).toBeLessThan(0.15);
+        expect((found.bottom - real.bottom) / size, where).toBeGreaterThan(-0.1);
+        expect((found.bottom - real.bottom) / size, where).toBeLessThan(0.1);
+      }
+    }
+  });
+
+  it('knows when a message covers the ship or the way in front of it', () => {
+    const ship = see(0, 2);
+    const { left, top, right, bottom } = ship;
+    expect(bottom - top).toBeGreaterThan(right - left);
+    expect(covers(part(left - 100, bottom - 50, 150, 40), ship)).toBe(true);
+    expect(covers(part(left - 100, top - 30, 300, 40), ship)).toBe(true);
+    // Next to it, far ahead of it, and behind it, where nothing comes any more.
+    expect(covers(part(left - 104, bottom - 50, 100, 40), ship)).toBe(false);
+    expect(covers(part(left - 100, top - 44, 300, 40), ship)).toBe(false);
+    expect(covers(part(left - 100, bottom + 4, 300, 40), ship)).toBe(false);
+  });
+
+  it('takes a gauge for the quarter of a circle that it is', () => {
+    // Up to 250 pixels around the lower left corner of the window.
+    const gauge = part(0, HEIGHT - 250, 250, 250);
+    const round = [0, 1, 1] as const;
+    expect(covers(gauge, part(140, HEIGHT - 170, 40, 40), round)).toBe(true);
+    // In the corner of the box, but outside the circle.
+    const corner = part(215, HEIGHT - 255, 40, 40);
+    expect(covers(gauge, corner)).toBe(true);
+    expect(covers(gauge, corner, round)).toBe(false);
+  });
+
+  it('covers nothing while the ship is behind the camera', () => {
+    const everywhere = part(-5000, -5000, 10_000, 10_000);
+    expect(covers(everywhere, see(0, 2))).toBe(true);
+    expect(covers(everywhere, see(0, 60, cameraAt(0, 2)))).toBe(false);
+  });
+});
