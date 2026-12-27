@@ -1,10 +1,11 @@
 import { SECTOR_ORDER } from '@/content/sectors';
 import type { ShipId, SectorId, WeaponId } from '@/sim/types';
 import type { AchievementId } from './achievements';
-import { EndingScene } from './ending';
+import { EndingScene, filmAfter, type FilmId } from './ending';
 import { Engine, PhotoCamera } from './engine';
 import { DemoScene, HangarScene } from './menuScenes';
-import { nextSector, profile, type Profile } from './profile';
+import { nextSector, profile, skyFor, type Profile } from './profile';
+import { wholeRoad } from './road';
 import { award, settle, type RunResult } from './results';
 import { Session, type RunSetup } from './session';
 import { settings } from './settings';
@@ -34,6 +35,10 @@ export interface AppState {
   endless: boolean;
   /** Ship on the hangar stage. It may be one that is not owned yet. */
   viewing: ShipId;
+  /** Which part of the workshop is open. */
+  bench: 'upgrades' | 'road';
+  /** The gate on the power road that is being changed. */
+  station: { sector: SectorId; index: number } | null;
   result: RunResult | null;
   /** Achievements that wait to be shown. */
   awards: readonly AchievementId[];
@@ -72,6 +77,8 @@ export class App {
     sector: nextSector(profile.get()),
     endless: false,
     viewing: profile.get().ship,
+    bench: 'upgrades',
+    station: null,
     result: null,
     awards: [],
   });
@@ -182,7 +189,7 @@ export class App {
   }
 
   private show(screen: Screen, patch: Partial<AppState> = {}): void {
-    this.state.set({ screen, overlays: [], ...patch });
+    this.state.set({ screen, overlays: [], station: null, ...patch });
     this.setFlying(screen === 'run');
     this.engine?.sound.setScene(
       screen === 'run' ? 'flight' : screen === 'records' || screen === 'loading' ? 'map' : screen,
@@ -199,7 +206,8 @@ export class App {
     const p = profile.get();
     this.session = null;
     this.hangar = null;
-    this.demo = new DemoScene(sector ?? demoSector(p), p.ship, p.weapons[p.ship], p.finished ? 1 : 0);
+    const place = sector ?? demoSector(p);
+    this.demo = new DemoScene(place, p.ship, p.weapons[p.ship], skyFor(p, place), wholeRoad(p));
     this.engine?.show(this.demo);
   }
 
@@ -214,10 +222,9 @@ export class App {
   }
 
   openMap(): void {
-    const { engine, demo } = this;
-    if (engine && demo) {
+    if (this.engine && this.demo) {
       const { sector } = this.state.get();
-      if (engine.view.place !== sector) engine.blend(() => engine.view.setSector(sector, demo.sky));
+      if (this.engine.view.place !== sector) this.look(sector);
       this.show('map');
     } else {
       void this.behindCover(() => {
@@ -225,6 +232,16 @@ export class App {
         this.show('map');
       });
     }
+  }
+
+  /** The sky behind the menu blends over to another place. */
+  private look(sector: SectorId): void {
+    const { engine, demo } = this;
+    if (!engine || !demo) return;
+    engine.blend(() => {
+      demo.shine(skyFor(profile.get(), sector));
+      engine.view.setSector(sector, demo.sky);
+    });
   }
 
   openRecords(): void {
@@ -236,7 +253,8 @@ export class App {
       const p = profile.get();
       this.demo = null;
       this.session = null;
-      this.hangar = new HangarScene(this.state.get().sector, p.ship, p.weapons[p.ship], p.finished ? 1 : 0);
+      const { sector } = this.state.get();
+      this.hangar = new HangarScene(sector, p.ship, p.weapons[p.ship], skyFor(p, sector), wholeRoad(p));
       this.engine?.show(this.hangar);
       this.show('hangar', { viewing: p.ship });
     });
@@ -246,9 +264,18 @@ export class App {
   viewShip(ship: ShipId, weapon?: WeaponId): void {
     const { hangar, engine } = this;
     if (!hangar || !engine) return;
-    this.hangar = new HangarScene(hangar.sector, ship, weapon ?? profile.get().weapons[ship], hangar.sunFree, hangar);
+    const p = profile.get();
+    const gun = weapon ?? p.weapons[ship];
+    this.hangar = new HangarScene(hangar.sector, ship, gun, hangar, wholeRoad(p), hangar);
     engine.show(this.hangar);
     this.state.set({ viewing: ship });
+  }
+
+  /** The ship on the hangar stage puts on what the player has just changed. */
+  dress(): void {
+    const { hangar } = this;
+    const p = profile.get();
+    hangar?.dress(p.weapons[hangar.ship], wholeRoad(p));
   }
 
   openOverlay(id: Overlay): void {
@@ -265,18 +292,18 @@ export class App {
 
   /** Chooses a sector on the star chart. The sky behind the chart changes with it. */
   choose(sector: SectorId, endless = false): void {
-    const { state, engine, demo } = this;
-    const before = state.get();
+    const before = this.state.get();
     if (before.sector === sector && before.endless === endless) return;
-    state.set({ sector, endless });
-    if (engine && demo && before.screen === 'map') engine.blend(() => engine.view.setSector(sector, demo.sky));
+    this.state.set({ sector, endless });
+    if (before.screen === 'map') this.look(sector);
   }
 
   /** Escape, or B on a gamepad: one step back, wherever the player is. */
   back(): void {
-    const { screen, overlays, covered, lost } = this.state.get();
+    const { screen, overlays, covered, lost, station } = this.state.get();
     if (covered || lost) return;
     if (overlays.length > 0) this.closeOverlay();
+    else if (station) this.state.set({ station: null });
     else if (screen === 'map' || screen === 'records') this.openTitle();
     else if (screen === 'hangar') this.openMap();
     else if (screen === 'results') this.openMap();
@@ -351,32 +378,33 @@ export class App {
     const next = cleared ? SECTOR_ORDER[SECTOR_ORDER.indexOf(result.sector) + 1] : undefined;
     this.state.set({ overlays: [], result, sector: next ?? result.sector });
     if (result.finale) {
-      this.engine?.blend(() => this.showEnding(), 1500);
+      this.engine?.blend(() => this.showEnding(filmAfter(result.sector)), 1500);
       return;
     }
     this.engine?.sound.setScene('results');
     this.state.set({ screen: 'results' });
   };
 
-  // ---------------------------------------------------------------- the last film
+  // ---------------------------------------------------------------- the two films
 
-  /** Watches the ending again, from the star chart. */
-  openEnding(): void {
+  /** Watches an ending again, from the star chart. */
+  openEnding(film: FilmId = 'sun'): void {
     this.state.set({ result: null });
-    void this.behindCover(() => this.showEnding());
+    void this.behindCover(() => this.showEnding(film));
   }
 
-  private showEnding(): void {
+  private showEnding(film: FilmId): void {
     const { engine } = this;
     if (!engine) return;
     const p = profile.get();
     this.demo = null;
     this.hangar = null;
     this.session = null;
-    const scene = new EndingScene(p.ship, p.weapons[p.ship], {
+    const scene = new EndingScene(film, p.ship, p.weapons[p.ship], {
       cut: (change) => engine.blend(change, 1000),
       place: (sector, sky) => engine.view.setSector(sector, sky),
       play: (id, options) => engine.sound.player.play(id, options),
+      aspect: () => engine.stage.width / engine.stage.height,
     });
     engine.show(scene);
     this.show('ending');
@@ -442,7 +470,7 @@ export class App {
   };
 }
 
-/** The title shows the sector the player has reached, so the menu gets warmer along the way. */
-const demoSector = (p: Profile): SectorId => (p.finished ? 'corona' : nextSector(p));
+/** The title shows the place the player has reached. In the end that is the free sun, under all the stars. */
+const demoSector = (p: Profile): SectorId => (p.starsBack ? 'corona' : nextSector(p));
 
 export const app = new App();

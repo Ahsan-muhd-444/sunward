@@ -1,4 +1,5 @@
-import { MAX_LEVEL, MISSILE } from '@/content/weapons';
+import { MISSILE } from '@/content/weapons';
+import { maxLevel } from './cards';
 import type { PickupId } from './types';
 import type { World } from './world';
 
@@ -41,13 +42,14 @@ export class Loot {
     const { stats } = p;
     const hurt = 1 - p.hull / stats.hull;
     const items: { item: PickupId; weight: number }[] = [
-      { item: 'power', weight: p.level < MAX_LEVEL ? 3.4 - p.level * 0.35 : 0.2 },
+      { item: 'power', weight: p.level < maxLevel(p) ? 3.4 - p.level * 0.35 : 0.2 },
       { item: 'weapon', weight: 1.1 },
       { item: 'shield', weight: 1 + (1 - p.shield / stats.shield) * 1.4 },
       { item: 'repair', weight: hurt * 4.2 },
       { item: 'missile', weight: p.missiles < MISSILE.max ? 1.5 : 0 },
       { item: 'drone', weight: p.drones < 2 ? 1.2 : 0.3 },
       { item: 'nova', weight: p.nova < stats.novaMax ? 0.8 : 0 },
+      { item: 'star', weight: 0.22 },
     ];
     return this.w.rng.weighted(items);
   }

@@ -1,0 +1,189 @@
+/* Stands on the side of the sun, opposite to the menu. A full plane has ten powers. */
+.loadout {
+  position: absolute;
+  right: 5rem;
+  top: 13%;
+  width: min(56rem, 100cqw - 48rem);
+}
+
+.weapon {
+  display: grid;
+  grid-template-columns: 3.2rem 1fr;
+  align-items: center;
+  margin-bottom: 1.4rem;
+}
+
+.weapon h2 {
+  display: inline-block;
+  margin-right: 0.9rem;
+  font-size: 2.2rem;
+  font-weight: 800;
+}
+
+.weapon p {
+  color: var(--dim);
+}
+
+.weapon[data-golden] {
+  color: var(--sun-1);
+}
+
+.loadout ul {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1.5rem 2rem;
+}
+
+.loadout li {
+  display: grid;
+  grid-template-columns: 3.2rem auto 1fr;
+  align-items: center;
+  column-gap: 0;
+}
+
+.loadout li svg {
+  grid-row: 1 / 3;
+  color: var(--tint);
+}
+
+.loadout b {
+  margin-right: 0.9rem;
+  font-family: var(--display);
+  font-size: 1.4rem;
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+.loadout li p {
+  grid-column: 2 / 4;
+  font-size: 0.95rem;
+  line-height: 1.35;
+  color: var(--dim);
+}
+
+.none {
+  color: var(--dim);
+}
+
+.pips {
+  --tint: var(--sun-2);
+  display: inline-flex;
+  gap: 0.2rem;
+}
+
+.loadout li .pips {
+  --tint: inherit;
+}
+
+.pips i {
+  width: 0.75rem;
+  height: 0.36rem;
+  border-radius: 0.05rem 1rem 1rem 0.05rem;
+  background: rgb(82 116 122 / 0.6);
+}
+
+.pips i[data-on] {
+  background: var(--tint);
+}
+
+/* Tablets, or half of a screen: one row for each power. */
+@container (width <= 96rem) {
+  .loadout {
+    right: max(2rem, calc(var(--safe-right) + 0.7rem));
+    width: min(36rem, 100cqw - 41rem);
+  }
+
+  .weapon {
+    grid-template-columns: 2.6rem 1fr;
+  }
+
+  .loadout ul {
+    grid-template-columns: 1fr;
+    gap: 0.8rem;
+  }
+
+  .loadout li {
+    grid-template-columns: 2.6rem auto 1fr;
+  }
+}
+
+/* Small windows, and screens held upright. What a power does is written in the hangar as well. */
+@container (width <= 96rem) and (height <= 58rem) {
+  .loadout ul {
+    gap: 0.6rem;
+  }
+
+  .loadout li p {
+    display: none;
+  }
+}
+
+/* No room next to the menu, but below it. */
+@container (width <= 60rem) {
+  .loadout {
+    left: 7.2rem;
+    top: calc(27% + 23.6rem);
+    width: auto;
+  }
+
+  .weapon {
+    margin-bottom: 1rem;
+  }
+
+  .loadout ul {
+    grid-template-columns: 1fr 1fr;
+    gap: 0.6rem 1rem;
+  }
+
+  .loadout li p {
+    display: none;
+  }
+}
+
+/* Phones, and windows that are small in both directions: only names, above the hints of the menu or next to them. */
+@container (height <= 45.3rem) or ((width <= 60rem) and (height <= 62rem)) {
+  .loadout {
+    left: auto;
+    top: 6%;
+    width: max(21.5rem, min(36rem, 100cqw - 40rem));
+  }
+
+  .weapon {
+    grid-template-columns: 2.6rem 1fr;
+    margin-bottom: 0.9rem;
+  }
+
+  .weapon p {
+    display: none;
+  }
+
+  .weapon h2 {
+    font-size: 1.7rem;
+  }
+
+  .loadout ul {
+    grid-template-columns: 1fr 1fr;
+    gap: 0.75rem 1rem;
+  }
+
+  .loadout li {
+    grid-template-columns: 2.6rem 1fr;
+    row-gap: 0.25rem;
+  }
+
+  .loadout li p {
+    display: none;
+  }
+
+  .loadout b {
+    margin: 0;
+    font-size: 1.15rem;
+    white-space: nowrap;
+  }
+}
+
+@container (height <= 45.3rem) {
+  .loadout {
+    right: max(2rem, calc(var(--safe-right) + 0.7rem));
+  }
+}

@@ -71,18 +71,22 @@
   background: var(--solar);
 }
 
-.pickups {
+.pickups,
+.powers {
   display: grid;
   gap: 0.8rem;
 }
 
-.pickups li {
+.pickups li,
+.powers li {
   display: flex;
   align-items: center;
   gap: 1rem;
 }
 
-.pickups i {
+.pickups i,
+.powers i,
+.fusions i {
   display: grid;
   place-items: center;
   flex: none;
@@ -93,8 +97,62 @@
   box-shadow: inset 0 0 0 0.12rem currentcolor;
 }
 
-.pickups span {
+.pickups span,
+.powers span {
   display: block;
+}
+
+/* ------------------------------------------------------------ gates */
+
+.gates {
+  grid-column: 1 / -1;
+}
+
+.gates .tips {
+  grid-template-columns: 1fr 1fr;
+  gap: 0.6rem 4rem;
+}
+
+.families {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 2rem 2.4rem;
+  margin: 2rem 0 2.6rem;
+}
+
+.families h3 {
+  font-size: 1.6rem;
+  font-weight: 800;
+}
+
+.families p {
+  min-height: 2.9em;
+  margin-bottom: 0.8rem;
+  color: var(--dim);
+}
+
+.fusions {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 1.8rem 2.4rem;
+}
+
+.fusions div {
+  display: flex;
+  margin-bottom: 0.6rem;
+}
+
+.fusions i {
+  color: var(--bone);
+}
+
+/* The two melt into each other. */
+.fusions i + i {
+  margin-left: -0.7rem;
+}
+
+.fusions b {
+  color: var(--sun-1);
 }
 
 .foes {
@@ -119,5 +177,23 @@
 
   .wide {
     grid-column: span 2;
+  }
+
+  .families {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .fusions {
+    grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr));
+  }
+
+  .families p {
+    min-height: 0;
+  }
+}
+
+@container (width <= 60rem) {
+  .gates .tips {
+    grid-template-columns: 1fr;
   }
 }

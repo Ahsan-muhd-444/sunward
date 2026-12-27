@@ -1,7 +1,10 @@
 import { clamp, damp, easeInCubic, easeOutCubic, lerp } from '@/core/math';
-import { DRONE, LANCE, MAX_LEVEL, MISSILE, OVERDRIVE, PULSE, SCATTER, type GunLevel } from '@/content/weapons';
+import { MAX_LEVEL } from '@/content/weapons';
+import { rankOf } from './cards';
 import { ARENA, INTRO_TIME, OUTRO_TIME, RESPAWN_TIME } from './config';
-import type { FriendlyShot, Player, PlayerInput, PlayerStats, Shot } from './types';
+import { fire, updateDrones } from './guns';
+import { dashFire, secondHeart, sunActive, useSun } from './powers';
+import type { PickupId, Player, PlayerInput, PlayerStats } from './types';
 import type { World } from './world';
 
 const DASH_TIME = 0.2;
@@ -41,6 +44,10 @@ export const createPlayer = (stats: PlayerStats): Player => ({
   dashSpin: 0,
   weapon: stats.weapon,
   level: clamp(stats.startLevel, 1, MAX_LEVEL),
+  powers: {},
+  gifts: { life: 0, cell: 0, hull: 0 },
+  sun: 'nova',
+  fused: null,
   missiles: stats.startMissiles,
   drones: 0,
   droneT: 0,
@@ -55,6 +62,15 @@ export const createPlayer = (stats: PlayerStats): Player => ({
   lance: { active: false, len: 0, width: 0, hitZ: 0, hitting: false },
   respawnT: 0,
   thrust: 1,
+  starT: 0,
+  heartT: 0,
+  wingT: 0,
+  wingmanT: 0,
+  stormT: 1,
+  moonA: 0,
+  pmoonA: 0,
+  moons: Array.from({ length: 3 }, () => ({ hitT: 0, restT: 0 })),
+  trail: null,
 });
 
 export const updatePlayer = (w: World, input: PlayerInput, dt: number): void => {
@@ -109,11 +125,11 @@ export const updatePlayer = (w: World, input: PlayerInput, dt: number): void => 
   }
 
   startDash(w, input);
-  move(p, input, dt);
+  move(w, input, dt);
   regenerate(w, dt);
   useSpecials(w, input);
   updateOverdrive(w, dt);
-  updateDrones(p, dt);
+  if (!w.offer) updateDrones(p, dt);
   fire(w, input, dt);
 };
 
@@ -129,7 +145,8 @@ const steer = (p: Player, vx: number, vz: number, rate: number, dt: number): voi
   p.pitch = damp(p.pitch, clamp(p.vz / top, -1, 1) * 0.24, 9, dt);
 };
 
-const move = (p: Player, input: PlayerInput, dt: number): void => {
+const move = (w: World, input: PlayerInput, dt: number): void => {
+  const p = w.player;
   const { speed, accel } = p.stats;
   let vx = 0;
   let vz = 0;
@@ -154,10 +171,13 @@ const move = (p: Player, input: PlayerInput, dt: number): void => {
     vx = p.dashX * speed * 2.7;
     vz = p.dashZ * speed * 2.7;
     steer(p, vx, vz, 60, dt);
+    if (p.dashT <= 0) p.trail = null;
   } else {
     steer(p, vx, vz, accel, dt);
   }
   p.dashSpin = Math.max(0, p.dashSpin - dt / DASH_ROLL_TIME);
+  p.x += w.stream.x * dt;
+  p.z += w.stream.z * dt;
 
   if (p.x < -ARENA.halfW || p.x > ARENA.halfW) {
     p.x = clamp(p.x, -ARENA.halfW, ARENA.halfW);
@@ -166,6 +186,10 @@ const move = (p: Player, input: PlayerInput, dt: number): void => {
   if (p.z < ARENA.minZ || p.z > ARENA.maxZ) {
     p.z = clamp(p.z, ARENA.minZ, ARENA.maxZ);
     p.vz = 0;
+  }
+  if (p.trail) {
+    p.trail.x2 = p.x;
+    p.trail.z2 = p.z;
   }
   const forward = clamp(-p.vz / speed, -1, 1);
   p.thrust = damp(p.thrust, 1 + forward * 0.55 + (p.dashSpin > 0 ? 0.7 : 0), 8, dt);
@@ -191,6 +215,7 @@ const startDash = (w: World, input: PlayerInput): void => {
   p.dashSpin = 1;
   p.dashCd = p.stats.dashCooldown;
   p.invuln = Math.max(p.invuln, DASH_SAFE_TIME);
+  p.trail = dashFire(w);
   w.emit({ t: 'dash', x: p.x, z: p.z, dirX: dx, dirZ: dz });
 };
 
@@ -231,8 +256,9 @@ const regenerate = (w: World, dt: number): void => {
 /** Hurts the player. Returns false when the hit did not count. */
 export const damagePlayer = (w: World, amount: number, dirX: number, dirZ: number): boolean => {
   const p = w.player;
-  if (!p.alive || p.invuln > 0 || w.phase !== 'fight') return false;
-  let left = amount * w.difficulty.damage;
+  if (!p.alive || p.invuln > 0 || p.starT > 0 || w.phase !== 'fight') return false;
+  let left = amount * w.difficulty.damage * w.heat.damage;
+  const whole = p.shield >= p.stats.shield;
   p.sinceHit = 0;
   p.invuln = MERCY_TIME;
 
@@ -242,11 +268,13 @@ export const damagePlayer = (w: World, amount: number, dirX: number, dirZ: numbe
     left -= taken;
     w.stats.shieldDamage += taken;
     w.emit({ t: 'shieldHit', x: p.x, z: p.z, dirX, dirZ, amount: taken });
+    if (left === 0) w.pending.mirror = true;
     if (p.shield <= 0) {
       p.shield = 0;
       w.emit({ t: 'shieldDown' });
-      // A breaking shield soaks up part of the hit.
-      left *= 0.4;
+      // A breaking shield soaks up part of the hit. And whatever it was, nobody dies from one hit out of nowhere.
+      left *= 0.7;
+      if (whole) left = Math.min(left, p.hull - 1);
     }
   }
   if (left > 0) {
@@ -254,7 +282,7 @@ export const damagePlayer = (w: World, amount: number, dirX: number, dirZ: numbe
     w.stats.hullDamage += left;
     w.score.onHullHit(w);
     w.emit({ t: 'hullHit', x: p.x, z: p.z, amount: left, left: p.hull / p.stats.hull });
-    if (p.hull <= 0) die(w);
+    if (p.hull <= 0 && !secondHeart(w)) die(w);
   }
   return true;
 };
@@ -266,11 +294,33 @@ const die = (w: World): void => {
   p.respawnT = 0;
   if (p.overdriveT > 0) endOverdrive(w);
   p.drones = 0;
-  p.level = Math.max(1, p.level - 1);
-  p.missiles = Math.max(0, p.missiles - 1);
+  p.starT = 0;
+  p.trail = null;
+  leavePower(w);
   w.stats.deaths++;
   w.emit({ t: 'playerDeath', x: p.x, z: p.z, livesLeft: p.lives });
   p.respawnT = p.lives > 0 ? RESPAWN_TIME : GAME_OVER_DELAY;
+};
+
+/**
+ * A lost ship costs a weapon level and a missile rack. Both float on for a while, so the next pilot can win them
+ * back. Without that one mistake would make the next one more likely, and a hard fight would become a hopeless one.
+ */
+const leavePower = (w: World): void => {
+  const p = w.player;
+  const lost: PickupId[] = [];
+  if (p.level > 1) lost.push('power');
+  if (p.missiles > 0) lost.push('missile');
+  p.level = Math.max(1, p.level - 1);
+  p.missiles = Math.max(0, p.missiles - 1);
+  if (p.lives <= 0) return;
+  lost.forEach((kind, i) => {
+    const item = w.spawnPickup(kind, p.x, p.z);
+    if (!item) return;
+    // Up and away first, so that it comes back down when the new ship is there.
+    item.vx = i === 0 ? -5 : 5;
+    item.vz = -24;
+  });
 };
 
 const waitForRespawn = (w: World, dt: number): void => {
@@ -301,28 +351,23 @@ const waitForRespawn = (w: World, dt: number): void => {
 
 const useSpecials = (w: World, input: PlayerInput): void => {
   const p = w.player;
-  if (input.nova && p.nova > 0 && !w.novaWave.active) {
+  if (input.nova && p.nova > 0 && !sunActive(w)) {
     p.nova--;
-    p.invuln = Math.max(p.invuln, 1.3);
     w.stats.novas++;
-    const n = w.novaWave;
-    n.active = true;
-    n.x = p.x;
-    n.z = p.z;
-    n.r = n.pr = 0;
-    n.hit.clear();
-    w.emit({ t: 'nova', x: p.x, z: p.z });
+    useSun(w);
   }
   if (input.overdrive && p.overdrive >= 1 && p.overdriveT <= 0) {
     p.overdriveT = p.stats.overdriveTime;
     w.stats.overdrives++;
     w.emit({ t: 'overdrive', on: true });
+    if (rankOf(p, 'overcharge') >= 3) useSun(w, true);
   }
 };
 
 const updateOverdrive = (w: World, dt: number): void => {
   const p = w.player;
-  if (p.overdriveT <= 0) return;
+  // Nothing to use it on in front of the gates.
+  if (p.overdriveT <= 0 || w.offer) return;
   p.overdriveT = Math.max(0, p.overdriveT - dt);
   p.overdrive = p.overdriveT / p.stats.overdriveTime;
   if (p.overdriveT <= 0) endOverdrive(w);
@@ -341,111 +386,4 @@ export const chargeOverdrive = (w: World, amount: number): void => {
   if (p.overdriveT > 0 || p.overdrive >= 1 || !p.alive) return;
   p.overdrive = Math.min(1, p.overdrive + amount * p.stats.overdriveGain);
   if (p.overdrive >= 1) w.emit({ t: 'overdriveReady' });
-};
-
-// ---------------------------------------------------------------- weapons
-
-const updateDrones = (p: Player, dt: number): void => {
-  if (p.drones <= 0) return;
-  p.droneT -= dt;
-  if (p.droneT > 0) return;
-  p.drones--;
-  p.droneT = DRONE.time;
-};
-
-const shoot = (
-  w: World,
-  kind: FriendlyShot,
-  x: number,
-  z: number,
-  heading: number,
-  speed: number,
-  dmg: number,
-  life: number,
-  r: number,
-  pierce = 0,
-): Shot | null => {
-  const s = w.friendly.spawn();
-  if (!s) return null;
-  s.id = w.newId();
-  s.kind = kind;
-  s.x = s.px = x;
-  s.z = s.pz = z;
-  s.y = s.py = 0;
-  s.vx = -Math.sin(heading) * speed;
-  s.vz = -Math.cos(heading) * speed;
-  s.heading = s.pheading = heading;
-  s.dmg = dmg;
-  s.r = r;
-  s.age = 0;
-  s.life = life;
-  s.pierce = pierce;
-  s.lastHit = 0;
-  s.target = 0;
-  s.grazed = false;
-  return s;
-};
-
-const launchMissile = (w: World, offsetX: number, heading: number, dmg: number): void => {
-  const p = w.player;
-  shoot(w, 'missile', p.x + offsetX, p.z + 0.2, heading, 20, dmg, MISSILE.life, MISSILE.r);
-  w.emit({ t: 'launch', x: p.x + offsetX, z: p.z });
-};
-
-const fire = (w: World, input: PlayerInput, dt: number): void => {
-  const p = w.player;
-  const { stats } = p;
-  // Timers may go below zero by one step. The rest counts towards the next shot, so no time is lost.
-  const passed = dt * stats.fireRate * (p.overdriveT > 0 ? OVERDRIVE.fireRate : 1);
-  p.fireT = Math.max(p.fireT - passed, -passed);
-  p.missileT = Math.max(p.missileT - passed, -passed);
-  p.rocketT = Math.max(p.rocketT - passed, -passed);
-  p.droneFireT = Math.max(p.droneFireT - passed, -passed);
-  p.firing = input.fire;
-  if (!input.fire) return;
-
-  const lv = p.level - 1;
-  if (p.weapon === 'lance') {
-    const lance = LANCE[lv]!;
-    p.lance.active = true;
-    p.lance.width = lance.width;
-    if (p.fireT <= 0) {
-      // Counted like shots so that accuracy also works for the beam.
-      p.fireT += 0.1;
-      w.emit({ t: 'fire', weapon: 'lance', level: p.level, x: p.x, z: p.z });
-      w.stats.shots++;
-      if (p.lance.hitting) w.stats.hits++;
-    }
-  } else {
-    const gun: GunLevel = (p.weapon === 'pulse' ? PULSE : SCATTER)[lv]!;
-    if (p.fireT <= 0) {
-      p.fireT += gun.interval;
-      for (const m of gun.muzzles) {
-        shoot(w, m.kind, p.x + m.x, p.z + m.z, m.angle, m.speed, m.dmg * stats.damage, m.life, m.r, m.pierce);
-      }
-      w.stats.shots += gun.muzzles.length;
-      w.emit({ t: 'fire', weapon: p.weapon, level: p.level, x: p.x, z: p.z });
-    }
-    if (gun.rocket > 0 && p.rocketT <= 0) {
-      p.rocketT += gun.rocket;
-      launchMissile(w, 0, 0, MISSILE.dmg * 0.8 * stats.missileDamage);
-    }
-  }
-
-  if (p.missiles > 0 && p.missileT <= 0) {
-    p.missileT += MISSILE.interval[p.missiles - 1]!;
-    const side = w.stats.shots % 2 === 0 ? 1 : -1;
-    launchMissile(w, side * 1.5, -side * 0.75, MISSILE.dmg * stats.missileDamage);
-  }
-
-  if (p.drones > 0 && p.droneFireT <= 0) {
-    p.droneFireT += DRONE.interval;
-    for (let i = 0; i < p.drones; i++) {
-      const side = i === 0 ? -1 : 1;
-      const x = p.x + side * DRONE.offsetX;
-      const z = p.z + DRONE.offsetZ - 0.8;
-      shoot(w, 'drone', x, z, 0, 84, DRONE.dmg * stats.damage, 1, 0.3);
-      w.emit({ t: 'droneFire', x, z });
-    }
-  }
 };

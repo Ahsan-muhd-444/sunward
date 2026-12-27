@@ -17,20 +17,21 @@ flowchart LR
   content["src/content<br/>ships, enemies, sectors, texts"] --> sim
 ```
 
-This has two advantages. The rules can be tested without a browser, and then a whole sector takes less than
-half a second. And every flight can be repeated, because all random numbers come from one seed. The same seed
-with the same keys always gives the same flight, so when a test finds a bug I can look at it again.
+This has two advantages. The rules can be tested without a browser, and then a flight that lasts four to six
+minutes is over in one or two seconds. And every flight can be repeated, because all random numbers come from one
+seed. The same seed with the same keys always gives the same flight, so when a test finds a bug I can look at it
+again.
 
 ## Folders
 
 | Folder | What is inside |
 |---|---|
 | `src/core` | Small helpers: maths, random numbers, object pools, scripts that can wait |
-| `src/content` | Data: ships, weapons, enemies, flight paths, sectors, story texts, icons |
-| `src/sim` | The rules: player, enemies, shots, collisions, bosses, score. No graphics, no DOM |
-| `src/game` | Glue: the main loop, input, saves, settings, records, awards, the ending |
+| `src/content` | Data: ships, weapons, powers, enemies, flight paths, sectors, story texts, icons |
+| `src/sim` | The rules: player, powers, enemies, shots, collisions, bosses, score. No graphics, no DOM |
+| `src/game` | Glue: the main loop, input, saves, settings, records, awards, the two films |
 | `src/render` | The 3D picture: models, skies, effects, camera, picture size control |
-| `src/audio` | The synthesizer, the 14 songs and the recipes for the 54 sounds |
+| `src/audio` | The synthesizer, the 24 songs and the recipes for the 70 sounds |
 | `src/ui` | Menus and flight display in React |
 | `src/lab` | A page for looking at one model or effect alone (`lab.html`) |
 | `tests`, `e2e` | Unit tests and browser tests |
@@ -59,6 +60,22 @@ yield* d.boss('harrow');
 `yield` means "go on when this is done". The bosses in `src/sim/bosses` work the same way, so even an
 attack that takes ten seconds is only a few lines that you read from top to bottom.
 
+The script only says what comes. How much it hurts depends on the "heat", a small table in `src/sim/heat.ts`. The first
+sector has heat 1, the last one heat 10, and in Endless it climbs a little with every wave. Health, damage, speed and
+fire rate of everything hostile come from there. So when I want the whole game to be harder, I change a few numbers in one
+file and not ten scripts.
+
+## How the powers work
+
+`src/content/powers.ts` has the names and texts of the 21 powers, and `src/sim/powers.ts` says what they do. When a wave is
+over and it is time for the gates, `src/sim/cards.ts` deals three cards that fit the plane. There is always something to
+attack with and something to survive with. Powers you already have come up more often, because otherwise you could
+never finish a plan.
+
+A save does not keep the plane. It keeps the list of cards you took in each sector, and `src/game/road.ts` builds the
+plane out of that list again. That is why you can swap a single choice in the hangar later, or fly a sector
+a second time, without anything getting mixed up.
+
 ## Where the graphics come from
 
 The models are put together in code from cross-sections and simple shapes (`render/models`).
@@ -72,6 +89,21 @@ calculates for every pixel, every time.
 
 The ships in the menus are photos of the real models. To take them again, run `npm run dev` and then
 `node tools/portraits.ts`.
+
+## How you can tell what is dangerous
+
+In the first version there were rocks in the background, and players could not tell them from the real ones. Now three
+things work together:
+
+- Nothing solid is in the background any more. While you fight, all skies, planets and clouds go through one small function
+  in `render/calm.ts`. It takes away light and colour, and bright places lose the most.
+- Everything that can hurt you is drawn twice (`render/gl/edge.ts`). The second copy is a bit thicker, red, and turned
+  inside out, so only a thin line of it looks out around the model. The line has the same width near and far.
+- Things that come from far away are drawn a little larger there than they are. By the time they can hit you they have
+  their real size.
+
+`node tools/sight.ts` puts every enemy and every rock into the picture of every sector and compares each one with what is
+behind it. The browser tests use the same code.
 
 ## How it stays smooth
 
@@ -118,9 +150,10 @@ The display in flight has a text size of its own, `--em` in `ui/styles/base.css`
 display". On phones the setting changes less, because the text there is already close to the smallest size one can
 read.
 
-During a flight there is one thing the display must never hide, and that is the ship. `ui/hud/useStepBack.ts` calculates
-in every picture where the ship is in the window. If a gauge, a button, a message or the card of a new achievement is in
-front of it, that part turns see-through until the ship is gone.
+During a flight there are two things the display must never hide: the ship, and whatever is about to hit it.
+`ui/hud/useStepBack.ts` calculates in every picture where the ship is in the window. If a gauge, a button, a message or the
+card of a new achievement is in front of it, that part turns see-through until the ship is gone. Messages have a dark
+plate behind their words, and that plate also disappears when a shot, a beam, a rock or an enemy flies behind it.
 
 ## When the graphics card is reset
 
@@ -156,7 +189,7 @@ goes on.
 |---|---|
 | put my name on the title screen and in the credits | `src/content/credits.ts` |
 | change how strong a ship, weapon or enemy is | `ships.ts`, `weapons.ts` and `enemies.ts` in `src/content` |
-| write a new wave or a sector | `src/content/sectors.ts` |
+| write a new wave or a sector | `src/content/sectors/` |
 | add an enemy | `src/sim/types.ts` (its name), `src/content/enemies.ts` (its values), `src/sim/enemies.ts` (what it does), `src/render/models/enemyShips.ts` (how it looks) |
 | change the story | `src/content/story.ts` |
 | write a song | `src/audio/songs` |

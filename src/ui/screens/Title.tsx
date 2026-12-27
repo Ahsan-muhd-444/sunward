@@ -17,7 +17,7 @@ export const Title = () => {
     {
       id: 'play',
       label: fresh ? 'Start' : 'Continue',
-      hint: p.finished ? 'All sectors open' : next.name,
+      hint: p.starsBack ? 'All sectors open' : next.name,
       onPick: () => app.openMap(),
       sound: 'start',
     },

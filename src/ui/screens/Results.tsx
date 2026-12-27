@@ -1,12 +1,15 @@
 import { useEffect, useState, type CSSProperties } from 'react';
 import { DIFFICULTIES } from '@/content/enemies';
+import type { IconId } from '@/content/icons';
+import { FAMILY_COLORS, POWERS } from '@/content/powers';
 import { SECTORS } from '@/content/sectors';
 import { BRIEFINGS } from '@/content/story';
+import { WEAPONS } from '@/content/weapons';
 import { app } from '@/game/app';
-import { profile } from '@/game/profile';
 import type { RankResult } from '@/game/rank';
-import type { RunResult, Unlock } from '@/game/results';
+import { wayOn, type RunResult, type Unlock } from '@/game/results';
 import { useStore } from '@/game/store';
+import type { SectorId, Unlocked } from '@/sim/types';
 import { Button } from '../common/Button';
 import { clock, thousands } from '../common/format';
 import { Icon } from '../common/Icon';
@@ -81,17 +84,48 @@ const unlockText = (u: Unlock): { title: string; text: string; image: string } =
   if (u === 'endless')
     return { title: 'Endless is open', text: 'Find the comet on the star chart.', image: 'sectors/rime' };
   if (u === 'eclipse') return { title: 'Eclipse difficulty', text: 'For pilots who want more.', image: 'sun/0' };
+  // The first one on the second chart.
+  if (u === 'wake')
+    return { title: 'The way goes on', text: 'Five more sectors wait beyond the sun.', image: 'sectors/wake' };
   return { title: `${SECTORS[u].name} is open`, text: SECTORS[u].place, image: `sectors/${u}` };
 };
 
-const Unlocks = ({ list }: { list: readonly Unlock[] }) =>
-  list.length > 0 && (
+/** Weapons and powers that can stand in the gates from now on. */
+const Gates = ({ opened }: { opened: Unlocked }) => {
+  const signs = [
+    ...opened.weapons.map((id) => ({ name: WEAPONS[id].name, icon: id as IconId, look: FAMILY_COLORS.gift })),
+    ...opened.powers.map((id) => ({ ...POWERS[id], look: FAMILY_COLORS[POWERS[id].family] })),
+  ];
+  return (
+    <>
+      <div className={s.signs}>
+        {signs.map(({ name, icon, look }) => (
+          <i key={name} style={{ color: `#${look.toString(16).padStart(6, '0')}` }}>
+            <Icon id={icon} size="1.9rem" />
+          </i>
+        ))}
+      </div>
+      <div>
+        <b>New in the gates</b>
+        <span>{signs.map((x) => x.name).join(', ')}</span>
+      </div>
+    </>
+  );
+};
+
+const Unlocks = ({ list, opened }: { list: readonly Unlock[]; opened: Unlocked | null }) =>
+  (list.length > 0 || opened) && (
     <ul className={s.unlocks}>
+      {opened && (
+        <li style={{ animationDelay: `${STAMP_AT + 350 + list.length * 220}ms`, order: 1 }}>
+          <Gates opened={opened} />
+        </li>
+      )}
       {list.map((u, i) => {
         const t = unlockText(u);
         return (
           <li key={u} style={{ animationDelay: `${STAMP_AT + 350 + i * 220}ms` }}>
-            <img src={picture(t.image)} alt="" draggable={false} />
+            <img src={picture(t.image) || undefined} alt="" draggable={false} />
             <div>
               <b>{t.title}</b>
               <span>{t.text}</span>
@@ -102,9 +136,12 @@ const Unlocks = ({ list }: { list: readonly Unlock[] }) =>
     </ul>
   );
 
+/** The two flights that end with a film. */
+const WON: Partial<Record<SectorId, string>> = { corona: 'The sun is free', horizon: 'The stars are back' };
+
 const headline = (r: RunResult): string => {
   if (r.mode === 'endless') return `Wave ${r.wave}`;
-  return r.cleared ? `${SECTORS[r.sector].name} is free` : 'Shot down';
+  return r.cleared ? (WON[r.sector] ?? `${SECTORS[r.sector].name} is free`) : 'Shot down';
 };
 
 const story = (r: RunResult): string => {
@@ -127,10 +164,8 @@ export const Results = () => {
 };
 
 export const ResultPage = ({ r }: { r: RunResult }) => {
-  const finished = useStore(profile, (p) => p.finished);
   const score = useCountUp<HTMLSpanElement>(r.score, (n) => thousands(n), 300, 1300);
   const won = r.cleared;
-  const last = won && r.sector === 'corona' && finished;
   return (
     <main className={s.screen} data-won={won ? '' : undefined} data-layer="">
       <header className={s.head}>
@@ -152,7 +187,7 @@ export const ResultPage = ({ r }: { r: RunResult }) => {
           <Salvage r={r} />
         </div>
         {!won && <Trip r={r} />}
-        <Unlocks list={r.unlocked} />
+        <Unlocks list={r.unlocked} opened={r.opened} />
       </div>
       <footer className={s.actions}>
         {won ? (
@@ -164,7 +199,7 @@ export const ResultPage = ({ r }: { r: RunResult }) => {
               Hangar
             </Button>
             <Button tone="go" big first onPick={() => app.openMap()}>
-              {last ? 'Star chart' : 'Next sector'}
+              {wayOn(r.sector)}
             </Button>
           </>
         ) : (

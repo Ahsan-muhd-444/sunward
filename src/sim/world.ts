@@ -2,27 +2,37 @@ import { damp } from '@/core/math';
 import { Pool } from '@/core/pool';
 import { Rng } from '@/core/rng';
 import { ScriptRunner } from '@/core/script';
-import { DIFFICULTIES, ENEMIES, ROCKS, type DifficultyDef } from '@/content/enemies';
+import { DIFFICULTIES, ENEMIES, FIRE, ROCKS, type DifficultyDef } from '@/content/enemies';
 import type { PathId } from '@/content/paths';
 import { PATHS } from '@/content/paths';
-import { NOVA, OVERDRIVE } from '@/content/weapons';
+import { SECTORS } from '@/content/sectors';
+import { POWER_ORDER } from '@/content/powers';
+import { NOVA, OVERDRIVE, WEAPON_ORDER } from '@/content/weapons';
 import { updateBeams } from './beams';
 import { updateBoss } from './boss';
+import { takeCard } from './cards';
 import { resolveCollisions } from './collisions';
-import { ARENA, INTRO_TIME, LIMITS, OUTRO_TIME, STEP } from './config';
+import { ARENA, ENEMY_SIZE, INTRO_TIME, LIMITS, OUTRO_TIME, STEP } from './config';
 import { updateEnemies } from './enemies';
 import type { SimEvent } from './events';
+import { updateBurns, updateFires } from './fires';
+import { updateGates } from './gates';
+import { heatOf } from './heat';
 import { Loot } from './loot';
 import { updatePickups } from './pickups';
 import { createPlayer, updatePlayer } from './player';
+import { enemyTime, STILL, updatePowers } from './powers';
 import { Score } from './score';
 import { updateShots } from './shots';
 import type {
   Beam,
   Boss,
+  Card,
   Enemy,
   EnemyId,
+  Fire,
   HostileShot,
+  Offer,
   Pickup,
   PickupId,
   Player,
@@ -33,6 +43,8 @@ import type {
   RunPhase,
   RunStats,
   Shot,
+  Unlocked,
+  WeaponId,
 } from './types';
 
 const mover = () => ({ id: 0, x: 0, y: 0, z: 0, px: 0, py: 0, pz: 0, vx: 0, vz: 0, r: 1, age: 0 });
@@ -43,7 +55,12 @@ const newShot = (): Shot => ({
   dmg: 0,
   life: 0,
   pierce: 0,
-  lastHit: 0,
+  hits: [],
+  aimed: false,
+  jumps: 0,
+  burn: 0,
+  split: 0,
+  turned: false,
   heading: 0,
   pheading: 0,
   target: 0,
@@ -83,6 +100,12 @@ const newEnemy = (): Enemy => ({
   a: 0,
   b: 0,
   dead: false,
+  tugX: 0,
+  tugZ: 0,
+  burn: 0,
+  burnDps: 0,
+  focus: 0,
+  focusT: 9,
 });
 
 const newRock = (): Rock => ({
@@ -105,6 +128,7 @@ const newPickup = (): Pickup => ({
   ...mover(),
   kind: 'salvage',
   variant: 'pulse',
+  faces: [],
   value: 0,
   life: 0,
   pulled: false,
@@ -121,6 +145,28 @@ const newBeam = (): Beam => ({
   dmg: 0,
   follow: null,
 });
+
+const newFire = (): Fire => ({ ...mover(), x2: 0, z2: 0, life: 0, dps: 0, speed: 0, eats: false });
+
+/** A current that carries the ship along, in units per second. */
+export interface Stream {
+  x: number;
+  z: number;
+  toX: number;
+  toZ: number;
+  left: number;
+}
+
+/** A black hole. Everything on the enemy side within `reach` falls into it. */
+export interface Hole {
+  x: number;
+  z: number;
+  left: number;
+  life: number;
+  reach: number;
+  core: number;
+  dps: number;
+}
 
 export interface NovaWave {
   active: boolean;
@@ -148,7 +194,16 @@ export class World {
   readonly rocks = new Pool<Rock>(LIMITS.rocks, newRock);
   readonly pickups = new Pool<Pickup>(LIMITS.pickups, newPickup);
   readonly beams = new Pool<Beam>(LIMITS.beams, newBeam);
+  readonly fires = new Pool<Fire>(LIMITS.fires, newFire);
   readonly novaWave: NovaWave = { active: false, x: 0, z: 0, r: 0, pr: 0, hit: new Set() };
+  readonly hole: Hole = { x: 0, z: 0, left: 0, life: 1, reach: 0, core: 0, dps: 0 };
+  /** The giant beam from the ship. */
+  readonly ray = { left: 0, life: 1, dps: 0 };
+  /** What the ship will do about the hits of this step. */
+  readonly pending = { mirror: false, blast: false };
+  readonly stream: Stream = { x: 0, z: 0, toX: 0, toZ: 0, left: 0 };
+  /** Walls that send shots back, for as long as they stand. */
+  readonly glass = { left: 0, life: 1 };
   readonly script = new ScriptRunner();
   readonly bossScript = new ScriptRunner();
   readonly score = new Score();
@@ -173,26 +228,48 @@ export class World {
   };
 
   boss: Boss | null = null;
+  /** Three gates, while the player chooses a power. */
+  offer: Offer | null = null;
+  /** Everything chosen in this flight. */
+  readonly taken: Card[] = [];
+  /** What can hang in the gates. */
+  readonly open: Unlocked;
   events: SimEvent[] = [];
   phase: RunPhase = 'intro';
   /** Seconds in the current phase. */
   phaseT = 0;
   time = 0;
-  /** 1 normally, lower while Overdrive slows the enemy side. */
+  /** How fast time runs for the enemy side. 1 normally, less in Overdrive. */
   hostileScale = 1;
+  /** Seconds the enemy stands still, or is only slow, and until the next near miss slows it again. */
+  stillT = 0;
+  slowT = 0;
+  reflexT = 0;
   waveIndex = 0;
   waveTotal = 0;
-  /** Extra enemy strength added by endless mode. */
-  pressure = 0;
+  /** How strong the enemy is by now. */
+  heat = heatOf(1);
 
   private nextId = 1;
 
   constructor(config: RunConfig) {
     this.config = config;
     this.difficulty = DIFFICULTIES[config.difficulty];
+    if (config.mode === 'sector') this.heatUp(SECTORS[config.sector].index);
     this.rng = new Rng(config.seed);
     this.player = createPlayer(config.stats);
     this.loot = new Loot(this);
+    this.open = config.open ?? { powers: POWER_ORDER, weapons: WEAPON_ORDER };
+    for (const card of config.cards ?? []) takeCard(this, card);
+  }
+
+  heatUp(level: number): void {
+    this.heat = heatOf(level);
+  }
+
+  /** How often the enemy attacks. 1 is the first sector on Pilot. */
+  get tempo(): number {
+    return this.difficulty.fireRate * this.heat.rate;
   }
 
   newId(): number {
@@ -231,8 +308,7 @@ export class World {
     this.phaseT += dt;
     if (this.phase === 'fight') this.stats.time += dt;
 
-    const slowed = this.player.overdriveT > 0;
-    this.hostileScale = damp(this.hostileScale, slowed ? OVERDRIVE.slow : 1, 9, dt);
+    this.hostileScale = Math.max(STILL, damp(this.hostileScale, enemyTime(this, OVERDRIVE.slow), 9, dt));
     const hdt = dt * this.hostileScale;
 
     this.updatePhase();
@@ -240,7 +316,9 @@ export class World {
     if (this.finished) return;
     if (this.phase === 'fight') this.script.update(hdt);
 
+    this.updateStream(hdt);
     updatePlayer(this, input, dt);
+    updateGates(this, input, dt);
     updateShots(this, dt, hdt);
     updateEnemies(this, hdt);
     updateBoss(this, hdt);
@@ -248,6 +326,9 @@ export class World {
     updateBeams(this, hdt);
     updatePickups(this, dt);
     this.updateNova(dt);
+    updatePowers(this, dt);
+    updateFires(this, dt);
+    updateBurns(this, dt);
     resolveCollisions(this, dt);
     this.score.update(this, dt);
   }
@@ -267,14 +348,14 @@ export class World {
     if (!e) return null;
     const def = ENEMIES[kind];
     const elite = options.elite ?? false;
-    const toughness = this.difficulty.hp * (elite ? 2.3 : 1) * (1 + this.pressure * 0.09);
+    const toughness = this.difficulty.hp * this.heat.hp * (elite ? 2.3 : 1);
     Object.assign(e, newEnemy());
     e.id = this.newId();
     e.kind = kind;
     e.elite = elite;
     e.hp = e.maxHp = def.hp * toughness;
     e.shield = e.shieldMax = def.shield * toughness;
-    e.r = def.r * (elite ? 1.15 : 1);
+    e.r = def.r * ENEMY_SIZE[kind] * (elite ? 1.15 : 1);
     e.x = e.px = e.sx = x;
     e.z = e.pz = e.sz = z;
     e.hx = x;
@@ -332,7 +413,7 @@ export class World {
     rock.vx = vx;
     rock.vz = vz;
     rock.r = def.r * rng.range(0.9, 1.12);
-    rock.hp = rock.maxHp = def.hp * this.difficulty.hp * (rich ? 1.5 : 1) * (1 + this.pressure * 0.05);
+    rock.hp = rock.maxHp = def.hp * this.difficulty.hp * this.heat.hp * (rich ? 1.5 : 1);
     rock.variant = rng.int(0, 7);
     rock.spin = rng.range(0.5, 2) * rng.sign() * (1.5 - size * 0.32);
     const theta = rng.range(0, Math.PI * 2);
@@ -346,19 +427,19 @@ export class World {
     return rock;
   }
 
-  /** Fires an enemy shot. Speed is scaled by the difficulty. */
+  /** Fires an enemy shot. Difficulty and heat make it faster. */
   shootHostile(
     kind: HostileShot,
     x: number,
     z: number,
     heading: number,
     speed: number,
-    dmg = 16,
+    dmg: number = FIRE.shot,
     r = 0.42,
   ): Shot | null {
     const s = this.hostile.spawn();
     if (!s) return null;
-    const v = speed * this.difficulty.shotSpeed;
+    const v = speed * this.difficulty.shotSpeed * this.heat.speed;
     s.id = this.newId();
     s.kind = kind;
     s.x = s.px = x;
@@ -372,8 +453,8 @@ export class World {
     s.age = 0;
     s.life = 14;
     s.pierce = 0;
-    s.lastHit = 0;
     s.target = 0;
+    s.turned = false;
     s.grazed = false;
     return s;
   }
@@ -384,7 +465,7 @@ export class World {
     const { rng } = this;
     p.id = this.newId();
     p.kind = kind;
-    p.variant = this.player.weapon;
+    if (kind === 'weapon') this.fillCrate(p);
     p.value = value;
     p.x = p.px = x;
     p.z = p.pz = z;
@@ -405,6 +486,18 @@ export class World {
       p.life = 15;
     }
     return p;
+  }
+
+  /** A weapon crate shows the weapon of the player and two others. */
+  private fillCrate(p: Pickup): void {
+    const mine = this.player.weapon;
+    const others = this.open.weapons.filter((id) => id !== mine);
+    const faces: WeaponId[] = [mine];
+    while (faces.length < 3 && others.length > 0) {
+      faces.push(...others.splice(this.rng.int(0, others.length - 1), 1));
+    }
+    p.faces = faces;
+    p.variant = mine;
   }
 
   spawnBeam(options: {
@@ -430,7 +523,7 @@ export class World {
     b.width = options.width;
     b.warm = options.warm;
     b.live = options.live;
-    b.dmg = options.dmg ?? 34;
+    b.dmg = options.dmg ?? FIRE.beam;
     b.age = 0;
     b.r = 0;
     b.follow = options.follow ?? null;
@@ -469,8 +562,18 @@ export class World {
       r.angle += r.spin * dt;
       r.age += dt;
       r.flash = Math.max(0, r.flash - dt * 9);
-      if (r.z > ARENA.cullZ + r.r || Math.abs(r.x) > ARENA.cullX) rocks.free(i);
+      const gone = r.vz < 0 ? r.z < ARENA.cullTop : r.z > ARENA.cullZ + r.r;
+      if (gone || Math.abs(r.x) > ARENA.cullX) rocks.free(i);
     }
+  }
+
+  private updateStream(dt: number): void {
+    const s = this.stream;
+    s.left -= dt;
+    const on = s.left > 0 && this.phase === 'fight' ? 1 : 0;
+    s.x = damp(s.x, s.toX * on, 3, dt);
+    s.z = damp(s.z, s.toZ * on, 3, dt);
+    this.glass.left = this.phase === 'fight' ? Math.max(0, this.glass.left - dt) : 0;
   }
 
   private updateNova(dt: number): void {

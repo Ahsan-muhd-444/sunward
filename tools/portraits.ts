@@ -28,6 +28,11 @@ const jobs: Job[] = [
   { file: 'sectors/foundry', w: 400, h: 400, cell: { look: 'foundry', skyPitch: -9, yaw: 25, pitch: 11.5, fov: 40 } },
   { file: 'sectors/cinder', w: 400, h: 400, cell: { look: 'cinder', skyPitch: -9, yaw: -7, pitch: 8, fov: 44 } },
   { file: 'sectors/corona', w: 400, h: 400, cell: { look: 'corona', skyPitch: -9, yaw: 0, pitch: 0, fov: 40 } },
+  { file: 'sectors/wake', w: 400, h: 400, cell: { look: 'wake', skyPitch: -9, yaw: -12, pitch: 0, fov: 34, time: 14 } },
+  { file: 'sectors/beacon', w: 400, h: 400, cell: { look: 'beacon', skyPitch: -9, yaw: -12, pitch: 3, fov: 28 } },
+  { file: 'sectors/nest', w: 400, h: 400, cell: { look: 'nest', skyPitch: -9, yaw: -14, pitch: 5, fov: 36 } },
+  { file: 'sectors/glass', w: 400, h: 400, cell: { look: 'glass', skyPitch: -9, yaw: -10, pitch: -3, fov: 38 } },
+  { file: 'sectors/horizon', w: 400, h: 400, cell: { look: 'horizon', skyPitch: -9, yaw: -10, pitch: 0.5, fov: 31 } },
   // The sun with less and less of the shell around it
   ...[
     { closed: 0.94, broken: 0 },
@@ -42,6 +47,14 @@ const jobs: Job[] = [
     h: 760,
     quality: 0.8,
     cell: { look: 'corona', skyPitch: 0, yaw: 0, pitch: -11.2, fov: 60, sun },
+  })),
+  // The black hole while it is hungry, and when it gives its light back
+  ...[0, 1].map((free): Job => ({
+    file: `hole/${free}`,
+    w: 760,
+    h: 760,
+    quality: 0.85,
+    cell: { look: 'horizon', skyPitch: 0, yaw: -9, pitch: -9, fov: 42, alone: true, round: true, free },
   })),
   // Bosses
   {
@@ -74,6 +87,36 @@ const jobs: Job[] = [
     h: 428,
     cell: { boss: 'eclipse', dark: true, look: 'corona', yaw: 24, pitch: 24, dist: 30, fov: 34 },
   },
+  {
+    file: 'bosses/loom',
+    w: 760,
+    h: 428,
+    cell: { boss: 'loom', dark: true, look: 'wake', yaw: 24, pitch: 16, dist: 60, fov: 34 },
+  },
+  {
+    file: 'bosses/pharos',
+    w: 760,
+    h: 428,
+    cell: { boss: 'pharos', dark: true, look: 'beacon', yaw: 20, pitch: 18, dist: 44, fov: 34, open: 1, after: 2.8 },
+  },
+  {
+    file: 'bosses/matriarch',
+    w: 760,
+    h: 428,
+    cell: { boss: 'matriarch', dark: true, look: 'nest', yaw: -22, pitch: 18, dist: 44, fov: 34 },
+  },
+  {
+    file: 'bosses/echo',
+    w: 760,
+    h: 428,
+    cell: { boss: 'echo', dark: true, look: 'glass', yaw: 30, pitch: 24, dist: 24, fov: 34 },
+  },
+  {
+    file: 'bosses/nyx',
+    w: 760,
+    h: 428,
+    cell: { boss: 'nyx', dark: true, look: 'horizon', yaw: -18, pitch: 24, dist: 76, fov: 34, open: 0.75, rage: 0.4 },
+  },
   // Enemies
   ...(
     [
@@ -85,6 +128,11 @@ const jobs: Job[] = [
       ['needle', 9],
       ['bulwark', 12],
       ['brood', 19],
+      ['hound', 9.4],
+      ['lash', 9],
+      ['prism', 11],
+      ['hydra', 14],
+      ['pod', 9.6],
     ] as const
   ).map(([model, dist]): Job => ({
     file: `enemies/${model}`,

@@ -3,13 +3,13 @@
  *
  *   node tools/film.ts docs/images/flight.webp rime:3:2,tempest:boss:12,corona:boss:15
  *
- * Every scene is a sector, a wave (or the boss) and how many seconds of it to skip. The autopilot flies.
+ * Every scene is a sector, a wave (or `gates` or `boss`) and how many seconds of it to skip. The autopilot flies.
  * Set SECONDS for the length of a scene, RATE for pictures per second and QUALITY from 0 to 1.
  * The dev server must be running. The result is an animated WebP, which plays in every browser and on GitHub.
  */
 import { writeFileSync } from 'node:fs';
 import { openBrowser } from './browser.ts';
-import { flyOn, flyTo, openGame } from './pilot.ts';
+import { flyOn, flyTo, noAwards, openGame, veteran } from './pilot.ts';
 
 const [, , file, list = 'rime:3:2', width = '960', height = '540'] = process.argv;
 if (!file) throw new Error('Usage: node tools/film.ts <file.webp> <sector:wave:skip,...> [width] [height]');
@@ -22,8 +22,9 @@ const browser = await openBrowser();
 
 /** Records one scene. Returns WebP pictures in even steps of time. */
 const record = async (sector: string, wave: string, skip: number): Promise<string[]> => {
-  const page = await openGame(browser, { width: w, height: h, scale: 2, store: { profile: { lesson: true } } });
-  await flyTo(page, { sector, wave: wave === 'boss' ? 'boss' : Number(wave) });
+  const page = await openGame(browser, { width: w, height: h, scale: 2, store: { profile: veteran } });
+  await noAwards(page);
+  await flyTo(page, { sector, wave: wave === 'boss' || wave === 'gates' ? wave : Number(wave) });
   await flyOn(page, skip);
 
   const shots: { time: number; data: string }[] = [];

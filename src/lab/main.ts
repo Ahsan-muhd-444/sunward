@@ -1,5 +1,15 @@
-import { Mesh, MeshBasicMaterial, Vector3, type BufferGeometry, type Material, type Object3D } from 'three';
+import {
+  Group,
+  Mesh,
+  MeshBasicMaterial,
+  ShaderMaterial,
+  Vector3,
+  type BufferGeometry,
+  type Material,
+  type Object3D,
+} from 'three';
 import { buildStats } from '@/content/ships';
+import { smoothstep } from '@/core/math';
 import { startBoss } from '@/sim/boss';
 import { Bot, idleInput } from '@/sim/bot';
 import { createRun } from '@/sim/run';
@@ -12,6 +22,8 @@ import type { CameraMode } from '@/render/cameraRig';
 import { LOOKS } from '@/render/backdrop/looks';
 import { createHullMaterial } from '@/render/materials/hull';
 import { ENEMY_ORDER, enemyGeometry } from '@/render/models/enemyShips';
+import { moonGeometry, wingmanGeometry } from '@/render/models/friends';
+import { gearGeometry, type GearId } from '@/render/models/gear';
 import { droneGeometry, shipModel } from '@/render/models/playerShips';
 import { QUALITIES, type QualityId } from '@/render/quality';
 import { Stage } from '@/render/stage';
@@ -21,7 +33,7 @@ import { Stage } from '@/render/stage';
  * `tools/shoot.ts` opens this page and saves the sheets as images.
  */
 interface Cell {
-  /** Name of a model, or empty for the backdrop alone. */
+  /** Name of a model, or empty for the backdrop alone. Ships can wear parts: `kestrel+wings3+tempo2`. */
   model?: string;
   look?: SectorId;
   yaw?: number;
@@ -38,9 +50,27 @@ interface Cell {
   dark?: boolean;
   /** Only the sun and its shell: how much is closed and how much is broken off. */
   sun?: { closed: number; broken: number };
+  /** Hides sky and stars, and leaves only planets and marvels. */
+  alone?: boolean;
+  /** The picture has no corners. It ends in a soft circle. */
+  round?: boolean;
+  /** How far the sun or the black hole is set free, 0..1. */
+  free?: number;
+  /** 0 without stars, 1 normal, 2 with all that have come back. */
+  stars?: number;
+  /** 1 is the dimmed background of a fight. */
+  calm?: number;
   /** Shows a boss in its fight pose. */
   boss?: BossId;
   open?: number;
+  /** More about its pose: how angry it is, how far it has charged, which parts are gone and which are there early. */
+  rage?: number;
+  charge?: number;
+  gone?: string[];
+  here?: string[];
+  /** Seconds that the fight has been going on. Decides where a boss looks and how far its ring has turned. */
+  after?: number;
+  ship?: ShipId;
   /** Lets the autopilot play a real run and takes the picture at `t` seconds. */
   play?: Play;
 }
@@ -74,24 +104,37 @@ const geometries: Record<string, () => BufferGeometry> = {
   mistral: () => shipModel('mistral').geometry,
   bastion: () => shipModel('bastion').geometry,
   drone: droneGeometry,
+  wingman: wingmanGeometry,
+  moon: moonGeometry,
   ...Object.fromEntries(ENEMY_ORDER.map((id) => [id, () => enemyGeometry(id)])),
 };
 const built = new Map<string, Object3D>();
 const object = (name: string): Object3D => {
   let o = built.get(name);
   if (!o) {
-    const make = geometries[name];
+    const [base, ...parts] = name.split('+');
+    const make = geometries[base!];
     if (!make) throw new Error(`Unknown model ${name}`);
-    const mesh = new Mesh(make(), hull);
-    mesh.castShadow = mesh.receiveShadow = true;
-    o = mesh;
+    const list = [
+      make(),
+      ...parts.map((part) => gearGeometry(base as ShipId, part.slice(0, -1) as GearId, Number(part.at(-1)))),
+    ];
+    o = new Group();
+    for (const geometry of list) {
+      if (!geometry) continue;
+      const mesh = new Mesh(geometry, hull);
+      mesh.castShadow = mesh.receiveShadow = true;
+      o.add(mesh);
+    }
     built.set(name, o);
   }
   return o;
 };
 
-const boss = (id: BossId, open: number): Object3D => {
-  const key = `boss:${id}:${open}`;
+const boss = (id: BossId, cell: Cell): Object3D => {
+  const open = cell.open ?? 0;
+  const { rage = 0, charge = 0, gone = [], here = [], after = 0.4, ship = 'kestrel', time = 3 } = cell;
+  const key = `boss:${id}:${JSON.stringify([open, rage, charge, gone, here, after, ship, time, cell.dark])}`;
   let o = built.get(key);
   if (!o) {
     const w = new World({
@@ -103,12 +146,21 @@ const boss = (id: BossId, open: number): Object3D => {
     });
     startBoss(w, id);
     const input = idleInput();
-    for (let t = 0; t < BOSS_INTRO_TIME + 0.4; t += STEP) w.step(input);
+    for (let t = 0; t < BOSS_INTRO_TIME + after; t += STEP) w.step(input);
     const b = w.boss!;
     b.open = b.popen = open;
-    const view = createBossView(id);
-    view.update(b, 1, 3);
+    b.rage = rage;
+    for (const p of b.parts) {
+      if (gone.some((name) => p.key.startsWith(name))) p.state = 'dead';
+      else if (here.some((name) => p.key.startsWith(name))) p.state = 'open';
+      if (p.state === 'open') p.charge = charge;
+    }
+    const view = createBossView(id, ship);
+    // Whatever unfolds needs a moment.
+    for (let t = 0; t <= 1; t += 0.05) view.update(b, 1, time + t);
     view.group.position.set(-b.x, 0, -b.z);
+    // A light in the dust has no edge, so on a clear background the edge of the picture would cut it off.
+    if (cell.dark) view.group.getObjectsByProperty('name', 'light').forEach((light) => light.removeFromParent());
     o = view.group;
     built.set(key, o);
   }
@@ -193,11 +245,12 @@ const draw = (cell: Cell, w: number, h: number): void => {
     stage.setLook('rime', 0);
   }
   stage.setLook(cell.look ?? 'rime', cell.skyPitch ?? -40);
+  stage.sunFree = cell.free ?? 0;
+  stage.starlight = cell.stars ?? 1;
+  stage.calm = cell.calm ?? 0;
   stage.far.visible = !cell.dark;
-  // Everything in the sky except the planets.
-  stage.far.children[0]!.children.forEach(
-    (c) => (c.visible = !cell.sun || (c as { isGroup?: boolean }).isGroup === true),
-  );
+  const others = stage.far.children[0]!.children.filter((c) => c.visible && !(c as { isGroup?: boolean }).isGroup);
+  if (cell.sun || cell.alone) for (const o of others) o.visible = false;
   stage.resize(w, h, 1);
   const { camera, scene } = stage;
   for (const o of built.values()) scene.remove(o);
@@ -206,7 +259,7 @@ const draw = (cell: Cell, w: number, h: number): void => {
     scene.add(o);
     hull.fx.set(...(cell.fx ?? [0, 0, 0, 0]));
   }
-  if (cell.boss) scene.add(boss(cell.boss, cell.open ?? 0));
+  if (cell.boss) scene.add(boss(cell.boss, cell));
   camera.fov = cell.fov ?? (cell.game ? 46 : 32);
   if (cell.game) {
     camera.position.set(0, 23, 19.5);
@@ -223,6 +276,7 @@ const draw = (cell: Cell, w: number, h: number): void => {
   stage.time = cell.time ?? 10;
   stage.update(1 / 60);
   stage.render();
+  for (const o of others) o.visible = true;
 };
 
 const sheet = (cells: Cell[], cols: number, w: number, h: number): string => {
@@ -239,13 +293,25 @@ const sheet = (cells: Cell[], cols: number, w: number, h: number): string => {
 
 const flat = new MeshBasicMaterial({ color: 0xffffff, fog: false });
 
+/** The same surface in plain white. Its holes and torn edges stay. */
+const whiteRag = (m: ShaderMaterial): ShaderMaterial => {
+  const white = m.clone();
+  white.uniforms = m.uniforms;
+  white.fragmentShader = m.fragmentShader.replace(/\}\s*$/, 'gl_FragColor = vec4(1.);\n}');
+  return white;
+};
+
 /** Draws the solid parts of the scene in plain white. */
 const drawMask = (): void => {
   const { scene, camera, renderer } = stage;
   const hidden: Object3D[] = [];
+  const rags: { mesh: Mesh; material: ShaderMaterial }[] = [];
   scene.traverse((o) => {
     const material = (o as Mesh).material as Material | undefined;
-    if (o.visible && material?.transparent) {
+    if (!o.visible || !material) return;
+    const rag = material instanceof ShaderMaterial && material.fragmentShader.includes('discard;');
+    if (rag && !material.transparent) rags.push({ mesh: o as Mesh, material });
+    if (rag || material.transparent) {
       o.visible = false;
       hidden.push(o);
     }
@@ -255,6 +321,15 @@ const drawMask = (): void => {
   renderer.clear();
   renderer.render(scene, camera);
   scene.overrideMaterial = null;
+  for (const { mesh, material } of rags) {
+    const white = whiteRag(material);
+    white.depthTest = false;
+    mesh.material = white;
+    mesh.visible = true;
+    renderer.render(mesh, camera);
+    mesh.material = material;
+    white.dispose();
+  }
   for (const o of hidden) o.visible = true;
 };
 
@@ -287,6 +362,18 @@ const shrink = (
   return half ? shrink(out, 0, 0, out.width, out.height, w, h) : out;
 };
 
+/** Takes the corners away, and lets the rest end softly. */
+const fadeOut = (c: HTMLCanvasElement): HTMLCanvasElement => {
+  const ctx = c.getContext('2d')!;
+  const r = c.width / 2;
+  const fade = ctx.createRadialGradient(r, r, r * 0.6, r, r, r);
+  for (let i = 0; i <= 8; i++) fade.addColorStop(i / 8, `rgb(0 0 0 / ${1 - smoothstep(0, 1, i / 8)})`);
+  ctx.globalCompositeOperation = 'destination-in';
+  ctx.fillStyle = fade;
+  ctx.fillRect(0, 0, c.width, c.height);
+  return c;
+};
+
 /**
  * One cell as a small WebP picture for the menus.
  * With `dark` the model is cut out, glow included, and made as large as the picture allows.
@@ -294,7 +381,10 @@ const shrink = (
 const picture = (cell: Cell, w: number, h: number, quality: number): string => {
   draw(cell, w * 3, h * 3);
   const ctx = copyOfCanvas();
-  if (!cell.dark) return shrink(ctx.canvas, 0, 0, w * 3, h * 3, w, h).toDataURL('image/webp', quality);
+  if (!cell.dark) {
+    const small = shrink(ctx.canvas, 0, 0, w * 3, h * 3, w, h);
+    return (cell.round ? fadeOut(small) : small).toDataURL('image/webp', quality);
+  }
 
   drawMask();
   const { width, height } = ctx.canvas;

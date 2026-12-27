@@ -9,7 +9,6 @@ import {
   OneMinusSrcAlphaFactor,
   ShaderMaterial,
   Color,
-  Vector3,
   type Texture,
 } from 'three';
 import { FAST_NOISE, noiseUniform } from '../gl/noise';
@@ -271,5 +270,3 @@ export class Particles {
     this.mesh.material.dispose();
   }
 }
-
-export const tmpVec = new Vector3();

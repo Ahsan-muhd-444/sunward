@@ -10,6 +10,19 @@
   text-shadow: 0 0 0.5em rgb(4 13 16 / 0.95);
 }
 
+/* In a low window the powers of the plane reach down to here, in one column or in two. The notes go to their left. */
+@container (height <= 62em) {
+  .notes {
+    right: 5em;
+  }
+}
+
+@container (height <= 48em) {
+  .notes {
+    right: 8em;
+  }
+}
+
 /* Touch screens have the button for Overdrive there. The notes go to its left, and on an upright tablet above it. */
 :global([data-device='touch']) .notes {
   right: 11.2em;
@@ -38,6 +51,20 @@
 
 @container (height <= 30.8em) {
   :global([data-device='touch']) .notes li:nth-last-child(n + 2) {
+    display: none;
+  }
+}
+
+/* And on the smallest phones there is only room for the achievement. */
+@container (height <= 30.8em) {
+  :global([data-device='touch']) .notes[data-few] {
+    display: none;
+  }
+}
+
+/* In a small window a new achievement needs the place above the newest one. */
+@container (width <= 84rem) or (height <= 45.3rem) {
+  .notes[data-few] li:nth-last-child(n + 2) {
     display: none;
   }
 }
@@ -330,8 +357,28 @@
 }
 
 /* The ship is behind it, see useStepBack.ts. Weak, so that a hint that is done still disappears. */
-.hint:where([data-back]) {
+.hint:where([data-back='ship']) {
   opacity: 0.4;
+}
+
+/* Moons and wingmen fly past down here, and they are as bright as the letters. So the words get a dark plate. */
+.hint > span {
+  position: relative;
+}
+
+.hint > span::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: rgb(4 13 16 / 0.7);
+  border-radius: 0.4em;
+  box-shadow: 0 0 0.5em 0.4em rgb(4 13 16 / 0.7);
+  transition: opacity 0.25s;
+}
+
+.hint[data-back] > span::before {
+  opacity: 0;
 }
 
 .hint kbd + span {
@@ -379,6 +426,7 @@
   :global([data-device='touch']) .hint {
     left: calc(50% - 4.7 * var(--em));
     bottom: calc(10.4 * var(--em));
+    max-width: calc(100cqw - 28 * var(--em));
     font-size: min(1.5em, (100cqw - 28em) / 13.6);
   }
 }

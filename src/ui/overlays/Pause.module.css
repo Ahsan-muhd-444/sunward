@@ -53,6 +53,21 @@
   line-height: 1.2;
 }
 
+/* Held upright. Below the menu there is a list of all powers. */
+@container (width <= 60rem) and (height > 62rem) {
+  .screen {
+    background: rgb(4 13 16 / 0.8);
+  }
+
+  .head {
+    top: 8%;
+  }
+
+  .menu {
+    top: 27%;
+  }
+}
+
 @container (height <= 45.3rem) {
   .head {
     left: max(4.5rem, var(--left));

@@ -140,7 +140,7 @@ describe('shield and hull', () => {
     w.player.shield = 10;
     hurt(w, 60);
     expect(w.player.shield).toBe(0);
-    expect(w.player.stats.hull - w.player.hull).toBeCloseTo(50 * 0.4);
+    expect(w.player.stats.hull - w.player.hull).toBeCloseTo(50 * 0.7);
     expect(names(w.drainEvents())).toEqual(expect.arrayContaining(['shieldHit', 'shieldDown', 'hullHit']));
   });
 
@@ -195,6 +195,41 @@ describe('losing a ship', () => {
     expect(w.player.hull).toBe(w.player.stats.hull);
     expect(w.player.shield).toBe(w.player.stats.shield);
     expect(w.player.z).toBeLessThan(ARENA.maxZ);
+  });
+
+  /** Flies to whatever floats around, like a pilot who wants it back. */
+  const fetch = (w: World): PlayerInput => {
+    const item = w.pickups.count > 0 ? w.pickups.items[0]! : null;
+    if (!item) return idleInput();
+    const dx = item.x - w.player.x;
+    const dz = item.z - w.player.z;
+    return press({ moveX: Math.abs(dx) < 0.3 ? 0 : Math.sign(dx), moveZ: Math.abs(dz) < 0.3 ? 0 : Math.sign(dz) });
+  };
+
+  it.each(SHIP_ORDER)('leaves its power behind, and the next %s can still catch it', (ship) => {
+    for (const [x, z] of [
+      [-ARENA.halfW, ARENA.maxZ],
+      [ARENA.halfW, ARENA.maxZ],
+      [0, ARENA.minZ],
+      [6, 0],
+    ] as const) {
+      const w = emptyRun({ ship });
+      Object.assign(w.player, { level: 4, missiles: 2, x, px: x, z, pz: z });
+      hurt(w, 10_000);
+      hurt(w, 10_000);
+      expect(w.player.alive).toBe(false);
+      steps(w, RESPAWN_TIME + 7, fetch);
+      expect(w.player, `lost at ${x}, ${z}`).toMatchObject({ alive: true, level: 4, missiles: 2 });
+    }
+  });
+
+  it('leaves nothing behind when there was nothing to lose', () => {
+    const w = emptyRun();
+    Object.assign(w.player, { level: 1, missiles: 0 });
+    hurt(w, 10_000);
+    hurt(w, 10_000);
+    expect(w.player.alive).toBe(false);
+    expect(w.pickups.count).toBe(0);
   });
 
   it('the new ship is safe for a moment', () => {

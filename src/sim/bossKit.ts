@@ -31,7 +31,7 @@ export const bossRegistry: Partial<Record<BossId, BossDef>> = {};
  * A stronger ship meets a somewhat tougher boss. The square root means upgrades still pay off:
  * four times the damage ends the fight twice as fast, not four times.
  */
-const strengthFactor = (w: World): number => clamp(Math.sqrt(estimateDps(w.player) / 250), 0.75, 1.75);
+const strengthFactor = (w: World): number => clamp(Math.sqrt(estimateDps(w.player) / 250), 0.75, 3);
 
 export const addPart = (
   w: World,
@@ -43,7 +43,7 @@ export const addPart = (
   hp: number,
   options: { state?: PartState; vital?: boolean } = {},
 ): BossPart => {
-  const scaled = hp * w.difficulty.hp * (1 + w.pressure * 0.05) * strengthFactor(w);
+  const scaled = hp * w.difficulty.hp * w.heat.boss * strengthFactor(w);
   const size = BOSS_SIZE[b.kind];
   const part: BossPart = {
     id: w.newId(),
@@ -62,6 +62,10 @@ export const addPart = (
     state: options.state ?? 'open',
     vital: options.vital ?? true,
     flash: 0,
+    burn: 0,
+    burnDps: 0,
+    focus: 0,
+    focusT: 9,
     angle: 0,
     pangle: 0,
     charge: 0,
@@ -111,6 +115,13 @@ export const damagePart = (w: World, b: Boss, p: BossPart, dmg: number): void =>
   if (b.parts.every((q) => !q.vital || q.state === 'dead')) defeat(w, b);
 };
 
+/** One clear breath: no shots, no beams, no walls of glass and no current. */
+const quiet = (w: World): void => {
+  w.clearHostileShots();
+  w.glass.left = 0;
+  w.stream.left = 0;
+};
+
 /** Ends the fight at once, for example when a main part dies while small ones are left. */
 export const defeat = (w: World, b: Boss): void => {
   if (b.state !== 'fight') return;
@@ -118,7 +129,7 @@ export const defeat = (w: World, b: Boss): void => {
   b.stateT = 0;
   b.hp = 0;
   w.bossScript.stopAll();
-  w.clearHostileShots();
+  quiet(w);
   for (let i = 0; i < w.enemies.count; i++) w.enemies.items[i]!.dead = true;
   const score = w.score.add(w, (bossRegistry[b.kind]?.score ?? 0) * w.score.multiplier);
   w.emit({ t: 'bossDown', boss: b.kind, x: b.x, z: b.z, score });
@@ -127,5 +138,9 @@ export const defeat = (w: World, b: Boss): void => {
 export const setBossPhase = (w: World, b: Boss, phase: number): void => {
   if (b.phase >= phase) return;
   b.phase = phase;
+  // Then the harder part starts. Something useful breaks off for it.
+  quiet(w);
+  w.bossScript.stop('side');
+  w.loot.roll(b.x, b.z, 1, true);
   w.emit({ t: 'bossPhase', boss: b.kind, phase });
 };

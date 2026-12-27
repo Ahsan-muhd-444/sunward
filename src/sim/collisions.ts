@@ -1,12 +1,17 @@
 import { distSqToSegment } from '@/core/math';
-import { ENEMIES, ROCKS } from '@/content/enemies';
-import { LANCE, MISSILE, NOVA, OVERDRIVE } from '@/content/weapons';
+import { ENEMIES, FIRE, ROCKS } from '@/content/enemies';
+import { BEE, LANCE, MISSILE, NOVA } from '@/content/weapons';
 import { beamBurning } from './beams';
 import { damagePart } from './bossKit';
-import { GRAZE_DISTANCE, HIT_HEIGHT } from './config';
+import { rankOf } from './cards';
+import { farSize, GRAZE_DISTANCE, HIT_HEIGHT } from './config';
 import { damageEnemy, damageRock, splash } from './damage';
+import { fireRate, shoot } from './guns';
 import { chargeOverdrive, damagePlayer } from './player';
-import type { BossPart, Shot } from './types';
+import { answerHits, nearMiss, spill, STAR } from './powers';
+import { turnBlade } from './shots';
+import { nearest, strike, targetsOf, distanceTo, type Target } from './targets';
+import type { BossPart, FriendlyShot, Shot } from './types';
 import type { World } from './world';
 
 export const resolveCollisions = (w: World, dt: number): void => {
@@ -14,9 +19,16 @@ export const resolveCollisions = (w: World, dt: number): void => {
   lance(w, dt);
   nova(w);
   if (w.player.alive && w.phase === 'fight') {
-    hostileShots(w);
-    beams(w);
-    bodies(w);
+    if (w.player.starT > 0) ram(w, dt);
+    else {
+      if (w.stillT > 0) sweepUp(w, 0.4);
+      else {
+        hostileShots(w);
+        beams(w);
+      }
+      bodies(w);
+    }
+    answerHits(w);
   }
   removeBrokenRocks(w);
 };
@@ -32,57 +44,93 @@ const surfaceX = (s: Shot, x: number, r: number): number => x + Math.max(-1, Mat
 const surfaceZ = (s: Shot, z: number, r: number): number => z + Math.max(-1, Math.min(1, (s.pz - z) / r)) * r * 0.85;
 
 const friendlyShots = (w: World): void => {
-  const { friendly, enemies, rocks, boss, stats } = w;
-  const isAimed = (s: Shot): boolean => s.kind === 'bolt' || s.kind === 'pellet';
-
+  const { friendly } = w;
   for (let i = friendly.count - 1; i >= 0; i--) {
     const s = friendly.items[i]!;
-    let hitId = 0;
-
-    for (let j = enemies.count - 1; j >= 0 && !hitId; j--) {
-      const e = enemies.items[j]!;
-      if (e.dead || e.id === s.lastHit || Math.abs(e.y) > HIT_HEIGHT) continue;
-      // An active shield is a little larger than the ship.
-      const r = e.shield > 0 ? e.r * 1.25 : e.r;
-      if (!touches(s, e.x, e.z, r)) continue;
-      hitId = e.id;
-      damageEnemy(w, e, s.dmg, s.kind as 'bolt', surfaceX(s, e.x, r), surfaceZ(s, e.z, r));
-    }
-    for (let j = rocks.count - 1; j >= 0 && !hitId; j--) {
-      const r = rocks.items[j]!;
-      if (r.hp <= 0 || r.id === s.lastHit || !touches(s, r.x, r.z, r.r)) continue;
-      hitId = r.id;
-      damageRock(w, r, s.dmg, s.kind as 'bolt', surfaceX(s, r.x, r.r), surfaceZ(s, r.z, r.r));
-    }
-    if (!hitId && boss && boss.state === 'fight') {
-      const part = firstPartHit(boss.parts, s);
-      if (part) {
-        hitId = part.id;
-        const x = surfaceX(s, part.x, part.r);
-        const z = surfaceZ(s, part.z, part.r);
-        const open = part.state === 'open';
-        w.emit({ t: 'hit', surface: open ? 'hull' : 'armor', shot: s.kind as 'bolt', x, y: 0, z });
-        if (open) damagePart(w, boss, part, s.dmg);
-        else s.pierce = 0;
+    const hit = firstHit(w, s);
+    if (!hit) continue;
+    const { target, r } = hit;
+    const x = surfaceX(s, target.it.x, r);
+    const z = surfaceZ(s, target.it.z, r);
+    if (target.kind === 'part' && target.it.state !== 'open') {
+      w.emit({ t: 'hit', surface: 'armor', shot: s.kind as FriendlyShot, x, y: 0, z });
+      // Armour stops everything, but a blade comes back.
+      if (s.kind === 'disc') {
+        if (!s.turned) turnBlade(s);
+        s.hits.push(target.it.id);
+        continue;
       }
-    }
+      s.pierce = 0;
+    } else strike(w, target, s.dmg, s.kind as FriendlyShot, x, z, { burn: s.burn });
 
-    if (!hitId) continue;
-    if (isAimed(s)) stats.hits++;
+    if (s.aimed && s.hits.length === 0) w.stats.hits++;
     if (s.kind === 'missile') splash(w, s.x, s.z, MISSILE.splash, s.dmg * 0.5);
-    if (s.pierce > 0) {
-      s.pierce--;
-      s.lastHit = hitId;
-    } else {
-      friendly.free(i);
-    }
+    if (s.split > 0) breakUp(w, s, target.it.id);
+    s.hits.push(target.it.id);
+    if (s.kind === 'disc' || s.kind === 'slug') spill(w, x, z, s.hits, s.dmg * 0.5);
+    if (s.pierce > 0) s.pierce--;
+    else if (s.jumps === 0 || !jumpOn(w, s)) friendly.free(i);
+  }
+};
+
+/** Ricochet: the shot turns around to the nearest thing it has not hit yet. */
+const jumpOn = (w: World, s: Shot): boolean => {
+  const t = nearest(w, s.x, s.z, 18, { skip: s.hits });
+  if (!t) return false;
+  s.jumps--;
+  s.dmg *= 0.65;
+  s.life = Math.max(s.life, 0.6);
+  if (s.kind === 'swarm') {
+    s.target = t.it.id;
+    return true;
+  }
+  const speed = Math.hypot(s.vx, s.vz);
+  s.heading = s.pheading = Math.atan2(s.x - t.it.x, s.z - t.it.z);
+  s.vx = -Math.sin(s.heading) * speed;
+  s.vz = -Math.cos(s.heading) * speed;
+  return true;
+};
+
+/** What a shot runs into in this step: ships first, then rocks, then the boss. `r` is the size it was hit at. */
+const firstHit = (w: World, s: Shot): { target: Target; r: number } | null => {
+  const { enemies, rocks, boss } = w;
+  for (let j = enemies.count - 1; j >= 0; j--) {
+    const it = enemies.items[j]!;
+    if (it.dead || Math.abs(it.y) > HIT_HEIGHT || s.hits.includes(it.id)) continue;
+    // An active shield is a little larger than the ship.
+    const r = it.r * farSize(it.z) * (it.shield > 0 ? 1.25 : 1);
+    if (touches(s, it.x, it.z, r)) return { target: { kind: 'enemy', it }, r };
+  }
+  for (let j = rocks.count - 1; j >= 0; j--) {
+    const it = rocks.items[j]!;
+    const r = it.r * farSize(it.z);
+    if (it.hp > 0 && !s.hits.includes(it.id) && touches(s, it.x, it.z, r)) return { target: { kind: 'rock', it }, r };
+  }
+  const part = boss?.state === 'fight' ? firstPartHit(boss.parts, s) : null;
+  return part && { target: { kind: 'part', it: part }, r: part.r };
+};
+
+/** A Locust: small ones fly on in all directions and look for somebody else. */
+const breakUp = (w: World, s: Shot, hitId: number): void => {
+  for (let i = 0; i < s.split; i++) {
+    shoot(w, {
+      kind: 'swarm',
+      x: s.x,
+      z: s.z,
+      heading: s.heading + (i - (s.split - 1) / 2) * 1.5,
+      speed: 30,
+      dmg: s.dmg * BEE.piece,
+      life: 1.1,
+      r: 0.35,
+      hits: [hitId],
+    });
   }
 };
 
 const firstPartHit = (parts: BossPart[], s: Shot): BossPart | null => {
   let best: BossPart | null = null;
   for (const part of parts) {
-    if (part.state === 'dead' || part.state === 'hidden' || part.id === s.lastHit) continue;
+    if (part.state === 'dead' || part.state === 'hidden' || s.hits.includes(part.id)) continue;
     if (Math.abs(part.y) > 3 || !touches(s, part.x, part.z, part.r)) continue;
     // Weak spots win over the armour next to them, so a good shot always counts.
     if (!best || (part.state === 'open' && best.state !== 'open') || (part.state === best.state && part.z > best.z)) {
@@ -91,13 +139,6 @@ const firstPartHit = (parts: BossPart[], s: Shot): BossPart | null => {
   }
   return best;
 };
-
-interface BeamTarget {
-  z: number;
-  r: number;
-  apply: (tick: boolean) => void;
-  blocks: boolean;
-}
 
 const lance = (w: World, dt: number): void => {
   const p = w.player;
@@ -108,69 +149,47 @@ const lance = (w: World, dt: number): void => {
     return;
   }
   const level = LANCE[p.level - 1]!;
-  const rate = p.stats.fireRate * (p.overdriveT > 0 ? OVERDRIVE.fireRate : 1);
-  const dmg = level.dps * p.stats.damage * rate * dt;
+  const dmg = level.dps * p.stats.damage * fireRate(p) * dt;
   const inBeam = (x: number, z: number, r: number): boolean =>
     z < p.z - 1 && z > -60 && Math.abs(x - p.x) < r * 0.92 + level.width * 0.5;
 
-  const targets: BeamTarget[] = [];
+  const targets: Target[] = [];
   const { enemies, rocks, boss } = w;
   for (let i = 0; i < enemies.count; i++) {
-    const e = enemies.items[i]!;
-    if (e.dead || Math.abs(e.y) > HIT_HEIGHT || !inBeam(e.x, e.z, e.r)) continue;
-    targets.push({
-      z: e.z,
-      r: e.r,
-      blocks: e.shield > 0,
-      apply: (tick) => damageEnemy(w, e, dmg, 'lance', p.x, e.z + e.r * 0.8, !tick),
-    });
+    const it = enemies.items[i]!;
+    if (!it.dead && Math.abs(it.y) <= HIT_HEIGHT && inBeam(it.x, it.z, it.r * farSize(it.z)))
+      targets.push({ kind: 'enemy', it });
   }
   for (let i = 0; i < rocks.count; i++) {
-    const r = rocks.items[i]!;
-    if (r.hp <= 0 || !inBeam(r.x, r.z, r.r)) continue;
-    targets.push({
-      z: r.z,
-      r: r.r,
-      blocks: false,
-      apply: (tick) => damageRock(w, r, dmg, 'lance', p.x, r.z + r.r * 0.8, !tick),
-    });
+    const it = rocks.items[i]!;
+    if (it.hp > 0 && inBeam(it.x, it.z, it.r * farSize(it.z))) targets.push({ kind: 'rock', it });
   }
   if (boss && boss.state === 'fight') {
-    for (const part of boss.parts) {
-      if (part.state === 'dead' || part.state === 'hidden' || Math.abs(part.y) > 3) continue;
-      if (!inBeam(part.x, part.z, part.r)) continue;
-      const open = part.state === 'open';
-      targets.push({
-        z: part.z,
-        r: part.r,
-        blocks: true,
-        apply: (tick) => {
-          if (tick) {
-            w.emit({
-              t: 'hit',
-              surface: open ? 'hull' : 'armor',
-              shot: 'lance',
-              x: p.x,
-              y: 0,
-              z: part.z + part.r * 0.8,
-            });
-          }
-          if (open) damagePart(w, boss, part, dmg);
-        },
-      });
+    for (const it of boss.parts) {
+      if (it.state === 'dead' || it.state === 'hidden' || Math.abs(it.y) > 3) continue;
+      if (inBeam(it.x, it.z, it.r)) targets.push({ kind: 'part', it });
     }
   }
 
-  targets.sort((a, b) => b.z - a.z);
+  targets.sort((a, b) => b.it.z - a.it.z);
   // Sparks and hit events at 15 per second are plenty.
-  const tick = Math.floor(w.time * 15) !== Math.floor((w.time - dt) * 15);
+  const quiet = Math.floor(w.time * 15) === Math.floor((w.time - dt) * 15);
   beam.len = 74;
   beam.hitting = targets.length > 0;
-  let left = level.pierce;
-  for (const target of targets) {
-    target.apply(tick);
-    if (target.blocks || --left <= 0) {
-      beam.len = p.z - (target.z + target.r * 0.7);
+  let left = level.pierce + rankOf(p, 'heavy') * 2;
+  // Drops of light that jump on, five times per second.
+  const first = targets[0]?.it;
+  if (first && Math.floor(w.time * 5) !== Math.floor((w.time - dt) * 5)) {
+    spill(w, p.x, first.z, [first.id], (dmg / dt) * 0.1);
+  }
+  for (const t of targets) {
+    const { z, r } = t.it;
+    const stops = t.kind === 'part' || (t.kind === 'enemy' && t.it.shield > 0);
+    if (t.kind === 'part' && t.it.state !== 'open') {
+      if (!quiet) w.emit({ t: 'hit', surface: 'armor', shot: 'lance', x: p.x, y: 0, z: z + r * 0.8 });
+    } else strike(w, t, dmg, 'lance', p.x, z + r * 0.8, { quiet });
+    if ((stops && !level.unstoppable) || --left <= 0) {
+      beam.len = p.z - (z + r * 0.7);
       break;
     }
   }
@@ -216,6 +235,30 @@ const nova = (w: World): void => {
   }
 };
 
+/** Shots the ship flies through without harm: they break. */
+const sweepUp = (w: World, extra: number): void => {
+  const { hostile, player: p } = w;
+  for (let i = hostile.count - 1; i >= 0; i--) {
+    const s = hostile.items[i]!;
+    if (Math.hypot(s.x - p.x, s.z - p.z) > s.r + p.stats.bodyR + extra) continue;
+    w.score.add(w, 20);
+    w.emit({ t: 'eaten', x: s.x, z: s.z });
+    hostile.free(i);
+  }
+};
+
+/** Made of light, the ship is the weapon. */
+const ram = (w: World, dt: number): void => {
+  const { player: p } = w;
+  sweepUp(w, 1.2);
+  const quiet = Math.floor(w.time * 15) === Math.floor((w.time - dt) * 15);
+  for (const t of targetsOf(w)) {
+    if (distanceTo(t, p.x, p.z) > p.stats.bodyR + 0.8) continue;
+    const dps = t.kind === 'part' ? STAR.boss : STAR.dps;
+    strike(w, t, dps * dt, 'missile', (t.it.x + p.x) / 2, (t.it.z + p.z) / 2, { quiet });
+  }
+};
+
 const hostileShots = (w: World): void => {
   const { hostile, player: p } = w;
   for (let i = hostile.count - 1; i >= 0; i--) {
@@ -224,7 +267,8 @@ const hostileShots = (w: World): void => {
     const dz = s.z - p.z;
     const reach = s.r + p.stats.hitR;
     const near = reach + GRAZE_DISTANCE;
-    if (Math.abs(dx) > near || Math.abs(dz) > near) continue;
+    // The way it came in this step counts too, or a very fast one would be past the ship already.
+    if (Math.abs(dx) > near + Math.abs(s.x - s.px) || Math.abs(dz) > near + Math.abs(s.z - s.pz)) continue;
     const d = distSqToSegment(p.x, p.z, s.px, s.pz, s.x, s.z);
     if (d < reach * reach) {
       const v = Math.hypot(s.vx, s.vz) || 1;
@@ -240,6 +284,7 @@ const hostileShots = (w: World): void => {
       w.score.add(w, 20 * w.score.multiplier);
       chargeOverdrive(w, 0.014);
       w.emit({ t: 'graze', x: s.x, z: s.z });
+      nearMiss(w);
     }
   }
 };
@@ -287,7 +332,7 @@ const bodies = (w: World): void => {
     for (const part of boss.parts) {
       if (!p.alive) return;
       if (part.state === 'dead' || part.state === 'hidden' || Math.abs(part.y) > 2) continue;
-      crash(part.x, part.z, part.r, 45);
+      crash(part.x, part.z, part.r, FIRE.beam);
     }
   }
 };

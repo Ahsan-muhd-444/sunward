@@ -1,7 +1,10 @@
 import { Color, Vector3 } from 'three';
 import { PICKUP_COLORS } from '@/content/pickups';
 import { ROCKS } from '@/content/enemies';
+import { FAMILY_COLORS, readCard } from '@/content/powers';
 import type { SimEvent, Surface } from '@/sim/events';
+import { GATE_R } from '@/sim/gates';
+import type { SunId, WeaponId } from '@/sim/types';
 import type { SectorLook } from '../backdrop/looks';
 import type { Stage } from '../stage';
 import { Debris } from './debris';
@@ -29,10 +32,20 @@ const CRIMSON = light(0xff2a48, 5);
 const MINT = light(0x5ff2d8, 4);
 const MINT_SOFT = light(0x5ff2d8, 1.5);
 const GOLD = light(0xffc35a, 4);
+const ICE = light(0xa6e8ff, 3);
 const NEUTRAL: RGB = [1, 1, 1];
 const SHELL = light(0x3c464c);
 const COPPER = light(0xa87146);
 const BONE = light(0xd9ccb2);
+
+/** Light at the muzzle. The Lance and the Arc bring their own. */
+const MUZZLE: Partial<Record<WeaponId, RGB>> = {
+  pulse: MINT,
+  scatter: light(0xa6f59a, 4),
+  disc: MINT,
+  swarm: light(0xd2f56a, 2.5),
+  rail: light(0x9ffff0, 6),
+};
 
 const POPUP_PLAIN = new Color(0xf2e6ce).multiplyScalar(1.15);
 const POPUP_WARM = new Color(0xffc45e).multiplyScalar(1.5);
@@ -255,29 +268,10 @@ export class Fx {
     chunk: boolean,
     vx = 0,
     vz = 0,
+    wreck = false,
   ): void {
     const n = Math.round(count * (0.4 + 0.6 * this.density));
-    for (let i = 0; i < n; i++) {
-      const a = Math.random() * Math.PI * 2;
-      const v = speed * rand(0.25, 1);
-      const shade = rand(0.65, 1.2);
-      this.debris.emit(
-        x + Math.sin(a) * size,
-        y,
-        z + Math.cos(a) * size,
-        Math.sin(a) * v + vx,
-        spread(0.7) * v,
-        Math.cos(a) * v + vz,
-        rand(0.8, 1.9),
-        size * rand(0.35, 1),
-        c[0] * shade,
-        c[1] * shade,
-        c[2] * shade,
-        heat,
-        chunk,
-        spread(13),
-      );
-    }
+    this.debris.scatter(n, x, y, z, speed, size, c, heat, chunk, vx, vz, wreck);
   }
 
   // ---------------------------------------------------------------- explosions
@@ -423,14 +417,58 @@ export class Fx {
     }
   }
 
+  /** Gold that falls off a ship made of light. */
+  starDust(x: number, z: number, power: number): void {
+    const c = light(0xffd070, 3.5 * power);
+    this.glow(x + spread(1.4), spread(0.3), z + rand(-0.6, 1.8), rand(0.35, 0.8), 0.35, c, 0.4);
+    this.sparks(x + spread(1.2), 0, z + 0.8, 2, 16, light(0xffc04a, 5), 0.045, 0.5, spread(0.5), 1, 0.7);
+    this.lights.flash(x, 1.4, z, [1, 0.74, 0.32], 130 * power, 0.09, 17);
+  }
+
+  private sunburst(sun: SunId, x: number, z: number): void {
+    if (sun === 'nova') {
+      this.flare(x, 0.5, z, 13, 0.5, light(0xfff0d0, 9));
+      this.glow(x, 0, z, 9, 0.7, light(0xffc060, 3), 2.2);
+      this.rings.add(x, 0, z, 1.05, 1, 72, 0.12, light(0xffe0a8, 1.6), 1.5);
+      this.rings.add(x, 0, z, 1.2, 1, 40, 0.2, light(0x6ff0d6, 1.2), 0.8, 0.08);
+      this.sparks(x, 0, z, 70, 58, light(0xffd890, 6), 0.09, 1.1);
+      this.lights.flash(x, 4, z, [1, 0.82, 0.5], 2600, 0.9, 80);
+      this.onShake(0.85);
+      return;
+    }
+    if (sun === 'hole') {
+      this.rings.add(x, 0, z, 0.5, 0.5, 6, 0.2, MINT_SOFT, 0.6);
+      this.flare(x, 0, z, 3.4, 0.2, MINT);
+      this.onShake(0.4);
+    } else if (sun === 'sunray') {
+      this.flare(x, 0.3, z - 2, 8, 0.45, light(0xffe2a0, 8));
+      this.rings.add(x, 0, z, 0.6, 0.6, 13, 0.16, light(0xffc860, 2), 1);
+      this.sparks(x, 0, z - 2, 40, 46, light(0xffd890, 6), 0.08, 0.8, 0, -1, 0.5);
+      this.lights.flash(x, 3, z - 8, [1, 0.8, 0.42], 1900, 0.8, 60);
+      this.onShake(0.7);
+    } else {
+      this.rings.add(x, 0, z, 0.9, 1, 60, 0.05, light(0xa6e8ff, 2), 1.2);
+      this.flare(x, 0.3, z, 7, 0.35, light(0xd8f6ff, 6));
+      this.lights.flash(x, 4, z, [0.6, 0.9, 1], 1300, 0.6, 70);
+      this.onShake(0.25);
+    }
+  }
+
   // ---------------------------------------------------------------- events
 
   handle(e: SimEvent): void {
     switch (e.t) {
       case 'fire': {
-        if (e.weapon === 'lance') break;
+        const c = MUZZLE[e.weapon];
+        if (!c) break;
         const wide = e.weapon === 'pulse' && e.level > 1 ? 0.5 : 0;
-        const c = e.weapon === 'pulse' ? MINT : light(0xa6f59a, 4);
+        if (e.weapon === 'rail') {
+          this.flare(e.x, 0, e.z - 2.4, 1.6 + e.level * 0.28, 0.13, c);
+          this.rings.add(e.x, 0, e.z - 3, 0.26, 0.3, 1.8 + e.level * 0.3, 0.2, MINT_SOFT, 0.4);
+          this.lights.flash(e.x, 1, e.z - 6, [0.5, 1, 0.95], 320, 0.16, 24);
+          this.onShake(0.03 + e.level * 0.012);
+          break;
+        }
         this.particles.emit(KIND.flare, e.x - wide, 0, e.z - 1.9, 0, 0, -12, 0.055, 0.62, 0.85, c[0], c[1], c[2]);
         if (wide)
           this.particles.emit(KIND.flare, e.x + wide, 0, e.z - 1.9, 0, 0, -12, 0.055, 0.62, 0.85, c[0], c[1], c[2]);
@@ -439,6 +477,57 @@ export class Fx {
       }
       case 'launch':
         this.smoke(e.x, 0, e.z + 0.4, spread(1), 7, 0.5, 0.4, [0.75, 0.8, 0.8], 0.35);
+        break;
+      case 'arc': {
+        const [x, z] = e.points as [number, number];
+        this.flare(x, 0, z, 0.8 + e.power * 0.1, 0.07, MINT);
+        this.lights.flash(e.points.at(-2)!, 1.5, e.points.at(-1)!, [0.45, 1, 0.92], 120 + e.power * 30, 0.1, 15);
+        break;
+      }
+      case 'gates':
+        this.onShake(0.12);
+        break;
+      case 'power': {
+        const { look } = readCard(e.card, 0);
+        const c = light(FAMILY_COLORS[look], 3);
+        const { shipX: x, shipZ: z } = this;
+        this.rings.add(e.x, 0, e.z, 0.6, GATE_R * 0.6, GATE_R * 2.6, 0.14, c, 0.9);
+        this.flare(e.x, 0, e.z, 9, 0.3, c);
+        this.sparks(e.x, 0, e.z, 44, 30, light(FAMILY_COLORS[look], 6), 0.07, 0.9);
+        this.rings.add(x, 0, z, 0.7, 0.5, 6.5, 0.14, c, 0.5, 0.12);
+        this.rings.add(x, 0, z, 0.9, 0.4, 4, 0.1, c, 0, 0.26);
+        this.glow(x, 0, z, 3.4, 0.6, light(FAMILY_COLORS[look], 1.6), 1.7);
+        this.lights.flash(x, 2.5, z, [c[0] / 3, c[1] / 3, c[2] / 3], 900, 0.7, 34);
+        this.onShake(look === 'fusion' ? 0.5 : 0.22);
+        break;
+      }
+      case 'eaten':
+        this.flare(e.x, 0, e.z, 1.1, 0.12, MINT);
+        this.sparks(e.x, 0, e.z, 5, 11, CRIMSON, 0.035, 0.3);
+        break;
+      case 'mirror':
+        this.rings.add(e.x, 0, e.z, 0.45, 1, e.r * 1.15, 0.1, light(0xc8f2ff, 3), 1);
+        this.rings.add(e.x, 0, e.z, 0.6, 0.6, e.r * 0.8, 0.22, ICE, 0.4, 0.05);
+        this.flare(e.x, 0, e.z, 5, 0.18, light(0xe6fbff, 6));
+        this.lights.flash(e.x, 2, e.z, [0.7, 0.95, 1], 700, 0.3, 30);
+        this.onShake(0.3);
+        break;
+      case 'glassHit': {
+        const inside = -Math.sign(e.x);
+        this.sparks(e.x, 0, e.z, 5, 15, ICE, 0.035, 0.32, inside, 0.4, 1);
+        break;
+      }
+      case 'rebirth':
+        this.flare(e.x, 0.4, e.z, 11, 0.55, light(0xffd9a0, 9));
+        this.glow(e.x, 0, e.z, 7, 0.8, light(0xff9a4a, 3), 2);
+        this.rings.add(e.x, 0, e.z, 0.8, 1, 24, 0.12, light(0xffc070, 2.4), 1.5);
+        this.rings.add(e.x, 0, e.z, 1, 0.6, 13, 0.2, light(0xff8a50, 1.6), 0.6, 0.14);
+        this.sparks(e.x, 0, e.z, 60, 42, light(0xffc060, 6), 0.08, 1.1);
+        this.lights.flash(e.x, 3, e.z, [1, 0.72, 0.4], 2200, 0.8, 60);
+        this.onShake(0.9);
+        break;
+      case 'reflex':
+        this.rings.add(this.shipX, 0, this.shipZ, 0.5, 0.8, 9, 0.08, light(0xa6e8ff, 1.6), 0.7);
         break;
       case 'enemyFire':
         this.flare(e.x, 0, e.z, 0.7 + e.size * 0.9, 0.1, light(0xff3a50, 3));
@@ -549,13 +638,7 @@ export class Fx {
         this.sparks(e.x, 0, e.z, 7, 12, MINT, 0.045, 0.35, -e.dirX, -e.dirZ, 0.5);
         break;
       case 'nova':
-        this.flare(e.x, 0.5, e.z, 13, 0.5, light(0xfff0d0, 9));
-        this.glow(e.x, 0, e.z, 9, 0.7, light(0xffc060, 3), 2.2);
-        this.rings.add(e.x, 0, e.z, 1.05, 1, 72, 0.12, light(0xffe0a8, 1.6), 1.5);
-        this.rings.add(e.x, 0, e.z, 1.2, 1, 40, 0.2, light(0x6ff0d6, 1.2), 0.8, 0.08);
-        this.sparks(e.x, 0, e.z, 70, 58, light(0xffd890, 6), 0.09, 1.1);
-        this.lights.flash(e.x, 4, e.z, [1, 0.82, 0.5], 2600, 0.9, 80);
-        this.onShake(0.85);
+        this.sunburst(e.sun, e.x, e.z);
         break;
       case 'overdrive':
         if (!e.on) break;
@@ -592,7 +675,7 @@ export class Fx {
 
   private playerDeath(x: number, z: number): void {
     this.explosion(x, 0, z, { size: 2.6, debris: BONE, ring: light(0x6ff0d6, 2.4), shake: 1 });
-    this.pieces(x, 0, z, 20, 17, 0.42, light(0xe0481c), 0.8, false, 0, 4);
+    this.pieces(x, 0, z, 20, 17, 0.42, light(0xe0481c), 0.8, false, 0, 4, true);
     this.flare(x, 0.5, z, 10, 0.42, light(0xd8fff6, 8));
     this.sparks(x, 0, z, 44, 36, MINT, 0.075, 1.1);
     this.rings.add(x, 0, z, 1, 0.6, 21, 0.1, light(0x9ff8e8, 2), 1.4, 0.06);
@@ -631,8 +714,8 @@ export class Fx {
         0.3,
       );
     this.sparks(x, 0, z, 130, 64, SPARK, 0.13, 1.7);
-    this.pieces(x, 0, z, 70, 34, 0.95, SHELL, 1.4, false, 0, 4);
-    this.pieces(x, 0, z, 26, 26, 1.2, COPPER, 1.4, false, 0, 4);
+    this.pieces(x, 0, z, 70, 34, 0.95, SHELL, 1.4, false, 0, 4, true);
+    this.pieces(x, 0, z, 26, 26, 1.2, COPPER, 1.4, false, 0, 4, true);
     this.rings.add(x, 0, z, 1.6, 2, 66, 0.07, light(0xffe0b0, 2.6), 2);
     this.rings.add(x, 0, z, 2, 2, 40, 0.12, light(0xff8a40, 1.6), 0.8, 0.16);
     this.lights.flash(x, 6, z, [1, 0.78, 0.5], 5200, 1.6, 110);

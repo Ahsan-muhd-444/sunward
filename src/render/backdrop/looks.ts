@@ -5,6 +5,15 @@ type V3 = [number, number, number];
 
 export type PlanetKind = 'ice' | 'gas' | 'rust' | 'lava' | 'sun';
 
+/** Light things that drift below the fight, one kind for every level behind the sun. */
+export type MoteKind = 'threads' | 'ash' | 'spores' | 'flakes' | 'sparks';
+
+/** The direction of a place in the sky that is given in degrees: right, up. */
+export const toward = (yaw: number, pitch: number): V3 => {
+  const [y, p] = [(yaw * Math.PI) / 180, (pitch * Math.PI) / 180];
+  return [Math.sin(y) * Math.cos(p), Math.sin(p), -Math.cos(y) * Math.cos(p)];
+};
+
 export interface PlanetLook {
   kind: PlanetKind;
   /** Direction from the camera in degrees: right, up. */
@@ -28,6 +37,26 @@ export interface PlanetLook {
   seed: number;
 }
 
+/**
+ * The one thing that a place is remembered for. Each kind has a class of its own in this folder:
+ * the pieces of the shell that leave through an aurora, a dead star that turns like a lighthouse,
+ * a planet of cells, a sea of glass, and a black hole.
+ */
+export type MarvelKind = 'wake' | 'pulsar' | 'hive' | 'sea' | 'hole';
+
+export interface MarvelLook {
+  kind: MarvelKind;
+  /** Direction from the camera in degrees: right, up. */
+  yaw: number;
+  pitch: number;
+  /** Apparent radius in degrees. For the sea it is the height of the waves, 1 is normal. */
+  size: number;
+  /** How far we look down onto it, and how far it leans to the side. In degrees. */
+  tilt: [number, number];
+  /** From dark to bright. */
+  colors: [RGB, RGB, RGB, RGB];
+}
+
 export interface SectorLook {
   sky: {
     deep: RGB;
@@ -44,6 +73,18 @@ export interface SectorLook {
     bias: number;
     seed: V3;
     stars: number;
+    /** The faint stars that are painted into the sky, 1 is normal. */
+    faint?: number;
+    /** Soft veins that run through the clouds, 1 is strong. */
+    veins?: number;
+    /** Thick banks of cloud all around, with a gap towards the open sky. In degrees. */
+    billows?: { yaw: number; pitch: number; size: number; power: number };
+    /** A river of stars: the direction that its plane faces, half its width in degrees. */
+    river?: { across: V3; width: number; color: RGB; power: number };
+    /** The gas that an exploded star has thrown out, as a bubble around it. In degrees. */
+    remnant?: { yaw: number; pitch: number; size: number; power: number };
+    /** Light on the horizon of a sea: how high it stands, and how wide the ring of ice around the sun is, in degrees. */
+    shore?: { pitch: number; power: number; halo: number };
   };
   sun: { yaw: number; pitch: number; size: number; color: RGB; power: number; shafts: number };
   /** Main light in world space (points towards the light). */
@@ -53,8 +94,11 @@ export interface SectorLook {
   rim: { color: RGB; power: number };
   haze: { color: RGB; density: number };
   planets: PlanetLook[];
+  marvel?: MarvelLook;
   rock: { base: RGB; light: RGB; vein: RGB; veinGlow: number; ice: number; metal: number };
-  scenery: 'ice' | 'clouds' | 'scrap' | 'embers' | 'lattice';
+  scenery: 'ice' | 'clouds' | 'scrap' | 'embers' | 'lattice' | MoteKind;
+  /** How much light the background loses during a fight. 1 is normal, bright places need more. */
+  dim: number;
   dust: { color: RGB; count: number };
   grade: { exposure: number; contrast: number; saturation: number; shadows: RGB; highlights: RGB; bloom: number };
 }
@@ -102,8 +146,9 @@ export const LOOKS: Record<SectorId, SectorLook> = {
         seed: 11,
       },
     ],
-    rock: { base: 0x3d5561, light: 0xd8f0f2, vein: 0x7feaf5, veinGlow: 0.12, ice: 1, metal: 0.05 },
+    rock: { base: 0x7f95a1, light: 0xf2fbfc, vein: 0xff2438, veinGlow: 2.6, ice: 0.55, metal: 0.05 },
     scenery: 'ice',
+    dim: 2.1,
     dust: { color: 0xbfeef5, count: 420 },
     grade: { exposure: 1.06, contrast: 1.05, saturation: 1.08, shadows: 0xe6f6ff, highlights: 0xfff8ee, bloom: 0.128 },
   },
@@ -144,8 +189,9 @@ export const LOOKS: Record<SectorId, SectorLook> = {
         seed: 23,
       },
     ],
-    rock: { base: 0x4b4a43, light: 0xb9ab8d, vein: 0xffd98a, veinGlow: 0, ice: 0.15, metal: 0.12 },
+    rock: { base: 0xa39a86, light: 0xf6eedb, vein: 0xff2438, veinGlow: 2.6, ice: 0, metal: 0.05 },
     scenery: 'clouds',
+    dim: 1.6,
     dust: { color: 0xf4e2b8, count: 380 },
     grade: { exposure: 1.02, contrast: 1.06, saturation: 1.1, shadows: 0xe2f4f2, highlights: 0xfff5e2, bloom: 0.135 },
   },
@@ -186,8 +232,9 @@ export const LOOKS: Record<SectorId, SectorLook> = {
         seed: 37,
       },
     ],
-    rock: { base: 0x4a3227, light: 0xa8714a, vein: 0xff8a3a, veinGlow: 0.35, ice: 0, metal: 0.55 },
+    rock: { base: 0xa88c78, light: 0xf5dfc8, vein: 0xff2438, veinGlow: 2.6, ice: 0, metal: 0.1 },
     scenery: 'scrap',
+    dim: 1.3,
     dust: { color: 0xffc794, count: 460 },
     grade: { exposure: 1.02, contrast: 1.08, saturation: 1.05, shadows: 0xddf0f0, highlights: 0xfff0dc, bloom: 0.135 },
   },
@@ -228,8 +275,9 @@ export const LOOKS: Record<SectorId, SectorLook> = {
         seed: 41,
       },
     ],
-    rock: { base: 0x241816, light: 0x5e3a2c, vein: 0xff5a14, veinGlow: 3.2, ice: 0, metal: 0.1 },
+    rock: { base: 0xb2aaa4, light: 0xf8f3ed, vein: 0xff2430, veinGlow: 3, ice: 0, metal: 0 },
     scenery: 'embers',
+    dim: 2,
     dust: { color: 0xffa050, count: 520 },
     grade: { exposure: 1, contrast: 1.1, saturation: 1.06, shadows: 0xffeae2, highlights: 0xfff2e0, bloom: 0.15 },
   },
@@ -270,9 +318,210 @@ export const LOOKS: Record<SectorId, SectorLook> = {
         seed: 53,
       },
     ],
-    rock: { base: 0x1c120c, light: 0x6b4526, vein: 0xffb03a, veinGlow: 2.6, ice: 0, metal: 0.25 },
+    rock: { base: 0xa3937c, light: 0xfff2da, vein: 0xff2430, veinGlow: 3, ice: 0, metal: 0 },
     scenery: 'lattice',
+    dim: 2.6,
     dust: { color: 0xffdf9a, count: 560 },
     grade: { exposure: 0.92, contrast: 1.08, saturation: 1.04, shadows: 0xfff0e2, highlights: 0xfff6e6, bloom: 0.15 },
+  },
+  wake: {
+    sky: {
+      deep: 0x02080c,
+      gasA: 0x07242c,
+      gasB: 0x0f4c54,
+      gasC: 0x6fc8b4,
+      strength: 0.34,
+      scale: 1.2,
+      warp: 1.7,
+      dust: 0.7,
+      bias: 0,
+      seed: [61.2, 7.7, 15.1],
+      stars: 0.9,
+    },
+    sun: { yaw: 163, pitch: -9, size: 1.3, color: 0xffe2b4, power: 20, shafts: 0.6 },
+    key: { dir: [0.42, 0.76, -0.5], color: 0xf2fff4, power: 3 },
+    fill: { sky: 0x9ff0dc, ground: 0x123c40, power: 0.7 },
+    env: 1,
+    rim: { color: 0xb4ffe6, power: 0.8 },
+    haze: { color: 0x0a2a28, density: 0.005 },
+    planets: [],
+    marvel: {
+      kind: 'wake',
+      yaw: 1,
+      pitch: 11,
+      size: 30,
+      tilt: [0, 5],
+      colors: [0x0a3f66, 0x149a8e, 0x3fe0a0, 0xd8fff0],
+    },
+    rock: { base: 0x8e9c98, light: 0xf0fbf6, vein: 0xff2438, veinGlow: 2.6, ice: 0.2, metal: 0.05 },
+    scenery: 'threads',
+    dim: 2,
+    dust: { color: 0xbff5e0, count: 440 },
+    grade: { exposure: 1.04, contrast: 1.06, saturation: 1.06, shadows: 0xe2f6ff, highlights: 0xfffaf0, bloom: 0.13 },
+  },
+
+  beacon: {
+    sky: {
+      deep: 0x04070d,
+      gasA: 0x14202e,
+      gasB: 0x3c5a72,
+      gasC: 0xe2f2ff,
+      strength: 0.4,
+      scale: 1.3,
+      warp: 1.5,
+      dust: 0.7,
+      bias: 0,
+      seed: [12.4, 44.1, 3.3],
+      stars: 0.8,
+      remnant: { yaw: 7, pitch: 9, size: 30, power: 0.95 },
+    },
+    sun: { yaw: 7, pitch: 10, size: 0.4, color: 0xe6f4ff, power: 16, shafts: 0.5 },
+    key: { dir: [0, 0.78, -0.62], color: 0xeaf5ff, power: 3.1 },
+    fill: { sky: 0xaad0ea, ground: 0x1c2c3e, power: 0.7 },
+    env: 1,
+    rim: { color: 0xcfe8ff, power: 0.8 },
+    haze: { color: 0x101c28, density: 0.005 },
+    planets: [
+      {
+        kind: 'rust',
+        yaw: 33,
+        pitch: -20,
+        size: 13,
+        tilt: [8, 0, -12],
+        spin: 0.4,
+        colors: [0x101418, 0x2a333c, 0x5a6872, 0xc4d2dc],
+        atmosphere: 0x9ccaf0,
+        atmosphereStrength: 0.5,
+        atmosphereHeight: 0.025,
+        glow: 0,
+        seed: 83,
+      },
+    ],
+    marvel: {
+      kind: 'pulsar',
+      yaw: 7,
+      pitch: 10,
+      size: 24,
+      tilt: [21, -17],
+      colors: [0x4a5a68, 0x6f93b0, 0xbfe0f6, 0xf6fbff],
+    },
+    rock: { base: 0x93999f, light: 0xf4f8fb, vein: 0xff2438, veinGlow: 2.6, ice: 0, metal: 0.1 },
+    scenery: 'ash',
+    dim: 1.8,
+    dust: { color: 0xcfe4f5, count: 420 },
+    grade: { exposure: 1.04, contrast: 1.08, saturation: 1, shadows: 0xe4eeff, highlights: 0xfffaf2, bloom: 0.135 },
+  },
+
+  nest: {
+    sky: {
+      deep: 0x070803,
+      gasA: 0x12200c,
+      gasB: 0x4c6420,
+      gasC: 0xf0c878,
+      strength: 0.14,
+      scale: 1.4,
+      warp: 1.9,
+      dust: 0.6,
+      bias: 0.16,
+      seed: [33.3, 9.1, 27.7],
+      stars: 0.4,
+      veins: 0.5,
+      billows: { yaw: 2, pitch: 6, size: 47, power: 1 },
+    },
+    sun: { yaw: -37, pitch: 21, size: 0.6, color: 0xfff0b0, power: 13, shafts: 0.6 },
+    key: { dir: [-0.36, 0.78, -0.5], color: 0xfff6d0, power: 3.1 },
+    fill: { sky: 0xd8dc8a, ground: 0x3c4410, power: 0.75 },
+    env: 1,
+    rim: { color: 0xf0f0a0, power: 0.8 },
+    haze: { color: 0x262c0a, density: 0.0058 },
+    planets: [],
+    marvel: {
+      kind: 'hive',
+      yaw: 25,
+      pitch: 1,
+      size: 22,
+      tilt: [24, -16],
+      colors: [0x0d0f04, 0x5c6218, 0xb07a24, 0xf0dfa6],
+    },
+    rock: { base: 0xa09a80, light: 0xfaf5dc, vein: 0xff2438, veinGlow: 2.6, ice: 0, metal: 0.02 },
+    scenery: 'spores',
+    dim: 1.9,
+    dust: { color: 0xeee6a0, count: 480 },
+    grade: { exposure: 1.02, contrast: 1.07, saturation: 1.05, shadows: 0xf2f4dc, highlights: 0xfff8e2, bloom: 0.135 },
+  },
+
+  glass: {
+    sky: {
+      deep: 0x04070a,
+      gasA: 0x18252c,
+      gasB: 0x4a626c,
+      gasC: 0xe8f2f4,
+      strength: 0.05,
+      scale: 1.1,
+      warp: 1.2,
+      dust: 0.4,
+      bias: 0,
+      seed: [5.1, 18.8, 40.2],
+      stars: 1.2,
+      river: { across: [0.776, -0.561, -0.287], width: 9, color: 0xd2e6f0, power: 1.1 },
+      shore: { pitch: 10, power: 1, halo: 14 },
+    },
+    sun: { yaw: 10, pitch: 17, size: 0.35, color: 0xfff8ec, power: 11, shafts: 0.4 },
+    key: { dir: [0.2, 0.8, -0.56], color: 0xf4fbff, power: 3.1 },
+    fill: { sky: 0xc6e2ea, ground: 0x203840, power: 0.75 },
+    env: 1.1,
+    rim: { color: 0xe0f6ff, power: 0.9 },
+    haze: { color: 0x14242a, density: 0.0046 },
+    planets: [],
+    marvel: {
+      kind: 'sea',
+      yaw: 0,
+      pitch: 10,
+      size: 1,
+      tilt: [0, 0],
+      colors: [0x02070a, 0x143a44, 0xa8d4dc, 0xf4fbfc],
+    },
+    rock: { base: 0x94a0a4, light: 0xf6fcfe, vein: 0xff2438, veinGlow: 2.6, ice: 0.4, metal: 0 },
+    scenery: 'flakes',
+    dim: 2.1,
+    dust: { color: 0xdaf0f6, count: 380 },
+    grade: { exposure: 1.04, contrast: 1.08, saturation: 0.98, shadows: 0xe6f2ff, highlights: 0xfffcf6, bloom: 0.135 },
+  },
+
+  horizon: {
+    sky: {
+      deep: 0x030202,
+      gasA: 0x1c0c06,
+      gasB: 0x4a2814,
+      gasC: 0xb88a5a,
+      strength: 0.03,
+      scale: 2.3,
+      warp: 2.5,
+      dust: 0.35,
+      bias: 0,
+      seed: [77.7, 1.9, 9.4],
+      stars: 0.05,
+      faint: 0.04,
+    },
+    sun: { yaw: 9, pitch: 9, size: 0.3, color: 0xffe0a0, power: 9, shafts: 0.6 },
+    key: { dir: [0.1, 0.78, -0.62], color: 0xffe8c0, power: 3.1 },
+    fill: { sky: 0xffce90, ground: 0x4a1c08, power: 0.75 },
+    env: 1,
+    rim: { color: 0xffd9a0, power: 0.9 },
+    haze: { color: 0x1c0c04, density: 0.005 },
+    planets: [],
+    marvel: {
+      kind: 'hole',
+      yaw: 9,
+      pitch: 9,
+      size: 5.8,
+      tilt: [11, -13],
+      colors: [0x5c2408, 0xc8681c, 0xffc46a, 0xfff6e4],
+    },
+    rock: { base: 0xa39a92, light: 0xfff4e6, vein: 0xff2430, veinGlow: 3, ice: 0, metal: 0.03 },
+    scenery: 'sparks',
+    dim: 1.5,
+    dust: { color: 0xffd9a0, count: 520 },
+    grade: { exposure: 1, contrast: 1.1, saturation: 1.04, shadows: 0xffeee4, highlights: 0xfff6e6, bloom: 0.145 },
   },
 };

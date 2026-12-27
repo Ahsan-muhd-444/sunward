@@ -66,6 +66,65 @@ export const RECIPES = {
         .drive(1.4)
         .done(),
     ),
+  zap: (sr) =>
+    vary(3, (i, k) =>
+      new Canvas(sr, 0.24, i + 230)
+        .noise({ type: 'high', from: 3400, decay: 0.03, gain: 0.8 })
+        .noise({ type: 'band', from: 5200, to: 1700, bend: 0.05, q: 1.2, decay: 0.14, gain: 1.6, sparse: 0.93 })
+        .tone({
+          from: 920 + k * 120,
+          to: 130,
+          bend: 0.025,
+          decay: 0.1,
+          gain: 0.55,
+          wave: 'saw',
+          wobble: [60, 300],
+        })
+        .drive(1.3)
+        .done(),
+    ),
+  blade: (sr) =>
+    vary(2, (i, k) =>
+      new Canvas(sr, 0.36, i + 234)
+        .tone({
+          from: 1180 + k * 70,
+          to: 1720,
+          bend: 0.09,
+          attack: 0.006,
+          decay: 0.24,
+          gain: 0.5,
+          fm: [1.41, 1.8, 0.2],
+        })
+        .noise({ type: 'band', from: 1800, to: 5600, bend: 0.09, q: 2.2, attack: 0.02, decay: 0.2, gain: 1 })
+        .tone({ from: 300, to: 120, bend: 0.03, decay: 0.08, gain: 0.5 })
+        .done(),
+    ),
+  swarm: (sr) =>
+    vary(3, (i, k) =>
+      new Canvas(sr, 0.26, i + 237)
+        .noise({
+          type: 'band',
+          from: 700,
+          to: 3200 + k * 300,
+          bend: 0.07,
+          q: 1.6,
+          attack: 0.012,
+          decay: 0.16,
+          gain: 1.1,
+        })
+        .tone({ from: 420 + k * 40, to: 940, bend: 0.06, decay: 0.12, gain: 0.35, fm: [1, 1.2, 0.1] })
+        .done(),
+    ),
+  rail: (sr) =>
+    vary(2, (i, k) =>
+      new Canvas(sr, 0.7, i + 241)
+        .noise({ type: 'high', from: 2600, decay: 0.03, gain: 0.9 })
+        .tone({ from: 250 + k * 12, to: 44, bend: 0.04, decay: 0.34, gain: 1.4 })
+        .noise({ type: 'low', from: 5400, to: 300, bend: 0.05, decay: 0.24, gain: 1.1 })
+        .drive(2)
+        .tone({ from: 1960, to: 640, bend: 0.12, decay: 0.4, gain: 0.18, fm: [2.76, 1.6, 0.3] })
+        .done(),
+    ),
   launch: (sr) =>
     vary(2, (i) =>
       new Canvas(sr, 0.7, i + 9)
@@ -99,6 +158,37 @@ export const RECIPES = {
       .noise({ at: 0.1, type: 'band', from: 3200, q: 1.5, decay: 1.8, gain: 0.7, sparse: 0.975 })
       .done(),
   ],
+  hole: (sr) => [
+    new Canvas(sr, 3.6, 22)
+      .tone({ from: 96, to: 27, bend: 0.9, attack: 0.3, hold: 0.6, decay: 2.1, gain: 1.5, wobble: [5, 60] })
+      .noise({ type: 'band', from: 2800, to: 160, bend: 0.9, q: 1.6, attack: 0.5, hold: 0.4, decay: 2, gain: 1.3 })
+      .drive(1.9)
+      .tone({ from: 880, to: 55, bend: 0.8, attack: 0.1, decay: 2, gain: 0.28, fm: [1.5, 2.6, 1.8] })
+      .done(),
+  ],
+  sunray: (sr) => [
+    new Canvas(sr, 3.4, 23)
+      .noise({ type: 'band', from: 400, to: 4200, bend: 0.12, q: 1.2, attack: 0.05, hold: 1.5, decay: 1, gain: 0.9 })
+      .tone({ from: 73.4, attack: 0.04, hold: 1.5, decay: 1.1, wave: 'saw', gain: 0.8, wobble: [9, 22] })
+      .tone({ from: 110.4, attack: 0.04, hold: 1.5, decay: 1.1, wave: 'saw', gain: 0.65, wobble: [13, 26] })
+      .tone({ from: 150, to: 40, bend: 0.1, decay: 0.8, gain: 1.4 })
+      .drive(2)
+      .tone({ from: 587.3, attack: 0.1, hold: 1.4, decay: 1, gain: 0.3, fm: [2, 1.6, 3] })
+      .done(),
+  ],
+  stasis: (sr) => {
+    const c = new Canvas(sr, 2.6, 24)
+      .tone({ from: 1174.7, to: 146.8, bend: 0.32, decay: 1.5, gain: 0.5, fm: [1, 1.8, 1.2] })
+      .noise({ type: 'low', from: 5200, to: 130, bend: 0.24, decay: 1.3, gain: 1.1 })
+      .tone({ from: 120, to: 36, bend: 0.14, decay: 1.4, gain: 1.4 });
+    // A clock that gets slower and stops.
+    [0.02, 0.16, 0.36, 0.66, 1.12].forEach((at, i) =>
+      c
+        .tone({ at, from: 2349 - i * 160, decay: 0.09, gain: 0.7 - i * 0.09, fm: [2.76, 1.4, 0.05] })
+        .noise({ at, type: 'high', from: 5000, decay: 0.012, gain: 0.7 - i * 0.09 }),
+    );
+    return [c.done()];
+  },
   dash: (sr) =>
     vary(2, (i, k) =>
       new Canvas(sr, 0.5, i + 3)
@@ -319,6 +409,106 @@ export const RECIPES = {
       .tone({ from: 293.7, to: 880, bend: 0.13, attack: 0.02, decay: 0.6, wave: 'saw', gain: 0.28 })
       .tone({ from: 440, to: 1318.5, bend: 0.13, attack: 0.02, decay: 0.6, gain: 0.5, fm: [1, 1.6, 0.5] })
       .noise({ type: 'band', from: 900, to: 6000, bend: 0.2, q: 1.8, attack: 0.05, decay: 0.45, gain: 0.45 })
+      .done(),
+  ],
+  gates: (sr) => [
+    new Canvas(sr, 2.6, 194)
+      .noise({ type: 'band', from: 420, to: 4600, bend: 0.55, q: 1.7, attack: 0.7, decay: 1.3, gain: 0.8 })
+      .noise({ at: 0.3, type: 'band', from: 5200, q: 2, attack: 0.4, decay: 1.5, gain: 1, sparse: 0.975 })
+      .tone({ from: 146.8, attack: 0.5, hold: 0.3, decay: 1.5, wave: 'saw', gain: 0.24 })
+      .tone({ from: 220, attack: 0.5, hold: 0.3, decay: 1.5, wave: 'saw', gain: 0.2 })
+      .tone({ at: 0.55, from: 587.3, decay: 1.5, gain: 0.34, fm: [2, 1.5, 0.7] })
+      .tone({ at: 0.7, from: 880, decay: 1.4, gain: 0.3, fm: [2, 1.5, 0.7] })
+      .tone({ at: 0.85, from: 1174.7, decay: 1.4, gain: 0.26, fm: [2, 1.4, 0.7] })
+      .done(),
+  ],
+  power: (sr) => [
+    new Canvas(sr, 1.9, 196)
+      .tone({ from: 73.4, to: 146.8, bend: 0.07, wave: 'saw', attack: 0.01, decay: 1, gain: 0.5 })
+      .tone({ from: 110, to: 220, bend: 0.07, wave: 'saw', attack: 0.01, decay: 1, gain: 0.42 })
+      .tone({ from: 146.8, to: 293.7, bend: 0.07, wave: 'saw', attack: 0.01, decay: 1, gain: 0.36 })
+      .tone({ from: 150, to: 48, bend: 0.05, decay: 0.45, gain: 1.2 })
+      .noise({ type: 'band', from: 700, to: 6800, bend: 0.16, q: 1.5, attack: 0.03, decay: 0.7, gain: 0.7 })
+      .drive(1.3)
+      .tone({ at: 0.12, from: 1174.7, decay: 1.1, gain: 0.22, fm: [2, 1.7, 0.6] })
+      .done(),
+  ],
+  fusion: (sr) => [
+    new Canvas(sr, 3.6, 197)
+      .noise({ type: 'band', from: 240, to: 5200, bend: 0.3, q: 1.3, attack: 0.34, decay: 1.2, gain: 1 })
+      .tone({ at: 0.34, from: 130, to: 34, bend: 0.12, decay: 1.4, gain: 1.7 })
+      .tone({ at: 0.34, from: 73.4, attack: 0.01, hold: 0.5, decay: 2, wave: 'saw', gain: 0.6 })
+      .tone({ at: 0.34, from: 110, attack: 0.01, hold: 0.5, decay: 2, wave: 'saw', gain: 0.5 })
+      .tone({ at: 0.34, from: 184.9, attack: 0.01, hold: 0.5, decay: 2, wave: 'saw', gain: 0.4 })
+      .noise({ at: 0.34, type: 'low', from: 6200, to: 200, bend: 0.3, decay: 1.4, gain: 1 })
+      .drive(1.9)
+      .tone({ at: 0.36, from: 587.3, decay: 2, gain: 0.26, fm: [2, 1.8, 1] })
+      .tone({ at: 0.48, from: 740, decay: 2, gain: 0.24, fm: [2, 1.8, 1] })
+      .tone({ at: 0.6, from: 880, decay: 2, gain: 0.24, fm: [2, 1.8, 1] })
+      .tone({ at: 0.72, from: 1174.7, decay: 2.1, gain: 0.24, fm: [2, 1.8, 1] })
+      .noise({ at: 0.5, type: 'band', from: 5600, q: 2, decay: 1.9, gain: 0.9, sparse: 0.98 })
+      .done(0.95),
+  ],
+  gulp: (sr) =>
+    vary(2, (i, k) =>
+      new Canvas(sr, 0.22, i + 244)
+        .tone({ from: 540 + k * 50, to: 170, bend: 0.03, decay: 0.07, gain: 0.9 })
+        .tone({ at: 0.055, from: 190, to: 700, bend: 0.03, attack: 0.008, decay: 0.09, gain: 0.7 })
+        .done(),
+    ),
+  mirror: (sr) => [
+    new Canvas(sr, 0.95, 247)
+      .tone({ from: 1174.7, to: 2349, bend: 0.05, decay: 0.45, gain: 0.6, fm: [1.41, 1.6, 0.3] })
+      .noise({ type: 'band', from: 2600, to: 7600, bend: 0.08, q: 1.8, attack: 0.01, decay: 0.32, gain: 1 })
+      .tone({ from: 240, to: 90, bend: 0.04, decay: 0.2, gain: 0.8 })
+      .echo(0.085, 0.42)
+      .done(),
+  ],
+  // Ice that grows along both sides of the arena
+  glassUp: (sr) => [
+    new Canvas(sr, 1.5, 252)
+      .noise({
+        type: 'band',
+        from: 1500,
+        to: 6800,
+        bend: 0.35,
+        q: 2.2,
+        attack: 0.18,
+        decay: 0.7,
+        gain: 0.8,
+        sparse: 0.9,
+      })
+      .tone({ from: 880, to: 1318.5, bend: 0.3, attack: 0.12, decay: 0.8, gain: 0.45, fm: [2.76, 1.3, 0.5] })
+      .tone({ at: 0.34, from: 1975.5, decay: 0.7, gain: 0.3, fm: [2.76, 0.9, 0.3] })
+      .tone({ from: 110, to: 70, bend: 0.2, attack: 0.05, decay: 0.5, gain: 0.7 })
+      .echo(0.11, 0.4)
+      .done(),
+  ],
+  clink: (sr) =>
+    vary(3, (i, k) =>
+      new Canvas(sr, 0.3, i + 254)
+        .tone({ from: 2900 + k * 340, decay: 0.12, gain: 0.8, fm: [2.76, 1.4, 0.05] })
+        .tone({ from: 4700 + k * 500, decay: 0.06, gain: 0.35 })
+        .noise({ type: 'high', from: 5200, decay: 0.012, gain: 0.7 })
+        .done(),
+    ),
+  rebirth: (sr) => [
+    new Canvas(sr, 3, 248)
+      .tone({ from: 105, to: 42, bend: 0.05, decay: 0.24, gain: 1.7 })
+      .tone({ at: 0.2, from: 95, to: 38, bend: 0.05, decay: 0.3, gain: 1.4 })
+      .tone({ at: 0.72, from: 110, to: 42, bend: 0.05, decay: 0.24, gain: 1.7 })
+      .tone({ at: 0.92, from: 98, to: 38, bend: 0.05, decay: 0.34, gain: 1.4 })
+      .drive(1.5)
+      .noise({ type: 'band', from: 300, to: 5200, bend: 0.8, q: 1.5, attack: 0.95, decay: 0.9, gain: 0.7 })
+      .tone({ at: 0.92, from: 293.7, attack: 0.02, decay: 1.6, gain: 0.35, fm: [2, 1.6, 0.8] })
+      .tone({ at: 1, from: 440, decay: 1.6, gain: 0.3, fm: [2, 1.6, 0.8] })
+      .tone({ at: 1.08, from: 587.3, decay: 1.6, gain: 0.3, fm: [2, 1.6, 0.8] })
+      .done(),
+  ],
+  reflex: (sr) => [
+    new Canvas(sr, 0.9, 249)
+      .noise({ type: 'band', from: 4600, to: 380, bend: 0.17, q: 2, attack: 0.012, decay: 0.55, gain: 1.1 })
+      .tone({ from: 1174.7, to: 293.7, bend: 0.14, decay: 0.5, gain: 0.4, fm: [1, 1.5, 0.4] })
       .done(),
   ],
   multiplierLost: (sr) => [

@@ -15,6 +15,7 @@ import {
   Vector3,
 } from 'three';
 import { Rng } from '@/core/rng';
+import { CALM, calmShared } from '../calm';
 import { FAST_NOISE, noiseUniform } from '../gl/noise';
 import { retire } from '../gl/retire';
 
@@ -82,6 +83,7 @@ varying float vSeed;
 varying float vHeat;
 uniform vec3 uCenter, uGlow;
 uniform float uTime;
+${CALM}
 ${FAST_NOISE}
 void main() {
   vec3 N = normalize(vN);
@@ -110,7 +112,7 @@ void main() {
   float torn = abs(vBary.x - .5) * 2.;
   float rim = vSeed > 0. ? smoothstep(.16 * vHeat, 0., b) : smoothstep(1. - .75 * vHeat * vHeat, 1.02, torn) + smoothstep(.75, 1., vHeat) * .35;
   col += uGlow * vec3(1.4, .62, .2) * vHeat * (rim * 1.5 + edge * .4 + plate * plate * .35 * vHeat);
-  gl_FragColor = vec4(col, 1.);
+  gl_FragColor = vec4(calm(col), 1.);
 }
 `;
 
@@ -135,6 +137,7 @@ export class SunShell {
         uBurst: { value: 0 },
         uWound: { value: new Vector3(0, 0, 1) },
         uNoise: noiseUniform,
+        ...calmShared,
       },
       side: DoubleSide,
     });

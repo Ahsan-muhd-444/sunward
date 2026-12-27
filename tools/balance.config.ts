@@ -8,7 +8,7 @@ export default defineConfig({
   root,
   resolve: { alias: { '@': resolve(root, 'src') } },
   test: {
-    include: ['tools/balance.ts', 'tools/dps.ts'],
+    include: ['tools/balance.ts', 'tools/bosses.ts', 'tools/dps.ts', 'tools/endless.ts', 'tools/ladder.ts'],
     environment: 'node',
     silent: false,
     disableConsoleIntercept: true,

@@ -18,321 +18,6 @@
   }
 }
 
-/* ------------------------------------------------------------ chart */
-
-.chart {
-  position: absolute;
-  top: 0;
-  right: 0;
-  width: min(100vw, 168vh);
-  aspect-ratio: 1600 / 600;
-}
-
-.chart > svg {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  overflow: visible;
-}
-
-.orbit {
-  fill: none;
-  stroke: rgb(181 232 234 / 0.2);
-  stroke-width: 1.2;
-  vector-effect: non-scaling-stroke;
-  transition: stroke 0.3s;
-}
-
-.orbit[data-on] {
-  stroke: rgb(255 217 138 / 0.6);
-}
-
-.flown,
-.ahead,
-.cometPath {
-  fill: none;
-  vector-effect: non-scaling-stroke;
-}
-
-.flown {
-  stroke: url('#trip');
-  stroke-width: 3;
-}
-
-.ahead {
-  stroke: rgb(242 230 206 / 0.5);
-  stroke-width: 1.6;
-  stroke-dasharray: 2 9;
-  stroke-linecap: round;
-}
-
-.cometPath {
-  stroke: rgb(181 232 234 / 0.24);
-  stroke-width: 1.4;
-  stroke-dasharray: 14 8;
-  transition: stroke 0.3s;
-}
-
-.cometPath[data-on] {
-  stroke: var(--ice);
-}
-
-/* ------------------------------------------------------------ sun */
-
-.sun {
-  position: absolute;
-  left: 100%;
-  top: 43.67%;
-  width: 35.4%;
-  aspect-ratio: 1;
-  transform: translate(-50%, -50%);
-}
-
-.sun img {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  opacity: 0;
-  mask-image: radial-gradient(circle closest-side, #000 91%, transparent 95%);
-  transition: opacity 1.4s;
-}
-
-.sun img[data-on] {
-  opacity: 1;
-}
-
-.glow {
-  position: absolute;
-  inset: -70%;
-  border-radius: 50%;
-  background: radial-gradient(
-    circle closest-side,
-    rgb(255 178 82 / 0.95) 34%,
-    rgb(255 138 50 / 0.42) 48%,
-    rgb(242 84 45 / 0.14) 68%,
-    transparent
-  );
-  opacity: calc(0.25 + var(--free) * 0.15);
-  transform: scale(calc(0.86 + var(--free) * 0.04));
-  transition:
-    opacity 1.6s,
-    transform 1.6s;
-}
-
-/* ------------------------------------------------------------ stops */
-
-/* --r is the radius. The middle of the circle sits on the orbit. */
-.stop {
-  --r: 4.4rem;
-  position: absolute;
-  width: calc(var(--r) * 2);
-  height: calc(var(--r) * 2);
-  margin: calc(var(--r) * -1) 0 0 calc(var(--r) * -1);
-  border-radius: 50%;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  outline: none !important;
-}
-
-/* The view through a telescope: a round picture with a scale around it. */
-.lens {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  border-radius: 50%;
-  transition: transform 0.35s var(--out);
-}
-
-.lens::before {
-  content: '';
-  position: absolute;
-  inset: -0.62rem;
-  border-radius: 50%;
-  background: repeating-conic-gradient(rgb(242 230 206 / 0.75) 0 0.7deg, transparent 0.7deg 7.5deg);
-  mask-image: radial-gradient(circle closest-side, transparent 92.5%, #000 93%);
-  transition: transform 0.8s var(--out);
-}
-
-.lens::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: 50%;
-  box-shadow:
-    inset 0 0 1.4rem 0.3rem rgb(4 13 16 / 0.85),
-    0 0 0 0.1rem rgb(242 230 206 / 0.5),
-    0 0 2rem rgb(4 13 16 / 0.8);
-  transition: box-shadow 0.3s;
-}
-
-.lens img {
-  width: 100%;
-  height: 100%;
-  border-radius: 50%;
-  object-fit: cover;
-}
-
-.lens svg {
-  position: absolute;
-  z-index: 1;
-  color: var(--bone);
-}
-
-.stop[data-on] .lens {
-  transform: scale(1.22);
-}
-
-.stop[data-on] .lens::before {
-  transform: rotate(45deg);
-  background: repeating-conic-gradient(var(--sun-1) 0 0.9deg, transparent 0.9deg 7.5deg);
-}
-
-.stop[data-on] .lens::after {
-  box-shadow:
-    inset 0 0 1rem 0.1rem rgb(4 13 16 / 0.6),
-    0 0 0 0.14rem var(--sun-1),
-    0 0 2.6rem rgb(255 154 61 / 0.5);
-}
-
-.stop[data-locked] .lens img {
-  filter: grayscale(0.85) brightness(0.32);
-}
-
-.stop:focus-visible .lens::after,
-:global([data-device='pad']) .stop:focus .lens::after {
-  box-shadow:
-    0 0 0 0.16rem var(--mint),
-    0 0 2.6rem rgb(111 240 214 / 0.45);
-}
-
-.label {
-  position: absolute;
-  top: calc(100% + 1.1rem);
-  font-family: var(--display);
-  font-size: 1.62rem;
-  font-weight: 700;
-  line-height: 1;
-  white-space: nowrap;
-  text-shadow: 0 0 0.9rem var(--ink-0);
-  transition:
-    transform 0.35s var(--out),
-    color 0.2s;
-}
-
-.stop[data-on] .label {
-  color: var(--sun-1);
-  transform: translateY(0.95rem);
-}
-
-.stop[data-locked] .label {
-  color: var(--dim);
-}
-
-.here {
-  position: absolute;
-  top: calc(100% + 3rem);
-  font-size: 0.88rem;
-  white-space: nowrap;
-  color: var(--mint);
-  transition: transform 0.35s var(--out);
-}
-
-.stop[data-on] .here {
-  transform: translateY(0.95rem);
-}
-
-.rank {
-  position: absolute;
-  top: -0.7rem;
-  left: 6.9rem;
-  display: grid;
-  place-items: center;
-  width: 1.5em;
-  height: 1.5em;
-  border-radius: 0.15em 1em 1em 0.15em;
-  font-family: var(--display);
-  font-size: 1.5rem;
-  font-weight: 900;
-  line-height: 1;
-  color: var(--ink);
-  background: var(--dim);
-}
-
-.rank[data-rank='S'] {
-  background: linear-gradient(90deg, var(--sun-2), var(--sun-1));
-}
-
-.rank[data-rank='A'] {
-  background: var(--sun-1);
-}
-
-.rank[data-rank='B'] {
-  background: var(--bone);
-}
-
-.head {
-  position: absolute;
-  top: calc(50% - 0.45rem);
-  width: 0.9rem;
-  height: 0.9rem;
-  border-radius: 50%;
-  background: #eefcfb;
-  box-shadow: 0 0 1.2rem 0.4rem rgb(181 232 234 / 0.7);
-}
-
-/* The tail points away from the sun. */
-.head::before {
-  content: '';
-  position: absolute;
-  right: 40%;
-  top: 0.1rem;
-  width: 7rem;
-  height: 0.7rem;
-  background: linear-gradient(270deg, rgb(181 232 234 / 0.8), transparent);
-  border-radius: 1rem 0.3rem 0.3rem 1rem;
-  transform: rotate(-9deg);
-  transform-origin: 100% 50%;
-}
-
-/* The pointer may also hit the tail. */
-.head::after {
-  content: '';
-  position: absolute;
-  inset: -1.8rem -2rem -2rem -5rem;
-}
-
-.comet {
-  --r: 1.9rem;
-}
-
-.comet .label {
-  top: calc(50% + 0.95rem);
-  font-size: 1.4rem;
-}
-
-.comet[data-on] .label {
-  color: var(--ice);
-  transform: none;
-}
-
-.comet svg {
-  position: absolute;
-  top: calc(50% + 1.15rem);
-  left: calc(50% + 2.6rem);
-  width: 1rem !important;
-  height: 1rem !important;
-  color: var(--dim);
-}
-
-.comet:focus-visible .head,
-:global([data-device='pad']) .comet:focus .head {
-  box-shadow: 0 0 0 0.5rem rgb(111 240 214 / 0.6);
-}
-
 /* ------------------------------------------------------------ panel */
 
 .panel {
@@ -358,10 +43,41 @@
   font-weight: 900;
 }
 
+.story p {
+  text-wrap: balance;
+}
+
 .where {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.1rem 1.4rem;
   margin-bottom: 0.3rem;
   font-size: 1.1rem;
   color: var(--sun-1);
+}
+
+/* Ten cuts, and as many of them red as the sector is dangerous. */
+.danger {
+  display: flex;
+  align-items: baseline;
+  gap: 0.6rem;
+  font-size: 0.95rem;
+  color: var(--dim);
+}
+
+.danger svg {
+  width: 6.4rem;
+  height: 0.95rem;
+  align-self: center;
+}
+
+.danger path {
+  fill: rgb(242 230 206 / 0.22);
+}
+
+.danger path[data-on] {
+  fill: var(--red);
 }
 
 @keyframes read {
@@ -424,9 +140,9 @@
 }
 
 .threats img {
-  width: 5rem;
-  height: 3.75rem;
-  object-fit: cover;
+  width: 6rem;
+  height: 3.4rem;
+  object-fit: contain;
 }
 
 /* Only the outline of what has not been seen yet. */
@@ -485,14 +201,14 @@
   }
 }
 
-/* Half of a screen, or a tablet in portrait. The chart starts below the title, and the button gets its own row. */
+/* Half of a screen, or a tablet in portrait. The button gets its own row. */
 @container (width <= 80rem) and (height > 45.3rem) {
-  .chart {
-    --highest: 50vw;
-    top: 4.6rem;
-    /* As much as the title and the text at the bottom leave free. */
-    height: clamp(15.5rem, calc((100vh - 41.2rem) * 1.7), var(--highest));
-    aspect-ratio: auto;
+  .story h2 {
+    font-size: 4.2rem;
+  }
+
+  .story[data-film] p:nth-of-type(n + 2) {
+    display: none;
   }
 
   .panel {
@@ -516,59 +232,16 @@
   }
 }
 
-@container (width <= 64rem) and (orientation: portrait) {
-  .chart {
-    --highest: 65.6vw;
-  }
-}
-
-/* A screen that stands on its side, or half of a small laptop. */
-@container (width <= 56rem) and (height > 45.3rem) {
-  .stop:not(.comet) {
-    --r: 3.7rem;
-  }
-
-  .rank {
-    left: 5.6rem;
-  }
-}
-
 @container (height <= 45.3rem) {
-  .chart {
-    top: calc(0.65rem + var(--safe-top));
-    width: 100vw;
-    /* In a very low window the names of the planets would touch the buttons below. */
-    height: min(29.4vw, calc(100cqh - 10.4rem - max(1rem, var(--safe-bottom))));
-    aspect-ratio: auto;
-  }
-
   /* The planets need this space. */
   .screen h1 {
     display: none;
   }
 
-  .stop {
-    --r: 2.8rem;
-  }
-
-  .comet {
-    --r: 1.9rem;
-  }
-
-  .label {
-    top: calc(100% + 0.7rem);
-    font-size: 1.35rem;
-  }
-
-  .here,
   .foes,
-  .story p:nth-of-type(n + 3) {
+  .story p:nth-of-type(n + 2),
+  .story[data-film] p {
     display: none;
-  }
-
-  .rank {
-    top: -0.6rem;
-    left: 4.2rem;
   }
 
   .panel {
@@ -581,6 +254,13 @@
   }
 
   .hint {
+    display: none;
+  }
+}
+
+/* The smallest phones. The cuts say it without words. */
+@container (height <= 45.3rem) and (width <= 66rem) {
+  .danger span {
     display: none;
   }
 }

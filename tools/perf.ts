@@ -18,6 +18,11 @@ const SCENES = [
     name: 'Corona, Eclipse',
     play: { sector: 'corona', t: 26, after: 'bossStart', skipTo: 'eclipse', level: 4, drones: 2 },
   },
+  { name: 'Wake, Loom', play: { sector: 'wake', t: 14, after: 'bossStart', skipTo: 'loom', level: 4 } },
+  { name: 'Beacon, Pharos', play: { sector: 'beacon', t: 14, after: 'bossStart', skipTo: 'pharos', level: 4 } },
+  { name: 'Nest, Matriarch', play: { sector: 'nest', t: 16, after: 'bossStart', skipTo: 'matriarch', level: 4 } },
+  { name: 'Glass, Echo', play: { sector: 'glass', t: 14, after: 'bossStart', skipTo: 'echo', level: 5 } },
+  { name: 'Horizon, Nyx', play: { sector: 'horizon', t: 20, after: 'bossStart', skipTo: 'nyx', level: 5 } },
 ];
 
 const browser = await openBrowser();

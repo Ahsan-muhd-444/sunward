@@ -1,5 +1,6 @@
 import { Color, Group, Quaternion, Vector3, type BufferGeometry, type Material } from 'three';
-import type { SectorLook } from '../backdrop/looks';
+import type { MoteKind, SectorLook } from '../backdrop/looks';
+import { CALM, calmShared } from '../calm';
 import { FAST_NOISE, noiseUniform } from '../gl/noise';
 import { Instances } from '../gl/instances';
 import { Quads } from '../gl/quads';
@@ -7,6 +8,7 @@ import { createHullMaterial } from '../materials/hull';
 import { createRockMaterial } from '../materials/rock';
 import { rockGeometry } from '../models/rocks';
 import { scrapGeometry, type ScrapId } from '../models/scrap';
+import { Motes } from './motes';
 
 const CLOUD_VERTEX = /* glsl */ `
 varying vec2 vQ;
@@ -29,6 +31,7 @@ varying vec2 vP;
 varying vec4 vI; // seed, alpha, lightning, shape of the bolt
 uniform vec3 uDark, uLit;
 uniform float uTime;
+${CALM}
 ${FAST_NOISE}
 const mat2 TURN = mat2(.8, .6, -.6, .8);
 /** Three layers of noise, each turned against the one before. Otherwise their grids add up to straight edges. */
@@ -65,7 +68,7 @@ void main() {
     float core = exp(-abs(line) * 52.) + exp(-abs(fork) * 80.) * .45 * step(vQ.y, .15);
     bolt = (vec3(.34, .62, .8) * exp(-abs(line) * 7.) + vec3(7., 8.6, 9.4) * core) * ends * vI.z * smoothstep(.8, .35, n);
   }
-  gl_FragColor = vec4(col * a + bolt, a);
+  gl_FragColor = vec4(calm(col) * a + bolt * (1. - .92 * uCalm), a);
 }
 `;
 
@@ -95,6 +98,8 @@ interface Theme {
   cloudSize: [number, number];
   lightning: boolean;
   speed: number;
+  /** Light things between the clouds. */
+  motes?: MoteKind;
 }
 
 const rock = (variant: number, share: number, size: [number, number], y: [number, number]) => ({
@@ -178,7 +183,69 @@ const THEMES: Record<SectorLook['scenery'], Theme> = {
     lightning: false,
     speed: 34,
   },
+  // Behind the sun nothing solid drifts past any more. The places there live from their light.
+  threads: {
+    sets: [],
+    count: 0,
+    clouds: 7,
+    cloudAlpha: 0.13,
+    cloudY: [-32, -60],
+    cloudSize: [24, 44],
+    lightning: false,
+    speed: 26,
+    motes: 'threads',
+  },
+  ash: {
+    sets: [],
+    count: 0,
+    clouds: 5,
+    cloudAlpha: 0.1,
+    cloudY: [-34, -60],
+    cloudSize: [24, 44],
+    lightning: false,
+    speed: 26,
+    motes: 'ash',
+  },
+  spores: {
+    sets: [],
+    count: 0,
+    clouds: 15,
+    cloudAlpha: 0.24,
+    cloudY: [-20, -58],
+    cloudSize: [18, 40],
+    lightning: false,
+    speed: 24,
+    motes: 'spores',
+  },
+  flakes: {
+    sets: [],
+    count: 0,
+    clouds: 6,
+    cloudAlpha: 0.1,
+    cloudY: [-40, -62],
+    cloudSize: [26, 46],
+    lightning: false,
+    speed: 25,
+    motes: 'flakes',
+  },
+  sparks: {
+    sets: [],
+    count: 0,
+    clouds: 8,
+    cloudAlpha: 0.16,
+    cloudY: [-26, -58],
+    cloudSize: [20, 40],
+    lightning: false,
+    speed: 30,
+    motes: 'sparks',
+  },
 };
+
+/**
+ * Loose rocks look exactly like the ones that hit the ship, and nobody should have to think about which is
+ * which. When a fight begins everything solid sinks this deep and is gone.
+ */
+const SINK = 46;
 
 const turn = new Quaternion();
 const range = (r: [number, number]): number => r[0] + (r[1] - r[0]) * Math.random();
@@ -203,8 +270,10 @@ export class Scenery {
       uLit: { value: new Color() },
       uTime: { value: 0 },
       uNoise: noiseUniform,
+      ...calmShared,
     },
   });
+  private motes: Motes | null = null;
   private nextFlash = 2;
 
   constructor() {
@@ -230,6 +299,10 @@ export class Scenery {
       this.group.add(instances.mesh);
       for (let i = 0; i < n; i++) this.items.push(this.place({ set, size: range(def.size), y: range(def.y) }, true));
     });
+    if (theme.motes) {
+      this.motes = new Motes(theme.motes, look, density);
+      this.group.add(this.motes.mesh);
+    }
     const clouds = Math.round(theme.clouds * density);
     for (let i = 0; i < clouds; i++)
       this.clouds.push(this.place({ set: -1, size: range(theme.cloudSize), y: range(theme.cloudY) }, true));
@@ -258,8 +331,17 @@ export class Scenery {
     return it;
   }
 
-  /** `speed` is 1 in normal flight, `soft` is for softer flashes. Returns a position when lightning strikes. */
-  update(dt: number, speed: number, time: number, soft: boolean): { x: number; y: number; z: number } | null {
+  /**
+   * `speed` is 1 in normal flight, `soft` is for softer flashes. `calm` is 1 during a fight.
+   * Returns a position when lightning strikes.
+   */
+  update(
+    dt: number,
+    speed: number,
+    time: number,
+    soft: boolean,
+    calm: number,
+  ): { x: number; y: number; z: number } | null {
     const { theme } = this;
     const v = theme.speed * speed * dt;
     let strike: { x: number; y: number; z: number } | null = null;
@@ -271,13 +353,14 @@ export class Scenery {
         const def = theme.sets[it.set]!;
         this.place({ set: it.set, size: range(def.size), y: range(def.y) }, false, it);
       }
-      const grow = Math.min(1, (it.z - it.far + 14) / 22);
+      const stone = theme.sets[it.set]!.rock;
+      const grow = Math.min(1, (it.z - it.far + 14) / 22) * (1 - calm);
       if (grow <= 0) continue;
       const s = it.size * grow;
+      const y = it.y - calm * SINK;
       turn.setFromAxisAngle(it.axis, it.angle);
       // The numbers mean different things: seed and size for rocks, charge and elite paint for metal.
-      const stone = theme.sets[it.set]!.rock;
-      this.sets[it.set]!.add(it.x, it.y, it.z, turn, s, s, s, 0, 0, stone ? it.seed : 0, stone ? 1 : 0);
+      this.sets[it.set]!.add(it.x, y, it.z, turn, s, s, s, 0, 0, stone ? it.seed : 0, stone ? 1 : 0);
     }
     for (const s of this.sets) s.end();
 
@@ -291,6 +374,7 @@ export class Scenery {
         strike = { x: c.x, y: c.y, z: c.z };
       }
     }
+    this.motes?.update(dt, speed, time, calm);
     this.quads.uniforms.uTime!.value = time % 1000;
     this.quads.begin();
     // Far clouds first, so near ones cover them.
@@ -303,7 +387,8 @@ export class Scenery {
       if (o < 0) break;
       const fade = Math.min(1, Math.max(0, (c.z - c.far) / 50)) * Math.min(1, Math.max(0, (34 + c.size - c.z) / 24));
       const flicker = c.flash > 0 ? c.flash * (soft ? 0.25 : 0.55 + 0.45 * Math.sin(time * 90)) : 0;
-      this.quads.data.set([c.x, c.y, c.z, c.size, c.seed, theme.cloudAlpha * fade, flicker * fade, c.bolt], o);
+      const alpha = theme.cloudAlpha * fade * (1 - 0.45 * calm);
+      this.quads.data.set([c.x, c.y - calm * 6, c.z, c.size, c.seed, alpha, flicker * fade, c.bolt], o);
     }
     this.quads.end();
     return strike;
@@ -315,6 +400,11 @@ export class Scenery {
       s.dispose();
     }
     for (const m of this.materials) m.dispose();
+    if (this.motes) {
+      this.group.remove(this.motes.mesh);
+      this.motes.dispose();
+      this.motes = null;
+    }
     this.sets = [];
     this.materials = [];
     this.items = [];

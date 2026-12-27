@@ -3,9 +3,12 @@
   --panel: calc(var(--right) + 35rem);
   /* How high the description of an upgrade is. Always the same, or everything around it would jump. */
   --detail: calc(5rem + 2.6 * var(--small));
+  /* The dark corner behind the words about the ship. Moons and small planes fly past there. */
+  --corner: calc(45.6rem + var(--left)) 34rem;
   position: fixed;
   inset: 0;
   background:
+    radial-gradient(var(--corner) at 0 100%, rgb(4 13 16 / 0.8) 45%, transparent),
     linear-gradient(270deg, rgb(4 13 16 / 0.93), rgb(4 13 16 / 0.86) 30%, transparent 52%),
     linear-gradient(0deg, rgb(4 13 16 / 0.86), transparent 48%),
     linear-gradient(180deg, rgb(4 13 16 / 0.6), transparent 18%);
@@ -209,53 +212,48 @@
   margin-top: auto;
 }
 
-.weapon {
-  display: grid;
-  grid-template-columns: 6.6rem 1fr;
-  align-items: center;
-  gap: 0.4rem 0.9rem;
-}
-
-.weapon p {
-  grid-column: 2;
-  font-size: 0.95rem;
-  color: var(--dim);
-}
-
-.guns {
+.benches {
   display: flex;
-  gap: 0.5rem;
+  gap: 2.4rem;
 }
 
-.guns button {
-  flex: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.5rem;
-  height: 3.2rem;
+.benches button {
+  position: relative;
+  padding-bottom: 0.45rem;
   font-family: var(--display);
-  font-size: 1.3rem;
-  font-weight: 700;
-  color: var(--dim);
-  background: rgb(18 54 64 / 0.6);
-  box-shadow: inset 0 0 0 1px var(--line);
-  transition:
-    background 0.2s,
-    color 0.2s;
+  font-size: 1.9rem;
+  font-weight: 800;
+  line-height: 1.1;
+  color: var(--faint);
+  transition: color 0.2s;
 }
 
-.guns button:first-child {
-  border-radius: 0.3rem 0 0 0.3rem;
+.benches button::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 0.2rem;
+  border-radius: 0.05rem 1rem 1rem 0.05rem;
+  background: var(--solar);
+  transform: scaleX(0);
+  transform-origin: 0 50%;
+  transition: transform 0.3s var(--out);
 }
 
-.guns button:last-child {
-  border-radius: 0 99em 99em 0;
+.benches button[aria-selected='true'] {
+  color: var(--bone);
 }
 
-.guns button[aria-checked='true'] {
-  color: var(--ink);
-  background: linear-gradient(90deg, var(--sun-2), var(--sun-1));
+.benches button[aria-selected='true']::after {
+  transform: none;
+}
+
+@media (hover: hover) {
+  .benches button:hover {
+    color: var(--bone);
+  }
 }
 
 .upgrades {
@@ -511,6 +509,7 @@
 @container (width <= 100rem) {
   .screen {
     background:
+      radial-gradient(var(--corner) at 0 100%, rgb(4 13 16 / 0.8) 45%, transparent),
       linear-gradient(
         270deg,
         rgb(4 13 16 / 0.93),
@@ -531,6 +530,10 @@
 }
 
 @container (width <= 100rem) and (height <= 50rem) {
+  .screen {
+    --corner: calc(45.6rem + var(--left)) 27rem;
+  }
+
   .turntable {
     bottom: 21.8rem;
   }
@@ -549,13 +552,14 @@
   .screen {
     --panel: 0rem;
     --shop: min(45.6rem, calc(100vh - 33rem));
+    /* How high the words about the ship are. They stand on top of the workshop. */
+    --words: 11rem;
     background:
       linear-gradient(
         0deg,
         rgb(4 13 16 / 0.93),
-        rgb(4 13 16 / 0.84) var(--shop),
-        rgb(4 13 16 / 0.5) calc(var(--shop) + 9rem),
-        transparent calc(var(--shop) + 18rem)
+        rgb(4 13 16 / 0.88) calc(var(--shop) + var(--words)),
+        transparent calc(var(--shop) + var(--words) + 5rem)
       ),
       linear-gradient(180deg, rgb(4 13 16 / 0.78), rgb(4 13 16 / 0.5) 5rem, transparent 9rem);
   }
@@ -602,6 +606,7 @@
 @container (width <= 64rem) and (orientation: portrait) and (height <= 78rem) {
   .screen {
     --shop: calc(100vh - 30rem);
+    --words: 8.8rem;
   }
 
   .turntable {
@@ -691,6 +696,7 @@
   /* Dark behind the whole workshop, so its words never stand on the bright picture. */
   .screen {
     background:
+      radial-gradient(calc(44rem + var(--left)) 20rem at 0 100%, rgb(4 13 16 / 0.9) 50%, transparent),
       linear-gradient(
         270deg,
         rgb(4 13 16 / 0.93),

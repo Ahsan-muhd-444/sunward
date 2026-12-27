@@ -103,6 +103,12 @@
   animation: swap 0.4s var(--out);
 }
 
+/* Melted together with a power. */
+.weapon[data-golden] {
+  font-size: 1.5em;
+  color: var(--sun-1);
+}
+
 @keyframes swap {
   from {
     color: var(--mint);
@@ -125,6 +131,19 @@
 
 .level i[data-on] {
   background: linear-gradient(90deg, var(--sun-2), var(--sun-1));
+}
+
+/* The step above the highest one. */
+.level .sun {
+  width: 0.72em;
+  height: 0.72em;
+  margin: -0.05em 0 -0.05em 0.1em;
+  border-radius: 50%;
+}
+
+.level .sun[data-on] {
+  background: #fff0c8;
+  box-shadow: 0 0 0.5em 0.1em var(--sun-2);
 }
 
 .extra {
@@ -277,6 +296,20 @@
   font-size: 1.55em;
   line-height: 1.2;
   color: var(--sun-1);
+}
+
+.salvage span {
+  display: flex;
+  align-items: center;
+  gap: 0.45em;
+  transition: opacity 0.3s;
+}
+
+/* In a low window the cards of the gates need this place. */
+@container (height <= 45.3rem) or (height <= 41em) {
+  [data-choosing] .salvage span {
+    opacity: 0;
+  }
 }
 
 .pause {

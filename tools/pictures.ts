@@ -10,45 +10,22 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import type { Page } from 'playwright';
 import { openBrowser } from './browser.ts';
-import { flyOn, flyTo, openGame, type Goal } from './pilot.ts';
+import { flyOn, flyTo, letGo, noAwards, openGame, veteran, type Goal } from './pilot.ts';
 
 const only = process.argv.slice(2);
 const out = process.env.OUT ?? 'docs/images';
 mkdirSync(out, { recursive: true });
 
-/** Somebody who has won three sectors and bought a few things. */
-const cleared = (rank: string, score: number, time: number) => ({
-  cleared: true,
-  rank,
-  score,
-  time,
-  difficulty: 'pilot',
-});
-const profile = {
-  lesson: true,
-  totals: { runs: 9 },
-  salvage: 1240,
-  owned: ['kestrel', 'mistral', 'bastion'],
-  upgrades: { hull: 2, shield: 3, damage: 3, missiles: 1, thrusters: 2 },
-  sectors: {
-    rime: cleared('S', 150_000, 251),
-    tempest: cleared('A', 171_000, 274),
-    foundry: cleared('B', 192_000, 291),
-  },
-};
-
 interface Job {
   name: string;
   go: (page: Page) => Promise<unknown>;
-  settings?: Record<string, unknown>;
   /** Where it goes and how large it is. Otherwise a WebP picture of 1280 by 720 for the README. */
   file?: string;
   size?: [width: number, height: number];
 }
 
-const flight = (name: string, goal: Goal, seconds: number, settings?: Record<string, unknown>): Job => ({
+const flight = (name: string, goal: Goal, seconds: number): Job => ({
   name,
-  settings,
   go: async (page) => {
     await flyTo(page, goal);
     await flyOn(page, seconds);
@@ -84,11 +61,24 @@ const JOBS: readonly Job[] = [
   { name: 'title', go: title },
   screen('chart', 'window.sunward.openMap()'),
   screen('hangar', 'window.sunward.openHangar()'),
+  {
+    name: 'gates',
+    go: async (page) => {
+      await flyTo(page, { sector: 'wake', wave: 'gates' });
+      await letGo(page);
+      await flyOn(page, 2.2);
+    },
+  },
+  flight('ice', { sector: 'rime', wave: 4 }, 5),
   flight('leviathan', { sector: 'tempest', wave: 'boss' }, 14),
   flight('anvil', { sector: 'foundry', wave: 'boss' }, 13),
   flight('twins', { sector: 'cinder', wave: 'boss' }, 10.5),
   flight('eclipse', { sector: 'corona', wave: 'boss' }, 16),
-  flight('chase', { sector: 'rime', wave: 7 }, 5, { camera: 'chase' }),
+  flight('loom', { sector: 'wake', wave: 'boss' }, 12),
+  flight('pharos', { sector: 'beacon', wave: 'boss' }, 12),
+  flight('matriarch', { sector: 'nest', wave: 'boss' }, 12),
+  flight('echo', { sector: 'glass', wave: 'boss' }, 12),
+  flight('nyx', { sector: 'horizon', wave: 'boss' }, 19),
   {
     name: 'preview',
     go: async (page) => {
@@ -110,8 +100,9 @@ for (const job of JOBS) {
   const page = await openGame(browser, {
     width: Math.round(width * 1.25),
     height: Math.round(height * 1.25),
-    store: { profile, settings: { quality: 'ultra', ...job.settings } },
+    store: { profile: veteran, settings: { quality: 'ultra' } },
   });
+  await noAwards(page);
   await job.go(page);
   const png = await page.screenshot();
   const studio = await browser.newPage();

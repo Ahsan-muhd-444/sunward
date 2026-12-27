@@ -132,9 +132,17 @@ export const fin = (y: number, x: number, front: number, back: number, thick: nu
   ];
 };
 
+/** Paints that are replaced while a model is built. So the same parts can look different on every ship. */
+export type Coat = ReadonlyMap<Paint, Paint>;
+
 export class Kit {
   private readonly parts: BufferGeometry[] = [];
   private readonly base = new Matrix4();
+  private readonly coat: Coat;
+
+  constructor(coat: Coat = new Map()) {
+    this.coat = coat;
+  }
 
   /** Transform for the parts added inside `fn`. */
   group(at: V3, rot: V3, fn: () => void, scale: number | V3 = 1): this {
@@ -165,7 +173,7 @@ export class Kit {
     g = toCreasedNormals(g, crease);
     g.applyMatrix4(matrix(at, rot, scale));
     g.applyMatrix4(this.base);
-    paintGeometry(g, paint);
+    paintGeometry(g, paint, this.coat);
     this.parts.push(g);
     return this;
   }
@@ -411,13 +419,14 @@ const matrix = (at: V3, rot: V3, scale: number | V3): Matrix4 =>
     typeof scale === 'number' ? new Vector3(scale, scale, scale) : new Vector3(...scale),
   );
 
-const paintGeometry = (g: BufferGeometry, paint: PaintLike): void => {
+const paintGeometry = (g: BufferGeometry, paint: PaintLike, coat: Coat): void => {
   const pos = g.getAttribute('position');
   const nor = g.getAttribute('normal');
   const n = pos.count;
   const color = new Float32Array(n * 3);
   const mat = new Float32Array(n * 4);
-  const write = (i: number, p: Paint): void => {
+  const write = (i: number, raw: Paint): void => {
+    const p = coat.get(raw) ?? raw;
     tmpColor.set(p.color);
     color[i * 3] = tmpColor.r;
     color[i * 3 + 1] = tmpColor.g;

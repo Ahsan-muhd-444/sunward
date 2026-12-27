@@ -1,37 +1,73 @@
+import { FIRE } from '@/content/enemies';
 import { clamp, damp, easeOutCubic, lerp } from '@/core/math';
 import type { Script } from '@/core/script';
 import { addPart, part, placeParts, setBossPhase, type BossDef } from '../bossKit';
-import { chargeUp, fan, ring, single } from '../patterns';
+import { Hazards } from '../hazards';
+import { chargeUp, deck, fan, rest, ring, single } from '../patterns';
 import type { Boss, BossPart } from '../types';
 import type { World } from '../world';
 
 /**
  * HARROW: a gunship with two turret pods.
  * The core is behind armour until both pods are gone. Then it opens and everything speeds up.
+ * It is the gatekeeper of the ice, so it throws comets, like its sector.
  */
 const HOME_Z = -31;
 
 const alivePods = (b: Boss): BossPart[] => [part(b, 'podL'), part(b, 'podR')].filter((p) => p.state === 'open');
 
-function* podBurst(w: World, pod: BossPart, shots: number, gap: number): Script {
-  yield* chargeUp([pod], 0.4);
-  for (let i = 0; i < shots && pod.state === 'open'; i++) {
-    const h = w.aim(pod.x, pod.z, 0.1);
-    fan(w, pod.x, pod.z + 2.4, h, 2, 0.16, 18);
-    yield gap;
+/** Both pods fire at once. One of them leads the target more than the other, so running one way is not enough. */
+function* duel(w: World, b: Boss): Script {
+  const pods = alivePods(b);
+  yield* chargeUp(pods, rest(w, 0.4));
+  const shots = pods.length === 1 ? 8 : 6;
+  for (let i = 0; i < shots && alivePods(b).length > 0; i++) {
+    for (const pod of pods) {
+      if (pod.state !== 'open') continue;
+      const lead = pod.ox < 0 ? 0 : 0.3;
+      fan(w, pod.x, pod.z + 2.4, w.aim(pod.x, pod.z, lead), 2, 0.15, 19);
+    }
+    yield 0.16;
+  }
+}
+
+/** The pods swing their guns across the whole stage, like the wipers of a car. */
+function* wipers(w: World, b: Boss): Script {
+  const pods = alivePods(b);
+  yield* chargeUp(pods, rest(w, 0.5));
+  const steps = 22;
+  for (let i = 0; i <= steps && alivePods(b).length > 0; i++) {
+    for (const pod of pods) {
+      if (pod.state !== 'open') continue;
+      const side = Math.sign(pod.ox);
+      single(w, pod.x, pod.z + 1.6, Math.PI + side * lerp(0.8, -0.95, i / steps), 14, { dmg: FIRE.light });
+    }
+    yield 0.085;
   }
 }
 
 function* crossFans(w: World, b: Boss): Script {
   const pods = alivePods(b);
-  yield* chargeUp(pods, 0.6);
-  for (let k = 0; k < 3; k++) {
+  yield* chargeUp(pods, rest(w, 0.45));
+  for (let k = 0; k < 3 && alivePods(b).length > 0; k++) {
     for (const pod of pods) {
       if (pod.state !== 'open') continue;
       const inward = pod.ox < 0 ? 0.3 : -0.3;
-      fan(w, pod.x, pod.z + 1.4, Math.PI + inward * (1 - k * 0.4), 5, 0.95, 13.5 + k * 1.5);
+      fan(w, pod.x, pod.z + 1.4, Math.PI + inward * (1 - k * 0.5), k % 2 === 0 ? 5 : 4, 0.9, 13.5 + k * 1.2);
     }
-    yield 0.34;
+    yield 0.36;
+  }
+}
+
+/** Calls in comets and closes the way out with rings. */
+function* ice(w: World, b: Boss, comets: number): Script {
+  const core = part(b, 'core');
+  const h = new Hazards(w, w.bossScript);
+  h.also(h.comets(comets, { gap: rest(w, 0.6), sides: true }));
+  for (let i = 0; i < 2; i++) {
+    yield* chargeUp([core], rest(w, 0.4));
+    ring(w, b.x, b.z + 1, 20, 11, w.rng.next(), { dmg: FIRE.light });
+    yield rest(w, 0.5);
   }
 }
 
@@ -40,7 +76,7 @@ function* closingBeams(w: World, b: Boss): Script {
   const core = part(b, 'core');
   core.charge = 1;
   const start = b.age;
-  const sweepTime = 2.7;
+  const sweepTime = 2.4;
   for (const side of [-1, 1]) {
     w.spawnBeam({
       x: b.x + side * 8,
@@ -49,7 +85,7 @@ function* closingBeams(w: World, b: Boss): Script {
       width: 1.1,
       warm: 1,
       live: sweepTime,
-      dmg: 30,
+      dmg: FIRE.beam,
       follow: (beam) => {
         if (b.state !== 'fight') return false;
         const t = clamp((b.age - start - 1) / sweepTime, 0, 1);
@@ -60,31 +96,51 @@ function* closingBeams(w: World, b: Boss): Script {
       },
     });
   }
-  yield 1.1;
-  for (let i = 0; i < 4; i++) {
-    single(w, core.x, core.z + 2, w.aim(core.x, core.z), 12, { kind: 'heavy', dmg: 22, r: 0.7 });
-    yield 0.62;
+  try {
+    yield 1;
+    for (let i = 0; i < 5; i++) {
+      single(w, core.x, core.z + 2, w.aim(core.x, core.z), 13, { kind: 'heavy', dmg: FIRE.heavy, r: 0.7 });
+      yield 0.46;
+    }
+  } finally {
+    core.charge = 0;
   }
-  core.charge = 0;
-  yield 0.5;
 }
 
-function* spiral(w: World, b: Boss, arms: number, time: number): Script {
+/** Arms of shots that turn. With `both` a second set turns the other way, and the two draw a net. */
+function* spiral(w: World, b: Boss, arms: number, time: number, both: boolean): Script {
   const core = part(b, 'core');
-  yield* chargeUp([core], 0.7);
+  yield* chargeUp([core], rest(w, 0.6));
+  const gap = both ? 0.12 : 0.075;
   const dir = w.rng.sign();
-  const steps = Math.round(time / 0.075);
+  const steps = Math.round(time / gap);
   let h = w.rng.range(0, 6);
-  for (let i = 0; i < steps; i++) {
-    core.charge = 0.7;
-    for (let a = 0; a < arms; a++) {
-      w.shootHostile('orb', core.x, core.z, h + (a / arms) * Math.PI * 2, 11.5, 14);
+  try {
+    for (let i = 0; i < steps; i++) {
+      core.charge = 0.7;
+      for (let a = 0; a < arms; a++) {
+        const at = (a / arms) * Math.PI * 2;
+        w.shootHostile('orb', core.x, core.z, h + at, 11.5, FIRE.light);
+        if (both) w.shootHostile('orb', core.x, core.z, -h + at, 11.5, FIRE.light);
+      }
+      if (i % 3 === 0) w.emit({ t: 'enemyFire', kind: 'orb', x: core.x, z: core.z, size: 0.9 });
+      // A spiral has quiet places. These make sure that nobody waits there.
+      if (i % 10 === 6)
+        single(w, core.x, core.z + 2, w.aim(core.x, core.z), 15, { kind: 'heavy', dmg: FIRE.heavy, r: 0.7 });
+      h += dir * (both ? 0.19 : 0.21);
+      yield gap;
     }
-    if (i % 4 === 0) w.emit({ t: 'enemyFire', kind: 'orb', x: core.x, z: core.z, size: 0.9 });
-    h += dir * 0.21;
-    yield 0.075;
+  } finally {
+    core.charge = 0;
   }
-  core.charge = 0;
+}
+
+/** Fans that lead the target. Every second one has a shot where the last one had a gap. */
+function* volley(w: World, b: Boss, count: number, shots: number): Script {
+  for (let i = 0; i < count; i++) {
+    fan(w, b.x, b.z + 4, w.aim(b.x, b.z, 0.12), shots - (i % 2), 1.5, 14 + i * 1.4);
+    yield rest(w, 0.42);
+  }
 }
 
 /** Rushes at the player, stops short, and slides back. */
@@ -93,18 +149,25 @@ function* lunge(w: World, b: Boss): Script {
   b.vars.hold = 1;
   b.vars.tz = HOME_Z - 5;
   b.vars.tx = w.player.x;
-  yield* chargeUp([core], 0.8);
-  b.vars.tz = -13;
-  b.vars.rate = 4.6;
-  yield 0.55;
-  ring(w, b.x, b.z + 2, 22, 13, w.rng.next(), { gap: 0.5, gapAt: w.aim(b.x, b.z) + 0.55 });
-  yield 0.25;
-  ring(w, b.x, b.z + 2, 22, 10, w.rng.next());
-  yield 0.4;
-  b.vars.tz = HOME_Z;
-  b.vars.rate = 1.5;
-  b.vars.hold = 0;
-  yield 1.2;
+  try {
+    yield* chargeUp([core], rest(w, 0.75));
+    w.emit({ t: 'dartRush', x: b.x, z: b.z });
+    b.vars.tz = -13;
+    b.vars.rate = 4.6;
+    yield 0.5;
+    ring(w, b.x, b.z + 2, 24, 13.5, w.rng.next(), { gap: 0.5, gapAt: w.aim(b.x, b.z) + 0.55 });
+    yield 0.25;
+    ring(w, b.x, b.z + 2, 24, 10, w.rng.next());
+    yield 0.3;
+  } finally {
+    b.vars.tz = HOME_Z;
+    b.vars.rate = 1.8;
+    b.vars.hold = 0;
+  }
+  for (let i = 0; i < 3; i++) {
+    fan(w, b.x, b.z + 3, w.aim(b.x, b.z), 3, 0.3, 17);
+    yield 0.3;
+  }
 }
 
 export const harrow: BossDef = {
@@ -113,9 +176,9 @@ export const harrow: BossDef = {
 
   create(w, b) {
     b.r = 7;
-    addPart(w, b, 'podL', -7, 1.6, 2, 1500);
-    addPart(w, b, 'podR', 7, 1.6, 2, 1500);
-    addPart(w, b, 'core', 0, 2.4, 2.2, 6400, { state: 'armored' });
+    addPart(w, b, 'podL', -7, 1.6, 2, 1200);
+    addPart(w, b, 'podR', 7, 1.6, 2, 1200);
+    addPart(w, b, 'core', 0, 2.4, 2.2, 5000, { state: 'armored' });
     addPart(w, b, 'hull', 0, -3, 3.4, 1, { state: 'armored', vital: false });
     addPart(w, b, 'wingL', -3.9, 0, 1.9, 1, { state: 'armored', vital: false });
     addPart(w, b, 'wingR', 3.9, 0, 1.9, 1, { state: 'armored', vital: false });
@@ -155,33 +218,34 @@ export const harrow: BossDef = {
   },
 
   *attack(w, b) {
-    yield 0.6;
-    while (b.phase === 1) {
-      const pods = alivePods(b);
-      if (pods.length === 0) break;
-      for (const pod of pods) yield* podBurst(w, pod, pods.length === 1 ? 7 : 4, 0.17);
-      yield 0.5;
-      if (alivePods(b).length === 0) break;
-      yield* crossFans(w, b);
-      yield 0.7;
-      ring(w, b.x, b.z + 1, 18, 10.5, w.rng.next());
-      yield 0.9;
-    }
+    yield 0.4;
+    yield* deck(w, () => b.phase === 1, [
+      () => duel(w, b),
+      () => wipers(w, b),
+      () => crossFans(w, b),
+      () => ice(w, b, 2),
+    ]);
     // Both pods are gone: the core opens.
-    yield 1.4;
-    while (b.state === 'fight') {
-      const fast = b.phase >= 3;
-      yield* spiral(w, b, fast ? 4 : 3, fast ? 2.8 : 2.4);
-      yield fast ? 0.5 : 0.9;
-      yield* closingBeams(w, b);
-      yield fast ? 0.3 : 0.7;
-      if (fast) yield* lunge(w, b);
-      for (let i = 0; i < 3; i++) {
-        fan(w, b.x, b.z + 4, w.aim(b.x, b.z), fast ? 9 : 7, 1.5, 14 + i * 2);
-        yield 0.42;
-      }
-      yield fast ? 0.5 : 0.9;
-    }
+    yield 0.9;
+    yield* deck(w, () => b.phase === 2, [
+      () => spiral(w, b, 3, 2.4, false),
+      () => closingBeams(w, b),
+      () => lunge(w, b),
+      () => volley(w, b, 4, 8),
+      () => ice(w, b, 4),
+    ]);
+    yield 0.4;
+    yield* deck(w, () => b.state === 'fight', [
+      () => spiral(w, b, 3, 2.8, true),
+      function* () {
+        const h = new Hazards(w, w.bossScript);
+        h.also(h.comets(3, { gap: 0.8, sides: true }));
+        yield* closingBeams(w, b);
+      },
+      () => lunge(w, b),
+      () => volley(w, b, 5, 9),
+      () => ice(w, b, 4),
+    ]);
   },
 
   onPartDown(w, b, p) {

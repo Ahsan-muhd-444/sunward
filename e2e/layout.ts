@@ -114,15 +114,20 @@ export const mistakes = (page: Page, edges: Edges = NOTHING): Promise<string[]> 
       if (!(label || innerText || title).trim()) found.add(`A button has no name: ${el.outerHTML.slice(0, 90)}`);
     }
 
-    for (const { name, box, list, pinned, moves } of [...texts, ...buttons]) {
-      if (moves || empty(common(box, window_))) continue;
+    for (const { el, name, box, list, pinned, moves } of [...texts, ...buttons]) {
+      if (moves) continue;
+      if (empty(common(box, window_))) {
+        // Texts may wait outside for their turn. A button that nobody can reach is of no use.
+        if (!list && buttons.some((b) => b.el === el)) found.add(`"${name}" is outside the window`);
+        continue;
+      }
       // A list may go on below the edge, but not at the sides.
       const scrolls = list && !pinned;
       if (scrolls ? box.left > free.left - 1 && box.right < free.right + 1 : inside(box, free)) continue;
       found.add(`"${name}" is cut off or in the corner of a phone`);
     }
 
-    for (const { el, name, seen, list, pinned } of buttons) {
+    for (const { el, name, box, seen, list, pinned } of buttons) {
       if (empty(seen) || (el as HTMLButtonElement).disabled) continue;
       for (const [x, y] of [
         [0.5, 0.5],
@@ -131,7 +136,10 @@ export const mistakes = (page: Page, edges: Edges = NOTHING): Promise<string[]> 
         [0.2, 0.8],
         [0.8, 0.8],
       ] as const) {
-        const top = document.elementFromPoint(seen.left + wide(seen) * x, seen.top + high(seen) * y);
+        const [across, down] = [box.left + wide(box) * x, box.top + high(box) * y];
+        // The list ends before this point. A round button that is cut has nothing in the corners of what is left.
+        if (across < seen.left || across > seen.right || down < seen.top || down > seen.bottom) continue;
+        const top = document.elementFromPoint(across, down);
         if (!top || el.contains(top) || !root.contains(top)) continue;
         if (!(list?.contains(top) && !pinned && isPinned(top, list)))
           found.add(
@@ -210,7 +218,7 @@ export const mistakes = (page: Page, edges: Edges = NOTHING): Promise<string[]> 
 
     // In flight no word may stand on the ship, unless it has turned see-through.
     const { session, engine } = window.sunward;
-    if (session?.world.phase === 'fight') {
+    if (session?.world.phase === 'fight' && session.world.player.alive) {
       const { x, z } = session.world.player;
       const { camera } = engine!.stage;
       const [left, right, top, bottom] = (
@@ -241,12 +249,12 @@ export const mistakes = (page: Page, edges: Edges = NOTHING): Promise<string[]> 
     return [...found];
   }, edges);
 
-/** Where the ship waits when nobody steers, there has to be room for it. Names every part that is see-through there. */
+/** Where the ship waits when nobody steers, there has to be room for it. Names every part that makes way for it there. */
 const faded = (page: Page): Promise<string[]> =>
   page.evaluate(() => {
     const world = window.sunward.session?.world;
     if (world?.phase !== 'fight' || Math.hypot(world.player.x, world.player.z - 1) > 0.5) return [];
-    return [...document.querySelectorAll('[data-back]')].map((el) => el.textContent.trim().slice(0, 30));
+    return [...document.querySelectorAll('[data-back="ship"]')].map((el) => el.textContent.trim().slice(0, 30));
   });
 
 /**
@@ -280,12 +288,18 @@ const longLists = (page: Page): Promise<string[]> =>
         (b) => b.checkVisibility() && !b.disabled,
       );
       const inside = arrow && list.contains(arrow) ? arrow.getBoundingClientRect() : null;
-      // The box of a heading is as wide as its column, so only its words count.
+      // The box of a heading is as wide as its column, so only its words count. The arrow itself cannot be pressed, so
+      // what the page finds there lies below it. That may be a description that hides the rest of the list anyway.
       const words = document.createRange();
       for (const el of inside ? list.querySelectorAll('button, h3') : []) {
         words.selectNodeContents(el);
-        const part = el.matches('h3') ? words : el;
-        if (touch(part.getBoundingClientRect(), inside!)) found.push(`The arrow covers ${named(el)}`);
+        const box = (el.matches('h3') ? words : el).getBoundingClientRect();
+        if (!touch(box, inside!)) continue;
+        const under = document.elementFromPoint(
+          (Math.max(box.left, inside!.left) + Math.min(box.right, inside!.right)) / 2,
+          (Math.max(box.top, inside!.top) + Math.min(box.bottom, inside!.bottom)) / 2,
+        );
+        if (under && el.contains(under)) found.push(`The arrow covers ${named(el)}`);
       }
 
       for (const el of buttons) {

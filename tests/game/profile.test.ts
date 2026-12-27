@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { SECTOR_ORDER } from '@/content/sectors';
 import { SHIPS, UPGRADE_ORDER, UPGRADES, upgradeCost } from '@/content/ships';
+import type { SectorId } from '@/sim/types';
 import {
   addScore,
   buyShip,
@@ -13,6 +14,7 @@ import {
   readProfile,
   refundUpgrades,
   sectorOpen,
+  skyFor,
   type Profile,
   type ScoreEntry,
   type SectorRecord,
@@ -54,6 +56,8 @@ describe('reading a saved game', () => {
       achievements: { rime: 17, photo: 20 },
       totals: { ...newProfile().totals, kills: 321, time: 4000 },
       lesson: true,
+      finished: true,
+      starsBack: true,
     };
     expect(readProfile(JSON.parse(JSON.stringify(p)))).toEqual(p);
   });
@@ -98,6 +102,22 @@ describe('reading a saved game', () => {
     expect(readProfile({ difficulty: 'eclipse' }).difficulty).toBe('pilot');
     expect(readProfile({ difficulty: 'eclipse', finished: true }).difficulty).toBe('eclipse');
   });
+
+  it('a save from before the second half keeps everything and goes on behind the sun', () => {
+    const { starsBack: _, ...old } = {
+      ...newProfile(),
+      finished: true,
+      salvage: 900,
+      difficulty: 'eclipse' as const,
+      sectors: Object.fromEntries(SECTOR_ORDER.slice(0, 5).map((id) => [id, clear()])),
+      achievements: { corona: 4 },
+    };
+    const p = readProfile(JSON.parse(JSON.stringify(old)));
+    expect(p).toMatchObject({ ...old, starsBack: false });
+    expect(nextSector(p)).toBe('wake');
+    expect(sectorOpen(p, 'wake')).toBe(true);
+    expect(sectorOpen(p, 'beacon')).toBe(false);
+  });
 });
 
 describe('the way through the campaign', () => {
@@ -109,7 +129,8 @@ describe('the way through the campaign', () => {
       if (SECTOR_ORDER[i + 1]) expect(sectorOpen(p, SECTOR_ORDER[i + 1]!)).toBe(false);
       p.sectors[id] = clear();
     });
-    expect(nextSector(p)).toBe('corona');
+    // Whoever has won them all goes back to the last one.
+    expect(nextSector(p)).toBe('horizon');
   });
 
   it('a lost flight opens nothing', () => {
@@ -118,6 +139,25 @@ describe('the way through the campaign', () => {
     expect(endlessOpen(p)).toBe(false);
     p.sectors.rime = clear();
     expect(endlessOpen(p)).toBe(true);
+  });
+});
+
+describe('the sky behind the menus', () => {
+  const at = (finished: boolean, starsBack: boolean, sector: SectorId): unknown =>
+    skyFor({ finished, starsBack }, sector);
+
+  it('has a shell around the sun until it is broken, and a hungry hole until the last boss is down', () => {
+    expect(at(false, false, 'corona')).toEqual({ sunFree: 0, starlight: 1 });
+    expect(at(true, false, 'corona')).toEqual({ sunFree: 1, starlight: 1 });
+    // The hole stays as it is when the shell breaks, and so does the star that was put out.
+    for (const id of ['beacon', 'horizon'] as const) {
+      expect(at(true, false, id), id).toEqual({ sunFree: 0, starlight: 1 });
+      expect(at(true, true, id), id).toEqual({ sunFree: 1, starlight: 2 });
+    }
+  });
+
+  it('is full of stars everywhere once they are back', () => {
+    for (const id of SECTOR_ORDER) expect(at(true, true, id), id).toEqual({ sunFree: 1, starlight: 2 });
   });
 });
 

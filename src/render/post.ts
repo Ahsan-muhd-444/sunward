@@ -201,9 +201,12 @@ void main() {
   float l = dot(col, vec3(.2126, .7152, .0722));
   float hi = smoothstep(.02, .9, l);
   col *= mix(uShadows, uHighlights, hi);
-  float sat = uSaturation * mix(1., .55, uOverdrive * .8);
+  // Overdrive takes the colour out of everything but danger, which stays as red as always.
+  float red = smoothstep(.45, .7, (col.r - max(col.g, col.b)) / max(col.r, 1e-4));
+  float cold = uOverdrive * (1. - red);
+  float sat = uSaturation * mix(1., .55, cold * .8);
   col = max(mix(vec3(l), col, sat), 0.);
-  col = mix(col, col * vec3(.72, 1.06, 1.14), uOverdrive * .75);
+  col = mix(col, col * vec3(.72, 1.06, 1.14), cold * .75);
 
   float vig = smoothstep(.08, .62, r2 * (1. + uOverdrive * .5));
   col *= 1. - vig * uVignette * .72;

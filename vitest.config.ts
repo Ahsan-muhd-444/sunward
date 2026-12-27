@@ -9,7 +9,7 @@ export default defineConfig({
   test: {
     include: ['tests/**/*.test.ts'],
     environment: 'node',
-    // Some tests calculate a minute of music or a whole flight. A slow computer is no reason to fail.
-    testTimeout: 60_000,
+    // Some tests calculate a minute of music or many whole flights. A slow computer is no reason to fail.
+    testTimeout: 240_000,
   },
 });

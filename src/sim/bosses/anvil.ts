@@ -1,14 +1,19 @@
+import { FIRE } from '@/content/enemies';
 import { clamp01, damp, easeOutCubic, lerp, TAU } from '@/core/math';
 import type { Script } from '@/core/script';
 import { addPart, part, placeParts, setBossPhase, type BossDef } from '../bossKit';
-import { chargeUp, fan, ring } from '../patterns';
 import { BOSS_SIZE } from '../config';
+import { Hazards } from '../hazards';
+import { chargeUp, deck, fan, rest, ring, roomySide, single } from '../patterns';
 import type { Boss, BossPart } from '../types';
 import type { World } from '../world';
+import { snipe, swingRoom } from './moves';
 
 /**
  * ANVIL: a rotating fortress. Four emitters on its ring keep the core shielded.
  * Destroy them to open the core. At half health it brings two spare emitters online.
+ * It runs the whole scrap yard, so the press and the conveyor belts work for it. Whatever it does, the emitters that
+ * are left keep firing at the ship.
  */
 const HOME_Z = -31;
 const RING_RADIUS = 8.6 * BOSS_SIZE.anvil;
@@ -27,14 +32,26 @@ const placeRing = (b: Boss): void => {
   });
 };
 
+/** The emitters take turns and fire at the ship. Without emitters the core does it. */
+const guns = (w: World, b: Boss, time: number, pause = 0.8): Script =>
+  snipe(
+    w,
+    b,
+    (i) => {
+      const list = liveEmitters(b);
+      return list[i % Math.max(1, list.length)] ?? part(b, 'core');
+    },
+    { time, pause },
+  );
+
 /** Each emitter fires outwards while the ring turns, which draws spokes on the screen. */
 function* spokes(w: World, b: Boss, time: number): Script {
-  yield* chargeUp(liveEmitters(b), 0.5);
+  yield* chargeUp(liveEmitters(b), rest(w, 0.45));
   const steps = Math.round(time / 0.13);
-  for (let i = 0; i < steps; i++) {
+  for (let i = 0; i < steps && liveEmitters(b).length > 0; i++) {
     for (const e of liveEmitters(b)) {
       const out = e.angle + Math.PI;
-      w.shootHostile('shard', e.x, e.z, out, 11, 13, 0.38);
+      w.shootHostile('shard', e.x, e.z, out, 11.5, FIRE.light, 0.38);
       if (i % 3 === 0) w.emit({ t: 'enemyFire', kind: 'shard', x: e.x, z: e.z, size: 0.6 });
     }
     yield 0.13;
@@ -44,7 +61,7 @@ function* spokes(w: World, b: Boss, time: number): Script {
 /** Throws scrap at the player. The pieces can be shot. */
 function* hurl(w: World, b: Boss, count: number): Script {
   const core = part(b, 'core');
-  yield* chargeUp([core], 0.45);
+  yield* chargeUp([core], rest(w, 0.4));
   for (let i = 0; i < count; i++) {
     const h = w.aim(b.x, b.z) + w.rng.range(-0.42, 0.42);
     const v = w.rng.range(15, 20) * w.difficulty.shotSpeed;
@@ -56,28 +73,76 @@ function* hurl(w: World, b: Boss, count: number): Script {
       -Math.cos(h) * v,
     );
     w.emit({ t: 'launch', x: b.x, z: b.z });
-    yield 0.24;
+    yield 0.2;
   }
 }
 
-/** Four beams from the core turn like the hands of a clock. */
-function* wheel(w: World, b: Boss, speed: number, time: number): Script {
-  const dir = w.rng.sign();
+/** Rings, one right after the other. Each one has a hole, and the hole wanders. */
+function* pulse(w: World, b: Boss, count: number): Script {
+  let gapAt = w.aim(b.x, b.z);
+  for (let i = 0; i < count; i++) {
+    gapAt += w.rng.sign() * w.rng.range(0.15, 0.4);
+    ring(w, b.x, b.z, 34, 11 + i * 0.8, i * 0.11, { gap: 0.44, gapAt });
+    // The hole is no place to stay.
+    single(w, b.x, b.z + 3, w.aim(b.x, b.z, (i % 2) * 0.25), 16.5, { kind: 'heavy', dmg: FIRE.heavy, r: 0.7 });
+    yield rest(w, 0.52);
+  }
+}
+
+/** The press closes in from both sides while the core fires down the lane. */
+function* clamp(w: World, b: Boss, time: number, shots: number): Script {
+  const h = new Hazards(w, w.bossScript);
+  h.also(h.press(time, { lane: 11 }));
+  yield rest(w, 1);
+  const rounds = Math.floor((time + 0.4) / 0.54);
+  for (let i = 0; i < rounds; i++) {
+    if (i % 2 === 0) single(w, b.x, b.z + 3, w.aim(b.x, b.z, 0.1), 15, { kind: 'heavy', dmg: FIRE.heavy, r: 0.7 });
+    else fan(w, b.x, b.z + 3, w.aim(b.x, b.z), shots, 0.22 * shots, 15.5);
+    yield 0.54;
+  }
+}
+
+/** Scrap from the core and scrap from the belts on both sides. */
+function* belts(w: World, b: Boss, count: number): Script {
+  const h = new Hazards(w, w.bossScript);
+  h.also(h.traffic(3.8, 2.8));
+  h.also(guns(w, b, 3));
+  yield* hurl(w, b, count);
+  yield* pulse(w, b, 3);
+}
+
+/** Red-hot iron, one piece after the other, straight at the ship. The pieces on both sides close the easy way out. */
+function* forge(w: World, b: Boss, blows: number): Script {
+  const core = part(b, 'core');
+  yield* chargeUp([core], rest(w, 0.5));
+  for (let i = 0; i < blows; i++) {
+    const at = w.aim(core.x, core.z, i % 3 === 2 ? 0.3 : 0.08);
+    single(w, core.x, core.z + 2, at, 19, { kind: 'heavy', dmg: FIRE.heavy, r: 0.7 });
+    for (const side of [-1, 1]) single(w, core.x, core.z + 2, at + side * 0.17, 16, { kind: 'shard' });
+    yield rest(w, 0.36);
+  }
+}
+
+/** Beams from the core turn like the hands of a clock and chase the ship to the side where it has more room. */
+function* wheel(w: World, b: Boss, hands: number, speed: number, time: number): Script {
+  const dir = roomySide(w);
   const start = b.age;
-  const from = w.aim(b.x, b.z) + Math.PI / 4;
-  for (let i = 0; i < 4; i++) {
+  const from = w.aim(b.x, b.z) + Math.PI / hands;
+  const most = swingRoom(w, b, dir, hands);
+  b.vars.still = 1;
+  for (let i = 0; i < hands; i++) {
     w.spawnBeam({
       x: b.x,
       z: b.z,
-      heading: from + (i / 4) * TAU,
+      heading: from + (i / hands) * TAU,
       width: 1,
       warm: 1.2,
       live: time,
-      dmg: 32,
+      dmg: FIRE.beam,
       follow: (beam) => {
         if (b.state !== 'fight') return false;
         const t = Math.max(0, b.age - start - 1);
-        const h = from + (i / 4) * TAU + dir * speed * t * clamp01(t * 1.2);
+        const h = from + (i / hands) * TAU + dir * Math.min(most, speed * t * clamp01(t * 1.2));
         beam.heading = h;
         beam.x = b.x - Math.sin(h) * 3.4;
         beam.z = b.z - Math.cos(h) * 3.4;
@@ -85,13 +150,17 @@ function* wheel(w: World, b: Boss, speed: number, time: number): Script {
       },
     });
   }
-  yield 1.6;
-  const rounds = Math.floor((time - 0.6) / 0.95);
-  for (let i = 0; i < rounds; i++) {
-    fan(w, b.x, b.z + 3, w.aim(b.x, b.z), 3, 0.5, 11, { kind: 'heavy', dmg: 22, r: 0.7 });
-    yield 0.95;
+  try {
+    yield 1.3;
+    const rounds = Math.floor((time - 0.2) / 0.6);
+    for (let i = 0; i < rounds; i++) {
+      if (i % 2 === 0) fan(w, b.x, b.z + 3, w.aim(b.x, b.z), 3, 0.42, 15, { kind: 'heavy', dmg: FIRE.heavy, r: 0.7 });
+      else ring(w, b.x, b.z, 22, 12, w.rng.next());
+      yield 0.6;
+    }
+  } finally {
+    b.vars.still = 0;
   }
-  yield 0.6;
 }
 
 export const anvil: BossDef = {
@@ -100,10 +169,10 @@ export const anvil: BossDef = {
 
   create(w, b) {
     b.r = 10;
-    addPart(w, b, 'core', 0, 0, 3.2, 6900, { state: 'armored' });
-    for (let i = 0; i < 4; i++) addPart(w, b, `emitter${i}`, 0, 0, 1.55, 920);
-    for (let i = 4; i < 6; i++) addPart(w, b, `emitter${i}`, 0, 0, 1.55, 500, { state: 'hidden', vital: false });
-    b.vars = { spinRate: 0.4, dir: 1, tx: 0 };
+    addPart(w, b, 'core', 0, 0, 3.2, 4800, { state: 'armored' });
+    for (let i = 0; i < 4; i++) addPart(w, b, `emitter${i}`, 0, 0, 1.55, 640);
+    for (let i = 4; i < 6; i++) addPart(w, b, `emitter${i}`, 0, 0, 1.55, 380, { state: 'hidden', vital: false });
+    b.vars = { spinRate: 0.4, dir: 1, still: 0 };
   },
 
   intro(_w, b, t) {
@@ -122,8 +191,10 @@ export const anvil: BossDef = {
     const fast = b.phase >= 3 ? 1.6 : b.phase === 2 ? 0.55 : 1;
     b.vars.spinRate = damp(b.vars.spinRate!, 0.46 * fast * b.vars.dir!, 1.5, dt);
     b.spin += b.vars.spinRate! * dt;
-    b.x = damp(b.x, Math.sin(b.age * 0.33) * 5.5, 1.2, dt);
-    b.z = damp(b.z, HOME_Z + Math.sin(b.age * 0.5) * 1.6, 1.2, dt);
+    if (b.vars.still! < 1) {
+      b.x = damp(b.x, Math.sin(b.age * 0.33) * 5.5, 1.2, dt);
+      b.z = damp(b.z, HOME_Z + Math.sin(b.age * 0.5) * 1.6, 1.2, dt);
+    }
     b.y = damp(b.y, 0, 4, dt);
     b.bank = damp(b.bank, Math.sin(b.age * 0.33) * 0.06, 2, dt);
     placeRing(b);
@@ -139,31 +210,48 @@ export const anvil: BossDef = {
   },
 
   *attack(w, b) {
-    yield 0.6;
-    while (b.phase === 1) {
-      yield* spokes(w, b, 2.6);
-      yield 0.5;
-      if (b.phase !== 1) break;
-      yield* hurl(w, b, 4);
-      yield 0.6;
-      ring(w, b.x, b.z, 20, 10.5, w.rng.next());
-      yield 1;
-    }
-    while (b.state === 'fight') {
-      yield 0.8;
-      yield* wheel(w, b, b.phase >= 3 ? 0.52 : 0.4, 3.6);
-      yield 0.4;
-      yield* hurl(w, b, b.phase >= 3 ? 6 : 4);
-      yield 0.4;
-      if (liveEmitters(b).length > 0) yield* spokes(w, b, 2.2);
-      for (let i = 0; i < 4; i++) {
-        ring(w, b.x, b.z, 18, 9.5 + i * 1.2, i * 0.17, { gap: 0.6, gapAt: w.aim(b.x, b.z) + w.rng.range(-0.5, 0.5) });
-        yield 0.45;
-      }
-      if (b.phase >= 3) {
-        for (const side of [-1, 1]) w.spawnOnPath('mite', 'swoop', { mirror: side > 0, speed: 24 });
-      }
-    }
+    const h = new Hazards(w, w.bossScript);
+    yield 0.4;
+    yield* deck(w, () => b.phase === 1, [
+      function* () {
+        h.also(guns(w, b, 2.8, 0.95));
+        yield* spokes(w, b, 2.8);
+      },
+      () => belts(w, b, 5),
+      function* () {
+        h.also(guns(w, b, 2.2));
+        yield* pulse(w, b, 4);
+      },
+      () => clamp(w, b, 3.8, 3),
+    ]);
+    yield 0.7;
+    yield* deck(w, () => b.phase === 2, [
+      () => wheel(w, b, 4, 0.38, 3.2),
+      () => belts(w, b, 7),
+      () => forge(w, b, 8),
+      () => pulse(w, b, 6),
+      () => clamp(w, b, 4.2, 5),
+    ]);
+    // The spare emitters are online, and nothing comes alone any more.
+    yield* deck(w, () => b.state === 'fight', [
+      () => wheel(w, b, 5, 0.3, 3),
+      () => belts(w, b, 9),
+      function* () {
+        if (liveEmitters(b).length > 0) yield* spokes(w, b, 1.6);
+        yield* pulse(w, b, 5);
+      },
+      function* () {
+        h.also(h.comets(4, { gap: 0.6, sides: true }));
+        yield* forge(w, b, 9);
+      },
+      () => clamp(w, b, 4.2, 5),
+      function* () {
+        for (const side of [-1, 1])
+          for (let i = 0; i < 5; i++) w.spawnOnPath('mite', 'swoop', { mirror: side > 0, speed: 26, offZ: -i * 3 });
+        h.also(guns(w, b, 2.4));
+        yield* pulse(w, b, 4);
+      },
+    ]);
   },
 
   onPartDown(w, b, p) {

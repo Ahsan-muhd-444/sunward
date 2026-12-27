@@ -1,12 +1,15 @@
 import type { IconId } from '@/content/icons';
 import { PICKUP_NAMES } from '@/content/pickups';
+import { FAMILY_COLORS, readCard, readWeapon } from '@/content/powers';
 import { SECTORS } from '@/content/sectors';
 import { RADIO, type Speaker } from '@/content/story';
 import { WEAPONS } from '@/content/weapons';
 import { clamp01, damp } from '@/core/math';
+import { isGolden, maxLevel, ownedPowers, planeKey, rankOf } from '@/sim/cards';
 import { CHAIN } from '@/sim/config';
 import type { SimEvent } from '@/sim/events';
-import type { BossId, PickupId, SectorId, WeaponId } from '@/sim/types';
+import { GATE_X } from '@/sim/gates';
+import type { BossId, Card, PickupId, Player, PowerId, SectorId, SunId, WeaponId } from '@/sim/types';
 import type { World } from '@/sim/world';
 import { Store } from './store';
 
@@ -38,6 +41,29 @@ export interface BossCard {
   phases: number;
 }
 
+/** What one of the gates offers. */
+export interface GateCard {
+  name: string;
+  text: string;
+  icon: IconId;
+  look: keyof typeof FAMILY_COLORS;
+  /** Rank the plane has now and would have then. Both 0 for things without ranks. */
+  had: number;
+  rank: number;
+}
+
+export interface Offer {
+  key: number;
+  cards: readonly GateCard[];
+  /** The gate that was just taken. */
+  taken: number | null;
+}
+
+export interface OwnPower {
+  id: PowerId;
+  rank: number;
+}
+
 /** Things that change now and then. React reads these. */
 export interface HudState {
   /** The bars and numbers are visible. */
@@ -46,9 +72,18 @@ export interface HudState {
   film: boolean;
   endless: boolean;
   weapon: WeaponId;
+  /** The weapon has melted together with a power. */
+  /** Its weapon has melted with a power, so it can reach one more level. */
+  fused: boolean;
+  /** And that is where it is now. */
+  golden: boolean;
   level: number;
+  powers: readonly OwnPower[];
+  offer: Offer | null;
   missiles: number;
   drones: number;
+  /** What the Nova key does, and how often. */
+  sun: SunId;
   nova: number;
   novaMax: number;
   lives: number;
@@ -75,9 +110,14 @@ export const NOTHING: HudState = {
   film: false,
   endless: false,
   weapon: 'pulse',
+  fused: false,
+  golden: false,
   level: 1,
+  powers: [],
+  offer: null,
   missiles: 0,
   drones: 0,
+  sun: 'nova',
   nova: 0,
   novaMax: 2,
   lives: 3,
@@ -116,7 +156,18 @@ export const live = {
   droneTime: 0,
 };
 
-export const BOSS_PHASES: Record<BossId, number> = { harrow: 3, leviathan: 2, anvil: 3, twins: 2, eclipse: 4 };
+export const BOSS_PHASES: Record<BossId, number> = {
+  harrow: 3,
+  leviathan: 2,
+  anvil: 3,
+  twins: 2,
+  eclipse: 4,
+  loom: 3,
+  pharos: 3,
+  matriarch: 3,
+  echo: 4,
+  nyx: 5,
+};
 
 export const BOSS_CARDS = Object.fromEntries(
   Object.values(SECTORS).map((s) => [s.boss, { name: s.bossName, title: s.bossTitle }]),
@@ -130,10 +181,18 @@ const PICKUP_ICONS: Record<Exclude<PickupId, 'salvage' | 'weapon'>, IconId> = {
   drone: 'drone',
   nova: 'nova',
   life: 'life',
+  star: 'star',
 };
 
 const NOTE_TIME = 2.6;
 const BANNER_TIME = 2.6;
+/** The cards stay this long after the choice. */
+const TAKEN_TIME = 0.55;
+
+const gateCard = (card: Card, p: Player): GateCard => {
+  const had = card.kind === 'power' ? rankOf(p, card.id) : 0;
+  return { ...readCard(card, had), had, rank: card.kind === 'power' ? had + card.ranks : 0 };
+};
 
 /** Reads a run and keeps the HUD up to date. */
 export class HudFeed {
@@ -142,6 +201,8 @@ export class HudFeed {
   private readonly radioQueue: RadioCard[] = [];
   private bannerT = 0;
   private notes: (Note & { t: number })[] = [];
+  private takenT = 0;
+  private plane = -1;
 
   begin(w: World, sector: SectorId): void {
     const def = SECTORS[sector];
@@ -159,6 +220,8 @@ export class HudFeed {
     this.radioT = 0;
     this.radioQueue.length = 0;
     this.notes = [];
+    this.takenT = 0;
+    this.plane = -1;
     live.score = 0;
     live.bossHp = live.bossTrail = 1;
     live.hullTrail = 1;
@@ -198,6 +261,15 @@ export class HudFeed {
         case 'pickup':
           this.pickup(e.kind, e.weapon, w);
           break;
+        case 'gates':
+          if (w.offer)
+            hud.set({
+              offer: { key: this.key++, cards: w.offer.cards.map((c) => gateCard(c, w.player)), taken: null },
+            });
+          break;
+        case 'power':
+          this.power(e.card, e.x, w.player);
+          break;
         case 'extraLife':
           this.note('life', 'Extra ship', 'Score reward', 'gold');
           break;
@@ -222,8 +294,10 @@ export class HudFeed {
     const p = w.player;
     if (kind === 'salvage') return;
     if (kind === 'weapon') this.note(weapon, WEAPONS[weapon].name, `Level ${p.level}`, 'mint');
+    else if (kind === 'power' && isGolden(p))
+      this.note(p.weapon, readWeapon(p.weapon, true).name, 'Golden form', 'gold');
     else if (kind === 'power')
-      this.note('power', PICKUP_NAMES.power, p.level >= 5 ? 'Full power' : `Level ${p.level}`, 'gold');
+      this.note('power', PICKUP_NAMES.power, p.level >= maxLevel(p) ? 'Full power' : `Level ${p.level}`, 'gold');
     else
       this.note(
         PICKUP_ICONS[kind],
@@ -231,6 +305,15 @@ export class HudFeed {
         kind === 'missile' ? `Rack ${p.missiles} of 3` : '',
         kind === 'nova' || kind === 'life' ? 'gold' : 'mint',
       );
+  }
+
+  private power(card: Card, x: number, p: Player): void {
+    const { offer } = hud.get();
+    if (offer) hud.set({ offer: { ...offer, taken: (GATE_X as readonly number[]).indexOf(x) } });
+    this.takenT = TAKEN_TIME;
+    const { name, icon } = readCard(card, 0);
+    const text = card.kind === 'fusion' ? 'Fusion' : card.kind === 'power' ? `Rank ${rankOf(p, card.id)}` : '';
+    this.note(icon, name, text, 'gold');
   }
 
   private bossPhase(phase: number): void {
@@ -257,6 +340,10 @@ export class HudFeed {
       this.bannerT -= dt;
       if (this.bannerT <= 0) hud.set({ banner: null });
     }
+    if (this.takenT > 0) {
+      this.takenT -= dt;
+      if (this.takenT <= 0) hud.set({ offer: null });
+    } else if (!w.offer && hud.get().offer) hud.set({ offer: null });
     if (this.notes.length > 0) {
       for (const n of this.notes) n.t -= dt;
       if (this.notes.some((n) => n.t <= 0)) {
@@ -291,10 +378,18 @@ export class HudFeed {
     const filming =
       w.phase === 'boss' || w.phase === 'outro' || w.phase === 'complete' || (w.phase === 'intro' && w.phaseT < 2.1);
     const before = hud.get();
+    const plane = planeKey(p);
+    if (plane !== this.plane) {
+      this.plane = plane;
+      hud.set({ powers: ownedPowers(p).map((id) => ({ id, rank: rankOf(p, id) })) });
+    }
     hud.set({
       shown: !filming && w.phase !== 'over',
       film: filming,
       weapon: p.weapon,
+      fused: p.fused === p.weapon,
+      golden: isGolden(p),
+      sun: p.sun,
       level: p.level,
       missiles: p.missiles,
       drones: p.drones,

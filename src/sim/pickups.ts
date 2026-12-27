@@ -1,7 +1,9 @@
 import { damp } from '@/core/math';
-import { DRONE, MAX_LEVEL, MISSILE, WEAPON_ORDER } from '@/content/weapons';
+import { DRONE, MAX_LEVEL, MISSILE } from '@/content/weapons';
+import { maxLevel } from './cards';
 import { ARENA } from './config';
 import { chargeOverdrive } from './player';
+import { STAR } from './powers';
 import type { Pickup } from './types';
 import type { World } from './world';
 
@@ -40,7 +42,7 @@ export const updatePickups = (w: World, dt: number): void => {
       p.vz = damp(p.vz, 5, 1.6, dt);
       if (p.kind === 'weapon') {
         const step = Math.floor(p.age / CRATE_CYCLE) + p.id;
-        p.variant = WEAPON_ORDER[step % WEAPON_ORDER.length]!;
+        p.variant = p.faces[step % p.faces.length]!;
       }
     }
     p.x += p.vx * dt;
@@ -68,16 +70,18 @@ const collect = (w: World, item: Pickup): void => {
       w.score.add(w, 5 * item.value);
       break;
     case 'power':
-      if (p.level < MAX_LEVEL) p.level++;
+      if (p.level < maxLevel(p)) p.level++;
       else w.score.add(w, 1500);
       break;
     case 'weapon':
       // Same weapon: one level up. New weapon: keep the level, so trying things is never a loss.
       if (p.weapon === item.variant) {
-        if (p.level < MAX_LEVEL) p.level++;
+        if (p.level < maxLevel(p)) p.level++;
         else w.score.add(w, 1500);
       } else {
         p.weapon = item.variant;
+        // The super form belongs to one weapon.
+        p.level = Math.min(p.level, MAX_LEVEL);
       }
       break;
     case 'shield':
@@ -99,6 +103,9 @@ const collect = (w: World, item: Pickup): void => {
       break;
     case 'life':
       p.lives++;
+      break;
+    case 'star':
+      p.starT = STAR.time;
       break;
   }
   if (item.kind !== 'salvage') {

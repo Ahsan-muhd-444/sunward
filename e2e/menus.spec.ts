@@ -1,4 +1,4 @@
-import { expect, HALFWAY, test } from './game';
+import { AT_THE_HOLE, expect, HALFWAY, test } from './game';
 
 test('any key opens the title, and music starts', async ({ game, page }) => {
   await game.start();
@@ -44,7 +44,8 @@ test('every screen can be reached with the keyboard alone', async ({ game, page 
 });
 
 test('the arrow keys also move a page that has nothing to press', async ({ game, page }) => {
-  await page.setViewportSize({ width: 1280, height: 585 });
+  // In a larger window everything can be seen at once.
+  await page.setViewportSize({ width: 683, height: 633 });
   await game.start({ profile: HALFWAY });
   await page.evaluate(() => window.sunward.openRecords());
   const [first, last] = [game.heading('Best flights'), page.getByText('Take a picture in photo mode')];
@@ -83,6 +84,47 @@ test('the star chart: arrow keys fly from planet to planet', async ({ game, page
   await game.inFlight();
 });
 
+test('the star chart has a second side, and the way there leads across the sun', async ({ game, page }) => {
+  await game.start({ profile: AT_THE_HOLE });
+  await page.keyboard.press('Enter');
+  // It opens on the side where the next flight is.
+  await expect(game.heading('Beyond the sun')).toBeVisible();
+  await expect(game.button('Event Horizon')).toBeFocused();
+  // With the arrow keys the sun is only one more step.
+  for (const name of ['Glass Sea', 'The Nest', 'Beacon', 'The Wake', 'Corona', 'Cinder']) {
+    await page.keyboard.press('ArrowLeft');
+    await expect(game.button(name)).toBeFocused();
+  }
+  await expect(game.heading('Around the sun')).toBeVisible();
+  for (const name of ['Corona', 'The Wake']) {
+    await page.keyboard.press('ArrowRight');
+    await expect(game.button(name)).toBeFocused();
+  }
+
+  // With the mouse there is a button on the sun, and the chart can be pulled over.
+  const side = (): Promise<string> =>
+    page.evaluate(() => document.querySelector('[data-view]')!.getAttribute('data-view')!);
+  await game.button('Around the sun').click();
+  await expect(game.heading('Corona')).toBeVisible();
+  await expect.poll(side).toBe('sun');
+  await page.waitForTimeout(1000);
+  await page.mouse.move(900, 400);
+  await page.mouse.down();
+  await page.mouse.move(300, 410, { steps: 8 });
+  await page.mouse.up();
+  await expect.poll(side).toBe('hole');
+  await expect(game.heading('Event Horizon')).toBeVisible();
+});
+
+test('before the sun is free one can only look at the other side', async ({ game }) => {
+  await game.start({ profile: HALFWAY });
+  await game.button(/^Continue/).click();
+  await game.button('Beyond the sun').click();
+  await expect(game.heading('The Wake')).toBeVisible();
+  await expect(game.button('Locked')).toBeDisabled();
+  await expect(game.button(/^(The Wake|Beacon|The Nest|Glass Sea|Event Horizon), locked$/)).toHaveCount(5);
+});
+
 test('a sector that is still closed cannot be started', async ({ game, page }) => {
   await game.start({ profile: HALFWAY });
   await game.button(/^Continue/).click();
@@ -95,7 +137,7 @@ test('a sector that is still closed cannot be started', async ({ game, page }) =
   expect(await game.screen()).toBe('map');
 });
 
-test('the hangar: buy, choose a weapon, change the ship, and find it all again after a restart', async ({
+test('the hangar: buy, choose a weapon, swap a power, change the ship, and find it all again after a restart', async ({
   game,
   page,
 }) => {
@@ -113,6 +155,7 @@ test('the hangar: buy, choose a weapon, change the ship, and find it all again a
           ship: string;
           upgrades: Record<string, number>;
           weapons: Record<string, string>;
+          road: Record<string, { id: string }[]>;
         },
     );
   const before = 1240;
@@ -123,14 +166,22 @@ test('the hangar: buy, choose a weapon, change the ship, and find it all again a
   await expect(page.getByRole('button', { name: /, level 3 of 5/ }).first()).toBeVisible();
 
   await page.getByRole('radiogroup', { name: 'Ship' }).getByRole('radio', { name: 'Mistral' }).click();
+  await page.getByRole('tab', { name: 'Power road' }).click();
   await page.getByRole('radiogroup', { name: 'First weapon' }).getByRole('radio', { name: /Lance/ }).click();
   await expect.poll(async () => (await saved()).weapons.mistral).toBe('lance');
+  // The first power from the Rime Belt becomes another one.
+  await page.getByRole('button', { name: 'Wing guns, from Rime Belt. Swap it' }).click();
+  await page.getByRole('button', { name: 'Fire shots', exact: true }).click();
+  await expect.poll(async () => (await saved()).road.rime![0]!.id).toBe('burn');
+  await expect(page.getByRole('button', { name: 'Fire shots, from Rime Belt. Swap it' })).toBeVisible();
 
   await page.reload();
   await game.loaded();
   await page.keyboard.press('Enter');
   await game.button(/^Hangar/).click();
   await expect(page.getByRole('radiogroup', { name: 'Ship' }).getByRole('radio', { name: 'Mistral' })).toBeChecked();
+  await page.getByRole('tab', { name: 'Power road' }).click();
+  await expect(page.getByRole('button', { name: 'Fire shots, from Rime Belt. Swap it' })).toBeVisible();
   await expect(
     page.getByRole('radiogroup', { name: 'First weapon' }).getByRole('radio', { name: /Lance/ }),
   ).toBeChecked();

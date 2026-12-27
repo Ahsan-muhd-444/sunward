@@ -1,4 +1,5 @@
 import { Color, MeshStandardMaterial, Vector4, type IUniform } from 'three';
+import { CALM, calmShared } from '../calm';
 import { FAST_NOISE, noiseUniform } from '../gl/noise';
 
 /** Uniforms shared by all hulls. The stage changes them once per frame for everything. */
@@ -8,6 +9,7 @@ export const hullShared: Record<string, IUniform> = {
   uRim: { value: 0.6 },
   uGlow: { value: 1 },
   uNoise: noiseUniform,
+  ...calmShared,
 };
 
 const VERTEX_HEAD = /* glsl */ `
@@ -48,6 +50,8 @@ uniform float uRim;
 uniform float uGlow;
 uniform float uPanelScale;
 uniform float uHaze;
+uniform float uSelf;
+${CALM}
 ${FAST_NOISE}
 float h2(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * .1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
 
@@ -108,8 +112,9 @@ diffuseColor.rgb *= mix(1., .74 + grime * .42 + streak * .16, panel * .8);
 // Damage: soot spreads over the hull and embers glow in the cracks.
 float soot = smoothstep(.62 - vFx.y * .5, .8 - vFx.y * .35, vfbm(vObj * 1.6 + 4.)) * step(.01, vFx.y);
 diffuseColor.rgb *= 1. - soot * .85;
-// Elite ships wear a red lacquer.
-diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.62, .035, .02) * (.7 + grime), vFx.w * .85 * step(vMat.z, .001) * step(.5, vMat.x));
+// Elite ships are on fire: bright paint turns orange, the dark gaps stay dark.
+float paint = dot(diffuseColor.rgb, vec3(.2126, .7152, .0722));
+diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1., .055, .0) * (.85 + .5 * grime), vFx.w * .94 * step(vMat.z, .001) * smoothstep(.03, .1, paint));
 `;
 
 const ROUGHNESS = /* glsl */ `
@@ -138,11 +143,13 @@ const RIM = /* glsl */ `
 vec3 viewN = normalize(vViewPosition);
 float edge = pow(1. - saturate(dot(normal, viewN)), 3.2);
 outgoingLight += uRimColor * uRim * edge * (1. - lit) * (.35 + .65 * saturate(normal.y * .5 + .5));
+// Dangerous things give off a little light of their own, so no shadow can hide them.
+outgoingLight += diffuseColor.rgb * uSelf * (1. - lit);
 // Charging enemies heat up, hit enemies flash.
 outgoingLight += vec3(1., .26, .16) * vFx.z * edge * 2.2;
 outgoingLight = mix(outgoingLight, vec3(2.4, 2.1, 1.7), vFx.x * (.06 + .5 * edge));
 #ifdef USE_FOG
-outgoingLight = mix(outgoingLight, fogColor, uHaze);
+if (uHaze > 0.) outgoingLight = calm(mix(outgoingLight, fogColor, uHaze));
 #endif
 #include <opaque_fragment>
 `;
@@ -152,8 +159,9 @@ outgoingLight = mix(outgoingLight, fogColor, uHaze);
  * battle damage, hit flashes and a coloured rim that keeps dark ships readable.
  */
 export const createHullMaterial = (
-  options: { panelScale?: number; envMapIntensity?: number; haze?: number } = {},
-): HullMaterial => new HullMaterial(options.panelScale ?? 1, options.envMapIntensity ?? 1, options.haze ?? 0);
+  options: { panelScale?: number; envMapIntensity?: number; haze?: number; self?: number } = {},
+): HullMaterial =>
+  new HullMaterial(options.panelScale ?? 1, options.envMapIntensity ?? 1, options.haze ?? 0, options.self ?? 0);
 
 export class HullMaterial extends MeshStandardMaterial {
   /** flash, damage, charge, elite. Only used when the mesh is not instanced. */
@@ -161,12 +169,20 @@ export class HullMaterial extends MeshStandardMaterial {
   private readonly panelScale: number;
   /** 0..1, how much the thing fades into the haze. For scenery far below the fight. */
   private readonly haze: number;
+  /** How much light it gives off by itself. For everything that can hurt the player. */
+  private readonly self: number;
 
-  constructor(panelScale: number, envMapIntensity: number, haze = 0) {
-    super({ vertexColors: true, metalness: 1, roughness: 1, envMapIntensity });
+  constructor(panelScale: number, envMapIntensity: number, haze = 0, self = 0) {
+    super({ name: 'hull', vertexColors: true, metalness: 1, roughness: 1, envMapIntensity });
     this.panelScale = panelScale;
     this.haze = haze;
-    const own = { uFx: { value: this.fx }, uPanelScale: { value: panelScale }, uHaze: { value: haze } };
+    this.self = self;
+    const own = {
+      uFx: { value: this.fx },
+      uPanelScale: { value: panelScale },
+      uHaze: { value: haze },
+      uSelf: { value: self },
+    };
     this.onBeforeCompile = (shader) => {
       Object.assign(shader.uniforms, hullShared, own);
       shader.vertexShader = shader.vertexShader
@@ -186,6 +202,6 @@ export class HullMaterial extends MeshStandardMaterial {
 
   /** Copy with its own damage and flash values, sharing the compiled shader. */
   variant(): HullMaterial {
-    return new HullMaterial(this.panelScale, this.envMapIntensity, this.haze);
+    return new HullMaterial(this.panelScale, this.envMapIntensity, this.haze, this.self);
   }
 }

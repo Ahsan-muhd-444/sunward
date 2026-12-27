@@ -2,7 +2,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { SONGS } from '@/audio/songs';
 import { Sound, type SoundScene } from '@/audio/sound';
 import { RECIPES } from '@/audio/sfx/recipes';
+import { SUNS } from '@/content/powers';
 import { SECTOR_ORDER, SECTORS } from '@/content/sectors';
+import { WEAPON_ORDER } from '@/content/weapons';
 import { Bot } from '@/sim/bot';
 import type { SimEvent } from '@/sim/events';
 import type { World } from '@/sim/world';
@@ -73,7 +75,7 @@ describe('music', () => {
         emptyRun({ sector: id }),
       );
     }
-    expect(new Set(tape.music).size).toBe(10);
+    expect(new Set(tape.music).size).toBe(SECTOR_ORDER.length * 2);
     for (const song of tape.music) expect(SONGS).toHaveProperty(song);
   });
 
@@ -176,6 +178,60 @@ describe('sounds', () => {
       expect(x.rate ?? 1, x.id).toBeLessThanOrEqual(4);
     }
     for (const h of tape.heat) expect(h >= 0 && h <= 1).toBe(true);
+  });
+
+  /** What one flight event sounds like. */
+  const heard = (e: SimEvent): string[] => {
+    tape.sounds.length = 0;
+    s.handle([e], emptyRun());
+    return tape.sounds.map((x) => x.id);
+  };
+
+  it('every weapon has a sound of its own', () => {
+    s.setScene('flight', 'rime');
+    const first = WEAPON_ORDER.filter((id) => id !== 'lance' && id !== 'arc').map(
+      (weapon) => heard({ t: 'fire', weapon, level: 3, x: 0, z: 0 })[0],
+    );
+    first.push(heard({ t: 'arc', points: [0, 0, 4, -9], power: 3 })[0]);
+    expect(first).not.toContain(undefined);
+    expect(new Set(first).size).toBe(first.length);
+    // The lance is a sound that goes on for as long as it burns.
+    const w = emptyRun();
+    w.player.lance.active = true;
+    run(w, 0.2);
+    expect(tape.loops.lance).toBeGreaterThan(0);
+  });
+
+  it('every power of the Nova key has a sound of its own', () => {
+    s.setScene('flight', 'rime');
+    const sounds = SUNS.map((sun) => heard({ t: 'nova', sun, x: 0, z: 0 })[0]);
+    expect(sounds).not.toContain(undefined);
+    expect(new Set(sounds).size).toBe(SUNS.length);
+  });
+
+  it.each<[string, SimEvent]>([
+    ['the gates that come in', { t: 'gates' }],
+    ['a power that is taken', { t: 'power', card: { kind: 'power', id: 'wings', ranks: 1 }, x: 0, z: 0 }],
+    ['a weapon that melts', { t: 'power', card: { kind: 'fusion', id: 'pulse' }, x: 0, z: 0 }],
+    ['a moon that swallows a shot', { t: 'eaten', x: 0, z: 0 }],
+    ['the mirror', { t: 'mirror', x: 0, z: 0, r: 5 }],
+    ['the second heart', { t: 'rebirth', x: 0, z: 0 }],
+    ['the reflex', { t: 'reflex' }],
+  ])('one hears %s', (_name, e) => {
+    s.setScene('flight', 'rime');
+    expect(heard(e).length).toBeGreaterThan(0);
+  });
+
+  it('the walls of glass are heard when they come up, and every shot that comes back from them', () => {
+    const w = emptyRun({ sector: 'glass' });
+    s.setScene('flight', 'glass');
+    tape.sounds.length = 0;
+    s.handle([{ t: 'glassUp' }], w);
+    s.handle([{ t: 'glassHit', x: -20, z: -10 }], w);
+    expect(tape.sounds.map((x) => x.id)).toEqual(['glassUp', 'clink']);
+    for (const { id } of tape.sounds) expect(RECIPES).toHaveProperty(id);
+    // It comes from the side of the wall.
+    expect(tape.sounds[1]!.pan).toBeLessThan(-0.5);
   });
 
   it('salvage climbs up a melody and starts again after a break', () => {

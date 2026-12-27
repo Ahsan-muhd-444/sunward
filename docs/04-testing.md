@@ -5,38 +5,33 @@ How I tested the game, what came out, and how every requirement from
 
 ## Results
 
-I ran everything on 27 December 2026.
+I ran everything for version 2 on 28 December 2026.
 
 | | Result |
 |---|---|
-| Unit tests and autopilot | 739 of 739 passed |
-| Browser tests | 39 of 39 passed |
+| Unit tests and autopilot | 2,093 of 2,093 passed |
+| Browser tests | 82 of 82 passed |
 | Types and lint | No mistakes |
 
 ![Report of the browser tests](images/tests.webp)
 
-A test that only fails now and then is easy to miss, so I ran every browser test three times in a row. That paid
-off. One of them looked at the flight display a moment too early and failed in two of its three runs. Since I
-fixed it, it has passed nine times in a row.
+A test that only fails now and then is easy to miss. For version 1 I ran every browser test three times in a row, and
+that paid off. One of them looked at the flight display a moment too early and failed in two of its three runs.
 
 GitHub runs tests as well, after every change: the unit tests and the five browser tests that matter most. The new
 version only goes online if all of them pass, and [everybody can see the results](https://github.com/Ahsan-muhd-444/sunward/actions).
-Those computers have no graphics card, so the processor has to draw everything. I tried that on my laptop first. All
-eight tests of the finished game passed, but most of them needed a minute or more. That is why each of the five gets
-its own computer there. The first run passed and took two minutes.
+Those computers are smaller than my laptop and have no graphics card, so the processor has to draw everything. That is
+why each of the five browser tests gets its own computer there, and the unit tests are split between three.
 
-When the game was online, I let a script open it at its real address, once as a computer and once as a phone. It flew
-for ten seconds in both. Steering, shots and music worked, without an error or a missing file.
-
-In the morning I also ran the browser tests in the normal Chrome 159 and in Edge 159. There were 29 of them at
-that time, and all passed in both.
+When a new version is online, I let a script open it at its real address: as a computer, as a phone, and as somebody
+who comes back with a save from version 1. It flies for a few seconds each time and looks for errors and missing files.
 
 ## Run the tests yourself
 
 | Command | What it does | Time |
 |---|---|---|
-| `npm test` | Rules, content, saves, sound and an autopilot that plays the whole campaign | about 15 seconds |
-| `npm run test:e2e` | Builds the game, opens it in a browser and plays it with keyboard, mouse, gamepad and touch | about 4 minutes |
+| `npm test` | Rules, content, saves, sound and an autopilot that plays the whole campaign | about 1.5 minutes |
+| `npm run test:e2e` | Builds the game, opens it in a browser and plays it with keyboard, mouse, gamepad and touch | about 8 minutes |
 | `npm run typecheck` | Looks for type mistakes | a few seconds |
 | `npm run lint` | Looks for risky code | a few seconds |
 
@@ -61,10 +56,31 @@ help. A new ship has to be safe for a moment. The shield comes back after a whil
 
 ### An autopilot that plays everything
 
-It flies all five sectors on three difficulties, from the first wave to the boss. Ten times per second of
+It flies all ten sectors on three difficulties, from the first wave to the boss. Ten times per second of
 flight the test looks for things that must never happen: broken numbers, a ship outside the arena, an enemy
 without health that is still there. It also plays Endless for a quarter of an hour. Another test presses
 random keys, like a cat on the keyboard.
+
+### Is it hard enough?
+
+The first version was too easy, and no test told me. They only checked that every sector can be won. Now there are four
+pilots. The average one sees everything 0.3 seconds late, and its hands are not exact. The good one and the expert
+are quicker, and only the last one is perfect.
+
+The tests let the average pilot fly every sector six times and count the ships it loses. In the first sector it has to be
+between 2.2 and 4.8, and it goes up from sector to sector until it is more than ten in the last one. If a change makes a
+sector easier by accident, that test fails. I also sent this pilot through the old version. It did not lose a single
+ship there, in any sector.
+
+The other half is fairness. A second test sends the expert, who must get through with only a few lost ships. A third one
+takes the slowest ship and looks for a way out of the beams of every boss, without using the dash. And no single hit may
+destroy a ship that still has its full shield.
+
+### Can you see what is dangerous?
+
+A tool freezes a flight and puts all enemies and all rocks into the picture. Then it compares each of them with what is
+right behind it. Everything has to be at least three times as bright as its background, and more than half of its shape has to stand out.
+The browser tests do this in all ten sectors, once on a computer and once on a phone.
 
 ### A real browser
 
@@ -86,60 +102,72 @@ holds the name of a folder, the tests also save a picture of every screen in eve
 
 ### Measuring
 
-Smoothness is not a question of yes or no, so there are tools that measure it. The first one needs
-`npm run dev` in another window, the second one `npm run build` and then `npm run preview`.
+Some things are not a question of yes or no, so there are tools that measure them. `visits.ts` needs `npm run build` and
+then `npm run preview`, the other ones with `node` need `npm run dev` in another window.
 
 | Tool | What it measures |
 |---|---|
 | `node tools/flight.ts corona 60` | Pictures per second and every slow picture during a flight |
+| `node tools/perf.ts high 1920 1080` | Work of the graphics card in the busiest moments |
+| `node tools/shaders.ts` | Whether a shader is still built after the loading screen, in all ten sectors |
+| `node tools/sight.ts` | How well every enemy and every rock stands out |
 | `node tools/visits.ts` | Every moment in which the picture stops when somebody opens the game for the first time |
+| `npx vitest run -c tools/balance.config.ts tools/ladder.ts` | How many ships each pilot loses in each sector, and in which wave |
+| `npx vitest run -c tools/balance.config.ts tools/bosses.ts` | Which attack of a boss does the damage |
+| `npx vitest run -c tools/balance.config.ts tools/endless.ts` | How far one gets in Endless |
 | `npx vitest run -c tools/listen.config.ts` | Loudness of every song and sound |
-| `npx vitest run -c tools/balance.config.ts` | How often the autopilot loses a ship in each sector |
-
-I took the numbers in the next part with the installed Chrome 159, a few hours before the last changes to the
-menus and the flight display. The first two tools use the small browser now. It has no window and puts the finished
-picture together in another way, so its numbers cannot be compared with these.
 
 ## How smooth it is
 
-My screen shows 144 pictures per second, so there are 7 milliseconds for each of them. If one comes late,
+The small browser shows 60 pictures per second, so there are 17 milliseconds for each of them. If one comes late,
 you already see a small stutter. An average would hide that. So I wrote down how long every single picture
 stayed on the screen.
 
-![How long every picture stayed on the screen during 44 seconds in Corona](images/smooth.svg)
+![How long every picture stayed on the screen during 39 seconds in the last sector](images/smooth.svg)
 
-This is the heaviest part of the game, the last wave of Corona and the arrival of its boss, flown by the
-autopilot at 1920 × 1080. None of these 11 493 pictures was late.
-
-I did the same flight in the other four sectors, and there 3 of 46 038 pictures were late. Two of them missed
-one refresh. The third one, in the first sector, came 55 milliseconds late, so I flew that sector six more
-times to find out why. The picture only stopped once more, and that was the very second in which Windows
-restarted one of its own services. I think it was the computer and not the game.
+This is the last wave of the last sector and the arrival of its boss, flown by the autopilot at 1920 × 1080. I did the
+same in all ten sectors with the RTX 2050, and in six of them with the graphics chip that is built into the processor.
+Together that makes 32,635 pictures, and none of them was late.
 
 | | Built-in graphics | RTX 2050 |
 |---|---|---|
 | Quality the game chose by itself | Medium | High |
-| Work of the graphics chip for one picture | 5.1 to 5.8 ms | 2.9 to 3.4 ms |
-| Work of the script for one picture | 1.0 to 1.3 ms | 1.1 to 1.2 ms |
-| First visit, until the game is ready | 5.5 seconds | 7 seconds |
-| Later visits | 3 seconds | 3 to 4 seconds |
+| Work of the graphics chip for one picture | 6.2 to 8.9 ms | 5.3 to 5.8 ms |
+| Work of the script for one picture | 1.3 to 1.8 ms | 1.2 to 1.6 ms |
+| First visit, until the game is ready | 10 seconds | 8 to 9 seconds |
+| Later visits | 6 seconds | 4 seconds |
 
-The browser was closed before each of these visits. If it is already open, the game is ready about one second
-earlier.
+The loading screen takes about a second longer than in version 1, because there is twice as much to prepare.
 
-The built-in chip has little room left. When it gets tight, the game makes the 3D picture a bit smaller for
-a moment (86 % was the smallest in these flights), and text and menus stay sharp.
-
-The graph shows 130 pictures per second and not 144, because the laptop was locked with its screen off while I
-measured. Chrome uses its own clock then, and an empty page gets 130 too. With the screen on it was 143 to 144
-on both chips.
-
-After the last changes I let the small browser fly through the end of Corona again, once with each chip. It shows 60
-pictures per second, and all 5280 of them came in time.
+My own screen shows 144 pictures per second, which leaves only 7 milliseconds for each. The RTX 2050 still fits into
+that, but the built-in chip does not at full size. On such a screen the game first makes the 3D picture a bit smaller,
+while text and menus stay sharp. If that is not enough, it shows every picture twice, which gives an even 72 per second.
+Version 1 ran at 143 to 144 on both chips. I have not measured version 2 in the installed Chrome yet.
 
 ## Mistakes the tests found
 
 I would not have noticed most of these by playing a few rounds.
+
+These came up while I worked on version 2:
+
+- The Mirror and the Second heart remove all shots around the ship. They did it while the game was still going through the
+  list of these shots, so the list changed in the middle of the work. Now both wait until the game is done with it.
+- The rank counted every lost ship the same. In the last sectors even an expert loses two or three, so a great flight ended
+  with a bad rank. Now later sectors forgive more.
+- Red shots disappeared behind the dark plates of the radio messages. No test had looked for that, I saw it in a picture of
+  a boss fight. Now the plate goes away when something dangerous is behind it. The layout tests did not
+  know that and complained 19 times, so they had to learn the difference between "makes room for a shot" and "lies on
+  the ship".
+- The beams of Anvil, the third boss, turned in a random direction. If the ship was near the edge of the stage, they could
+  push it into the corner, and there was no way out. Now they turn towards the side with more room, and the test with the
+  slowest ship checks the beams of every boss.
+- In the hangar the moons of the plane flew past behind its name, and for a second you could not read it. I only saw this
+  when I took the pictures for the README. The pale moon was almost as bright as the letters. Now the corner behind the
+  words is dark, the moons are smaller there, and the camera steps back when the plane gets longer parts. The hint at the
+  gates had the same problem and got a dark plate. A new browser test lets a moon fly past behind the words and measures
+  the contrast.
+
+And these are from version 1:
 
 - The second boss, Leviathan, could swim in circles. With one unlucky seed it never reached the next point of
   its path, kept turning and stopped shooting. Now it gives up on a point after a while.
@@ -186,17 +214,17 @@ I would not have noticed most of these by playing a few rounds.
 | B5 | Score, chain, ranks, top ten | Unit tests "kill chain", "rank" and "the list of scores is sorted, limited" |
 | B6 | Shield and hull | Unit tests "shield and hull" |
 | B7 | Lives, extra lives | Unit tests "losing a ship" and "give an extra ship at fixed scores, once each" |
-| B8, B9, G8 | Pickups | Unit tests "collecting", "weapon crates" and "drops" |
+| B8, B9, G8 | Pickups, powers | Unit tests "collecting", "weapon crates" and "drops", and one for each of the 21 powers |
 | B10, V1 to V4 | 3D models, explosions, sky, light, three cameras | Screenshots of every sector, enemy and boss. The browser test "the picture is really drawn" reads pixels from the screen |
 | B11, G2, G11 | Four difficulties, Endless | Autopilot on three difficulties, unit tests "get harder one by one" and "endless mode" |
-| B12, G1 | Five sectors | The autopilot plays each of them from the first wave to the boss |
+| B12, G1 | Ten sectors | The autopilot plays each of them from the first wave to the boss |
 | U3 | Smooth | Measured, see above |
 | U4, V5 | Music and sound | Every song and sound is calculated in a test and checked for silence, clicks and too much volume. Unit test "gets fuller when the fight gets wilder" |
 | U6, E1 | Organised folder, rules without graphics | `src/sim` runs in Node, where there is no screen at all |
-| U8 | A full game | Browser test "the last boss opens the film, and the film ends on the result" |
+| U8 | A full game | Browser tests "the boss at the sun opens the film, and after the film the way goes on" and "the last boss of all brings the stars back" |
 | U9 | Runs from a link | The game is online at [ahsan-muhd-444.github.io/sunward](https://ahsan-muhd-444.github.io/sunward/). GitHub puts every new version there once its tests have passed |
-| G3 | Eight enemies that behave differently | One unit test for what makes each of them special |
-| G4, N4 | Five bosses with phases and an entrance | Unit tests for every boss: entrance, attacks, phases, end |
+| G3 | 14 enemies that behave differently | One unit test for what makes each of them special |
+| G4, N4 | Ten bosses with phases and an entrance | Unit tests for every boss: entrance, attacks, phases, end, and how many ships it costs |
 | G5, G6 | Weapons, missiles, drones | Unit tests "main weapons", "Lance", "missiles" and "wing drones" |
 | G7 | Dash, Nova, Overdrive | Unit tests with the same names |
 | G9 | Chain, close calls, rank | Unit tests "a near miss counts once" and "rank" |
@@ -208,7 +236,7 @@ I would not have noticed most of these by playing a few rounds.
 | X5, N9 | One file, works with a double click | Browser test "the single file works with a double click, with music from the audio thread" |
 | E2 | Same seed, same flight | Unit test "is identical down to the last digit with the same seed" |
 | E3 | Nothing downloaded | The only pictures in the code folder are photos of the game's own models, made by `tools/portraits.ts` |
-| N1 | Ending | The same browser test as U8, unit test "starts the ending softly and gets louder with the light" |
+| N1 | Two films | The same browser tests as U8, unit test "starts the ending softly and gets louder with the light" |
 | N2 | First flight lesson | Unit test "explains one thing at a time and waits until it is done" |
 | N3 | Walls, mines on a string, barrages | Unit tests "walls of rock", "mines on a string" and "barrages" |
 | N5 | Awards, photo mode | Unit tests "achievements", browser test "photo mode freezes the scene and saves a picture" |
@@ -218,13 +246,19 @@ I would not have noticed most of these by playing a few rounds.
 | N10 | Old browsers | Browser test "an old browser without extra threads still has all sounds and music" |
 | N11 | Inside another website | Browser test "it runs inside a frame of another page that forbids almost everything" |
 | N12 | Graphics card is reset | Browser tests "the flight waits when the graphics card is reset" and "if the picture stays away". I also killed the graphics process of Chrome in three boss fights and at 51 different moments of the loading screen. The game came back every time |
-| N13 | Fits into every window | Browser tests "nothing is cut off, covered or on top of something else", once for the menus, once for the flight and once for the film at the end, "a gauge turns see-through while the ship is behind it" and "the hangar on a phone" |
+| N13 | Fits into every window | Browser tests "nothing is cut off, covered or on top of something else", for the menus, the flight and the films, "a gauge turns see-through while the ship is behind it" and "the hangar on a phone" |
+| P1, P2 | Everything dangerous is easy to see | Browser test "everything that hurts jumps out" in all ten sectors, "a message turns see-through while something dangerous is behind it", pictures of the old and the new version side by side |
+| P3 | Hard, and harder with every sector | Unit tests "costs an average player", "what a boss costs an average player" and "how much a ship forgives" |
+| P4 | Boss attacks | Unit tests for the attacks of every boss, "there is always a way out" |
+| P5 | Five new sectors | The same tests as for the old ones, and one for the special rule of each |
+| P6 | Powers and gates | Unit tests "powers", "gates" and "the power road", browser test "swap a power" in the hangar |
 
 ## What was not tested
 
 - I only had one laptop (Ryzen 5 7535HS with its built-in graphics chip and an RTX 2050).
-- Since I added the layout for phones and small windows, the game only ran in the small browser. It has the same
-  engine as Chrome and Edge, but in those two I tested an earlier version. The game should also run in Firefox
-  and Safari, but nobody has tried it yet.
+- Version 2 only ran in the small browser. It has the same engine as Chrome and Edge, but in those two I tested an
+  earlier version. The game should also run in Firefox and Safari, but nobody has tried it yet.
 - The phones were only simulated. A real phone may be slower.
-- The autopilot is not a person. It can say that a sector can be won, but not whether it is fun.
+- The autopilot is not a person. It can count how many ships a sector costs, but it cannot say whether that is fun.
+  Nobody has played version 2 yet, so the next round of feedback will show if I got the difficulty right.
+- The ten new songs were measured like all the others, but I have not listened to all of them yet.

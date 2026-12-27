@@ -1,7 +1,7 @@
 import { clamp, clamp01, damp, lerp } from '@/core/math';
 import { ARENA } from '@/sim/config';
 import type { SimEvent } from '@/sim/events';
-import type { BossId, EnemyId, SectorId } from '@/sim/types';
+import type { BossId, EnemyId, SectorId, WeaponId } from '@/sim/types';
 import type { World } from '@/sim/world';
 import { AudioPlayer } from './player';
 import { PING_NOTE, type SfxId } from './sfx/recipes';
@@ -22,8 +22,21 @@ const SIZE: Partial<Record<EnemyId, 'killMedium' | 'killBig'>> = {
   weaver: 'killMedium',
   sower: 'killMedium',
   needle: 'killMedium',
+  hound: 'killMedium',
+  prism: 'killMedium',
+  pod: 'killMedium',
   bulwark: 'killBig',
   brood: 'killBig',
+  hydra: 'killBig',
+};
+
+/** What each gun sounds like. The arc is heard with its lightning, and the lance is a sound that goes on. */
+const GUN_SOUNDS: Partial<Record<WeaponId, SfxId>> = {
+  pulse: 'pulse',
+  scatter: 'scatter',
+  disc: 'blade',
+  swarm: 'swarm',
+  rail: 'rail',
 };
 
 /** Loudness and pitch of a breaking rock, from pebble to giant. */
@@ -36,6 +49,11 @@ const BOSS_SONGS: Record<BossId, SongId> = {
   anvil: 'anvil',
   twins: 'twins',
   eclipse: 'eclipse',
+  loom: 'loom',
+  pharos: 'pharos',
+  matriarch: 'matriarch',
+  echo: 'echo',
+  nyx: 'nyx',
 };
 
 /** Which instruments play in the menus. The score adds them one by one. */
@@ -132,9 +150,13 @@ export class Sound {
     const { player } = this;
     for (const e of events) {
       switch (e.t) {
-        case 'fire':
-          if (e.weapon === 'pulse') this.at('pulse', e.x, e.z, 0.9 + e.level * 0.05, 1.06 - e.level * 0.03);
-          else if (e.weapon === 'scatter') this.at('scatter', e.x, e.z, 0.9 + e.level * 0.05, 1.06 - e.level * 0.03);
+        case 'fire': {
+          const id = GUN_SOUNDS[e.weapon];
+          if (id) this.at(id, e.x, e.z, 0.9 + e.level * 0.05, 1.06 - e.level * 0.03);
+          break;
+        }
+        case 'arc':
+          this.at('zap', e.points[0]!, e.points[1]!, 0.85 + e.power * 0.05, 1.08 - e.power * 0.03);
           break;
         case 'launch':
           this.at('launch', e.x, e.z);
@@ -213,8 +235,34 @@ export class Sound {
           this.at('dash', e.x, e.z);
           break;
         case 'nova':
-          player.play('nova');
+          player.play(e.sun);
           player.duck(0.3, 2);
+          break;
+        case 'gates':
+          player.play('gates');
+          break;
+        case 'power':
+          player.play(e.card.kind === 'fusion' ? 'fusion' : 'power');
+          this.rise(e.card.kind === 'fusion' ? 5 : 3, (e.x / ARENA.halfW) * 0.5);
+          break;
+        case 'eaten':
+          this.at('gulp', e.x, e.z);
+          break;
+        case 'mirror':
+          this.at('mirror', e.x, e.z);
+          break;
+        case 'glassUp':
+          player.play('glassUp');
+          break;
+        case 'glassHit':
+          this.at('clink', e.x, e.z);
+          break;
+        case 'rebirth':
+          player.play('rebirth');
+          player.duck(0.25, 1.6);
+          break;
+        case 'reflex':
+          player.play('reflex');
           break;
         case 'overdrive':
           player.play(e.on ? 'overdriveOn' : 'overdriveOff');
@@ -294,7 +342,12 @@ export class Sound {
       return;
     }
     this.player.play('powerUp', { pan, rate: kind === 'power' || kind === 'nova' || kind === 'life' ? 1.12 : 1 });
-    for (let i = 0; i < 3; i++) {
+    this.rise(3, pan);
+  }
+
+  /** A few bells up the chord that is playing right now. */
+  private rise(count: number, pan: number): void {
+    for (let i = 0; i < count; i++) {
       const midi = chordNote(this.player.harmony, i + 1, 74);
       this.player.play('chime', { rate: semitones(midi - PING_NOTE), gain: 0.7, pan, delay: 0.05 + i * 0.07 });
     }

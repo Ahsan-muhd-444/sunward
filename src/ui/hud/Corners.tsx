@@ -1,5 +1,6 @@
 import { useRef } from 'react';
-import { WEAPONS } from '@/content/weapons';
+import { readWeapon, sunSign } from '@/content/powers';
+import { MAX_LEVEL } from '@/content/weapons';
 import { app } from '@/game/app';
 import { hud, live } from '@/game/hud';
 import { device } from '@/game/input';
@@ -65,7 +66,7 @@ export const Vitals = () => {
   const lives = useStore(hud, (h) => h.lives);
   const low = useStore(hud, (h) => h.hullLow);
   const down = useStore(hud, (h) => h.shieldDown);
-  const box = useStepBack<HTMLElement>([0, 1, 1]);
+  const box = useStepBack<HTMLElement>({ circle: [0, 1, 1] });
   return (
     <section ref={box} className={`${s.corner} ${s.vitals}`}>
       <Corner
@@ -101,9 +102,12 @@ export const Vitals = () => {
 /** What the player can set off, and with which key. Touch screens have buttons for that. */
 const Ready = () => {
   const nova = useStore(hud, (h) => h.nova > 0);
+  const sun = sunSign(useStore(hud, (h) => h.sun));
   const overdrive = useStore(hud, (h) => h.overdriveReady);
   // A hint says the same, and in a small window it needs the room.
-  const hinted = useStore(lesson, (l) => l.step !== null);
+  const teaching = useStore(lesson, (l) => l.step !== null);
+  const choosing = useStore(hud, (h) => h.offer !== null);
+  const hinted = teaching || choosing;
   const [novaKey] = useKeyNames(['nova']);
   const [overdriveKey] = useKeyNames(['overdrive']);
   const box = useStepBack<HTMLDivElement>();
@@ -115,8 +119,8 @@ const Ready = () => {
         <Key>{overdriveKey}</Key>
       </div>
       <div className={s.now} data-on={hinted ? undefined : ''} data-empty={nova ? undefined : ''}>
-        <span>Nova</span>
-        <Icon id="nova" size="1.6em" />
+        <span>{sun.name}</span>
+        <Icon id={sun.icon} size="1.6em" />
         <Key>{novaKey}</Key>
       </div>
     </div>
@@ -126,7 +130,10 @@ const Ready = () => {
 /** Bottom right: Overdrive and dash around everything the ship carries. */
 export const Weapons = () => {
   const weapon = useStore(hud, (h) => h.weapon);
+  const fused = useStore(hud, (h) => h.fused);
+  const golden = useStore(hud, (h) => h.golden);
   const level = useStore(hud, (h) => h.level);
+  const sun = sunSign(useStore(hud, (h) => h.sun));
   const missiles = useStore(hud, (h) => h.missiles);
   const drones = useStore(hud, (h) => h.drones);
   const nova = useStore(hud, (h) => h.nova);
@@ -135,7 +142,9 @@ export const Weapons = () => {
   const on = useStore(hud, (h) => h.overdriveOn);
   const fps = useStore(settings, (x) => x.showFps);
   const touch = useStore(device, (d) => d.current === 'touch');
-  const box = useStepBack<HTMLElement>([1, 1, 1]);
+  // The words about the gates need the room.
+  const choosing = useStore(hud, (h) => h.offer !== null);
+  const box = useStepBack<HTMLElement>({ circle: [1, 1, 1] });
   return (
     <section ref={box} className={`${s.corner} ${s.weapons}`}>
       <Corner
@@ -155,14 +164,16 @@ export const Weapons = () => {
         ]}
       />
       <div className={s.gear}>
-        <div className={s.weapon} key={weapon}>
-          {WEAPONS[weapon].name}
-          <Icon id={weapon} size="1.7em" />
+        <div className={s.weapon} key={`${weapon} ${golden}`} data-golden={golden ? '' : undefined}>
+          {readWeapon(weapon, golden).name}
+          {/* The golden names are long, and the row has to end before the gauge. */}
+          {!golden && <Icon id={weapon} size="1.7em" />}
         </div>
-        <div className={s.level} aria-label={`Weapon level ${level} of 5`}>
-          {[1, 2, 3, 4, 5].map((n) => (
-            <i key={n} data-on={n <= level ? '' : undefined} />
+        <div className={s.level} aria-label={`Weapon level ${level} of ${MAX_LEVEL}`}>
+          {Array.from({ length: MAX_LEVEL }, (_, i) => (
+            <i key={i} data-on={i < level ? '' : undefined} />
           ))}
+          {fused && <i className={s.sun} data-on={level > MAX_LEVEL ? '' : undefined} />}
         </div>
         <div className={s.extra}>
           {missiles > 0 && (
@@ -181,13 +192,13 @@ export const Weapons = () => {
         <div className={s.nova}>
           {Array.from({ length: novaMax }, (_, i) => (
             <span key={i} data-on={i < nova ? '' : undefined}>
-              <Icon id="nova" />
+              <Icon id={sun.icon} />
             </span>
           ))}
         </div>
       </div>
       {!touch && <Ready />}
-      {touch && fps && <Fps />}
+      {touch && fps && !choosing && <Fps />}
     </section>
   );
 };
@@ -217,18 +228,21 @@ export const Earned = () => {
   const salvage = useStore(hud, (h) => h.salvage);
   const fps = useStore(settings, (x) => x.showFps);
   const touch = useStore(device, (d) => d.current === 'touch');
+  const choosing = useStore(hud, (h) => h.offer !== null);
   return (
     <section className={`${s.corner} ${s.earned}`}>
       <div className={s.salvage}>
-        <Icon id="salvage" />
-        {thousands(salvage)}
+        <span>
+          <Icon id="salvage" />
+          {thousands(salvage)}
+        </span>
         {touch && (
           <button type="button" className={s.pause} aria-label="Pause" onClick={() => app.pause()}>
             <Icon id="pause" size="1.5em" />
           </button>
         )}
       </div>
-      {fps && !touch && <Fps />}
+      {fps && !touch && !choosing && <Fps />}
     </section>
   );
 };

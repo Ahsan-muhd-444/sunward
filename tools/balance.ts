@@ -1,14 +1,15 @@
 /**
  * Balance report: the autopilot plays sectors and prints how it went.
  *
- *   npx vitest run --config tools/balance.config.ts
+ *   npx vitest run --config tools/balance.config.ts tools/balance.ts
  *
- * It answers questions such as "how long is a boss fight" and "how often does a ship die".
+ * It answers questions such as "how long is a boss fight" and "how many points are there". How hard a sector feels
+ * is what tools/ladder.ts measures.
  */
 import { test } from 'vitest';
 import { SECTOR_ORDER } from '@/content/sectors';
 import type { DifficultyId, SectorId } from '@/sim/types';
-import { makeRun, playWithBot } from '../tests/helpers';
+import { makeRun, playWithBot, usualPlane } from '../tests/helpers';
 
 const difficulty = (process.env.DIFFICULTY ?? 'pilot') as DifficultyId;
 const sectors = (process.env.SECTORS?.split(',') ?? SECTOR_ORDER) as SectorId[];
@@ -19,19 +20,11 @@ for (const sector of sectors) {
   test.concurrent(
     `${sector}`,
     () => {
-      const upgradesByIndex = SECTOR_ORDER.indexOf(sector);
-      const lv = Math.min(5, upgradesByIndex);
       for (let seed = 1; seed <= seeds; seed++) {
-        const w = makeRun({
-          sector,
-          seed,
-          difficulty,
-          lives: 9,
-          upgrades: { hull: lv, shield: lv, regen: lv, damage: lv, rate: lv, missiles: lv, nova: lv },
-        });
+        const w = makeRun({ ...usualPlane(sector), seed, difficulty, lives: 9 });
         const marks: string[] = [];
         let bossAt = 0;
-        const r = playWithBot(w, 420, skill, (world) => {
+        const r = playWithBot(w, 600, skill, (world) => {
           if (world.boss && !bossAt) {
             bossAt = world.time;
             marks.push(

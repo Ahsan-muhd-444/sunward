@@ -1,5 +1,6 @@
+import { OPENS } from '@/content/powers';
 import { SECTOR_ORDER } from '@/content/sectors';
-import type { DifficultyId, SectorId, ShipId, WeaponId } from '@/sim/types';
+import type { DifficultyId, SectorId, ShipId, Unlocked, WeaponId } from '@/sim/types';
 import type { World } from '@/sim/world';
 import { ACHIEVEMENT, type AchievementId, type FlightWatcher } from './achievements';
 import { addScore, endlessOpen, mergeSector, type Profile } from './profile';
@@ -38,9 +39,15 @@ export interface RunResult {
   /** Place in the top ten, starting at 0. -1 means it did not make the list. */
   place: number;
   unlocked: Unlock[];
-  /** The campaign has just been finished for the first time. */
+  /** New weapons and powers on the road. Null when there are none. */
+  opened: Unlocked | null;
+  /** The shell has just been broken, or all the stars are back. A film follows, but only the first time. */
   finale: boolean;
 }
+
+/** Where the way leads from a sector that was cleared. The star chart opens at that place. */
+export const wayOn = (sector: SectorId): string =>
+  sector === 'corona' ? 'Beyond the sun' : sector === 'horizon' ? 'Star chart' : 'Next sector';
 
 /** Adds the outcome of a flight to the profile. Does not change its input. */
 export const settle = (
@@ -54,7 +61,7 @@ export const settle = (
   const endless = config.mode === 'endless';
   const { sector, difficulty } = config;
   const score = w.score.points;
-  const rank = cleared ? rankRun(stats, config.stats.hull) : null;
+  const rank = cleared ? rankRun(stats, config.stats.hull, sector) : null;
   const first = cleared && !p.sectors[sector]?.cleared ? FIRST_CLEAR : 0;
   const bonus = rank ? Math.round(stats.salvage * RANK_BONUS[rank.rank]) : 0;
   const best = score > 0 && score > (endless ? p.endlessScore : (p.sectors[sector]?.score ?? 0));
@@ -83,6 +90,7 @@ export const settle = (
       time: stats.time,
       difficulty,
     });
+    if (cleared) next.road = { ...p.road, [sector]: [...w.taken] };
   }
 
   const unlocked: Unlock[] = [];
@@ -91,11 +99,10 @@ export const settle = (
     if (after) unlocked.push(after);
     if (!endlessOpen(p) && endlessOpen(next)) unlocked.push('endless');
   }
-  const finale = cleared && sector === 'corona' && !p.finished;
-  if (finale) {
-    next.finished = true;
-    unlocked.push('eclipse');
-  }
+  next.finished ||= cleared && sector === 'corona';
+  next.starsBack ||= cleared && sector === 'horizon';
+  if (next.finished && !p.finished) unlocked.push('eclipse');
+  const finale = next.finished !== p.finished || next.starsBack !== p.starsBack;
 
   let place = -1;
   if (score > 0 && (cleared || endless)) {
@@ -139,6 +146,7 @@ export const settle = (
       best,
       place,
       unlocked,
+      opened: first > 0 ? OPENS[sector] : null,
       finale,
     },
   };

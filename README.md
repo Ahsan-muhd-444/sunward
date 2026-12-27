@@ -4,10 +4,11 @@
 
 **[Play it in your browser](https://ahsan-muhd-444.github.io/sunward/)**
 
-![Three moments from the game](docs/images/flight.webp)
+![Five moments from the game](docs/images/flight.webp)
 
 Sunward is a 3D space shooter that runs in the browser. Machines are building a black shell around
-the sun. You start at the frozen edge of the solar system, fly inward and break the shell open.
+the sun. You start at the frozen edge of the solar system, fly inward and break the shell open. After that
+you follow its pieces into the dark, to find out who built it.
 
 Every model, planet, sound and song is made by code. There is no downloaded art or music in it.
 
@@ -27,28 +28,40 @@ whole game is in this one file.
 | Nova, clears the screen | E | Wheel button | X | Button |
 | Overdrive, slows the enemy | Q | | Y | Button |
 | Change the camera | C | | View | In the settings |
+| Pick a power | 1, 2, 3 or fly through a gate | Fly through a gate | Fly through a gate | Tap a card or fly through a gate |
 | Pause | Esc | | Menu | Button |
 
 All keys can be changed in the settings.
 
 ## What is in it
 
-- Five sectors from ice to fire. Each has its own planet, light, music and boss, and the last one leads to an ending.
+- Ten sectors, first to the sun and then far behind it. Each has its own sky, music and boss, and something that you
+  only find there: a storm that aims at you, a dead star that flashes on the beat, walls of glass that send every shot back.
+- Three gates in every sector. Fly through one and you keep its power. There are 21 of them, and all of them can be seen
+  on your ship.
+- Seven weapons with five levels each. Next to the right power, a weapon melts into a golden form.
+- 14 kinds of enemies. Each one needs a different answer.
 - An endless mode with a new boss every five waves.
-- Eight kinds of enemies. Each one needs a different answer.
-- Three ships, three weapons with five levels each, missiles, wing drones and an upgrade tree.
-- 14 songs that get fuller when the fight gets wilder, and more than 50 sounds.
-- 25 awards, ranks from S to D, a top ten and a photo mode.
-- Four difficulty levels.
+- Three ships and eleven upgrades for them.
+- 24 songs that get fuller when the fight gets wilder, and 70 sounds.
+- 36 awards, ranks from S to D, a top ten and a photo mode.
+- Four difficulty levels. It is a hard game, so there is no shame in Cadet.
+
+People played the first version and told me what they did not like: it was too easy, some rocks in the background looked
+like the dangerous ones, and the powers were a bit boring. Version 2 is my answer. What I changed and why is in the
+[game design](docs/02-game-design.md).
 
 ## Pictures
 
 | | |
 |---|---|
 | ![Title screen](docs/images/title.webp) | ![Star chart](docs/images/chart.webp) |
+| ![A fight in the ice ring, the first sector](docs/images/ice.webp) | ![Three gates with a power each](docs/images/gates.webp) |
 | ![Leviathan, the boss of the second sector](docs/images/leviathan.webp) | ![Anvil, the boss of the third sector](docs/images/anvil.webp) |
-| ![Ash and Ember, the bosses of the fourth sector](docs/images/twins.webp) | ![Eclipse, the last boss](docs/images/eclipse.webp) |
-| ![Hangar](docs/images/hangar.webp) | ![Camera behind the ship](docs/images/chase.webp) |
+| ![Ash and Ember, the bosses of the fourth sector](docs/images/twins.webp) | ![Eclipse, the boss in front of the sun](docs/images/eclipse.webp) |
+| ![Loom, the boss of the sixth sector](docs/images/loom.webp) | ![Pharos, the boss of the seventh sector](docs/images/pharos.webp) |
+| ![Matriarch, the boss of the eighth sector](docs/images/matriarch.webp) | ![Echo, the boss of the ninth sector](docs/images/echo.webp) |
+| ![Nyx, the last boss](docs/images/nyx.webp) | ![Hangar](docs/images/hangar.webp) |
 
 ## Work on the code
 
@@ -81,7 +94,7 @@ It is written in TypeScript. The picture is drawn with three.js, the menus with 
 
 ## How it gets online
 
-Every push to `main` starts a run on GitHub. It checks the code, runs the unit tests and the five most important
+Every push to `main` starts a run on GitHub. It checks the code, runs all unit tests and the five most important
 browser tests, and then puts the new version online. If something fails, the old version stays. The steps are in
 [check.yml](.github/workflows/check.yml).
 

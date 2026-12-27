@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
   angleDelta,
-  approach,
   clamp,
   damp,
   distSqToSegment,
@@ -9,9 +8,7 @@ import {
   easeInOutCubic,
   easeOutBack,
   easeOutCubic,
-  easeOutExpo,
   lerpAngle,
-  remap,
   smoothstep,
   turnTowards,
 } from '@/core/math';
@@ -21,16 +18,6 @@ describe('ranges', () => {
     expect(clamp(-3, 0, 5)).toBe(0);
     expect(clamp(3, 0, 5)).toBe(3);
     expect(clamp(9, 0, 5)).toBe(5);
-  });
-
-  it('remap moves a value from one range to another and stops at the ends', () => {
-    expect(remap(5, 0, 10, 100, 200)).toBe(150);
-    expect(remap(-5, 0, 10, 100, 200)).toBe(100);
-    expect(remap(50, 0, 10, 100, 200)).toBe(200);
-  });
-
-  it('remap survives an empty range', () => {
-    expect(remap(1, 2, 2, 10, 20)).toBe(10);
   });
 
   it('smoothstep is flat at both ends', () => {
@@ -49,12 +36,6 @@ describe('movement over time', () => {
     for (let i = 0; i < 144; i++) b = damp(b, 10, 4, 1 / 144);
     expect(a).toBeCloseTo(b, 10);
     expect(a).toBeCloseTo(damp(0, 10, 4, 1), 10);
-  });
-
-  it('approach never overshoots', () => {
-    expect(approach(0, 1, 0.4)).toBeCloseTo(0.4);
-    expect(approach(0.9, 1, 0.4)).toBe(1);
-    expect(approach(1, 0, 0.4)).toBeCloseTo(0.6);
   });
 });
 
@@ -86,7 +67,6 @@ describe('easing curves', () => {
     ['easeInCubic', easeInCubic],
     ['easeInOutCubic', easeInOutCubic],
     ['easeOutBack', easeOutBack],
-    ['easeOutExpo', easeOutExpo],
   ])('%s starts at 0 and ends at 1', (_name, ease) => {
     expect(ease(0)).toBeCloseTo(0, 6);
     expect(ease(1)).toBeCloseTo(1, 6);

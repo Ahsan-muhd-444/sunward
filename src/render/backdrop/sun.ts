@@ -1,4 +1,5 @@
 import { AdditiveBlending, Color, Mesh, PlaneGeometry, ShaderMaterial, Vector3 } from 'three';
+import { CALM, calmShared } from '../calm';
 import { FAST_NOISE, noiseUniform } from '../gl/noise';
 
 const VERTEX = /* glsl */ `
@@ -10,6 +11,7 @@ const FRAGMENT = /* glsl */ `
 varying vec2 vP;
 uniform vec3 uColor;
 uniform float uPower, uDisc, uTime;
+${CALM}
 ${FAST_NOISE}
 void main() {
   float r = length(vP);
@@ -22,7 +24,7 @@ void main() {
   halo *= smoothstep(1., .25, r);
   vec3 warm = mix(uColor, uColor * uColor * vec3(1., .7, .42), smoothstep(uDisc, uDisc * 5., r));
   vec3 col = mix(uColor, vec3(1.), .4) * disc * uPower * .62 + warm * halo * uPower * .32;
-  gl_FragColor = vec4(col, 1.);
+  gl_FragColor = vec4(calm(col), 1.);
 }
 `;
 
@@ -46,6 +48,7 @@ export class SunDisc {
           uDisc: { value: 0.05 },
           uTime: { value: 0 },
           uNoise: noiseUniform,
+          ...calmShared,
         },
         blending: AdditiveBlending,
         transparent: true,

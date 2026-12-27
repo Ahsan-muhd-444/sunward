@@ -1,4 +1,4 @@
-import { expect, HALFWAY, NEARLY_DONE, test } from './game';
+import { AT_THE_HOLE, expect, HALFWAY, NEARLY_DONE, test } from './game';
 
 test('a first flight with the keyboard: steer, fire, dash, pause and go on', async ({ game, page }) => {
   await game.start();
@@ -62,10 +62,46 @@ test('a gauge turns see-through while the ship is behind it', async ({ game, pag
   await expect.poll(() => light('vitals')).toBe(1);
   await page.mouse.move(60, 520, { steps: 12 });
   await expect.poll(() => light('vitals')).toBeLessThan(0.5);
+  await expect(page.locator('[class*="_vitals_"]')).toHaveAttribute('data-back', 'ship');
   expect(await light('weapons')).toBe(1);
   await page.mouse.move(740, 520, { steps: 12 });
   await expect.poll(() => light('weapons')).toBeLessThan(0.5);
   await expect.poll(() => light('vitals')).toBe(1);
+});
+
+test('a message turns see-through while something dangerous is behind it', async ({ game, page }) => {
+  await game.start({ profile: HALFWAY });
+  await page.evaluate(() => window.sunward.launch({ sector: 'rime', seed: 3 }));
+  await game.inFlight();
+  await page.waitForFunction(() => window.sunward.session!.world.phase === 'fight');
+  await page.evaluate(() => {
+    const { session, state } = window.sunward;
+    const { world } = session!;
+    session!.paused = true;
+    for (const pool of [world.hostile, world.rocks, world.enemies, world.beams]) pool.clear();
+    state.set({ awards: ['loaded'] });
+  });
+  const card = page.getByRole('status').filter({ hasText: 'Fully loaded' });
+  await expect(card).toBeInViewport({ ratio: 0.95 });
+  await expect(card).not.toHaveAttribute('data-back');
+
+  // A shot right behind the middle of the card.
+  await card.evaluate((el) => {
+    const { engine, session } = window.sunward;
+    const { camera } = engine!.stage;
+    const box = el.getBoundingClientRect();
+    const eye = camera.position;
+    const way = eye
+      .clone()
+      .set((box.left + box.right) / innerWidth - 1, 1 - (box.top + box.bottom) / innerHeight, 0.5)
+      .unproject(camera)
+      .sub(eye);
+    const far = -eye.y / way.y;
+    session!.world.shootHostile('orb', eye.x + way.x * far, eye.z + way.z * far, Math.PI, 8);
+  });
+  await expect(card).toHaveAttribute('data-back', 'danger');
+  await page.evaluate(() => window.sunward.session!.world.hostile.clear());
+  await expect(card).not.toHaveAttribute('data-back');
 });
 
 test('the game waits when the window is no longer in front', async ({ game, page }) => {
@@ -131,19 +167,47 @@ test('a lost flight shows how far it went, and the next try is one key away', as
   expect((await game.ship()).phase).toBe('intro');
 });
 
-test('the last boss opens the film, and the film ends on the result', async ({ game, page }) => {
+test('the boss at the sun opens the film, and after the film the way goes on', async ({ game, page }) => {
   await game.start({ profile: NEARLY_DONE });
   await page.evaluate(() => window.sunward.launch({ sector: 'corona', seed: 4, difficulty: 'cadet' }));
   await game.inFlight();
+  // The rules and the way back are the point here, not how well the autopilot flies.
+  await page.evaluate(() => Object.assign(window.sunward.session!.world.player, { lives: 99 }));
   await game.hurry(true);
   await page.waitForFunction(() => window.sunward.state.get().screen === 'ending', null, { timeout: 60_000 });
   await page.waitForTimeout(1500);
   await page.keyboard.press('Escape');
-  await expect(page.getByRole('heading', { name: /is free$/ })).toBeVisible();
-  await game.button('Star chart').click();
-  await game.button(/^Corona/).click();
+  await expect(game.heading('The sun is free')).toBeVisible();
+  await expect(page.getByText('Five more sectors wait beyond the sun.')).toBeVisible();
+
+  // The chart turns to the other side of the sun, where the next flight is.
+  await game.button('Beyond the sun').click();
+  await expect(game.heading('The Wake')).toBeVisible();
+  await expect(game.button('Launch')).toBeEnabled();
+  await game.button('Around the sun').click();
+  await expect(game.heading('Corona')).toBeVisible();
   await expect(game.button('Watch the ending again')).toBeVisible();
   await expect(page.getByRole('radio', { name: 'Eclipse' })).toBeEnabled();
+});
+
+test('the last boss of all brings the stars back, and the second film can be seen again', async ({ game, page }) => {
+  await game.start({ profile: AT_THE_HOLE });
+  await page.evaluate(() => window.sunward.launch({ sector: 'horizon', seed: 4, difficulty: 'cadet' }));
+  await game.inFlight();
+  await page.evaluate(() => Object.assign(window.sunward.session!.world.player, { lives: 99 }));
+  await game.hurry(true);
+  await page.waitForFunction(() => window.sunward.state.get().screen === 'ending', null, { timeout: 90_000 });
+  await page.waitForTimeout(1500);
+  await page.keyboard.press('Escape');
+  await expect(game.heading('The stars are back')).toBeVisible();
+
+  await game.button('Star chart').click();
+  await expect(game.heading('Event Horizon')).toBeVisible();
+  await game.button('Watch the ending again').click();
+  await page.waitForFunction(() => window.sunward.state.get().screen === 'ending');
+  await expect(page.getByText(/^Nyx fell/)).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(game.heading('Event Horizon')).toBeVisible();
 });
 
 test('endless mode travels on after every boss', async ({ game, page }) => {

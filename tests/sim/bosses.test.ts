@@ -113,7 +113,7 @@ describe.each(BOSSES)('%s', (id) => {
       look();
       return safe(w);
     });
-    beat(w, 180, 200, look);
+    beat(w, w.boss!.maxHp / 100, 200, look);
     expect(w.boss).toBeNull();
     expect(broken).toBe(0);
     expect(furthest).toBeLessThan(ARENA.halfW + 8);
@@ -125,7 +125,7 @@ describe.each(BOSSES)('%s', (id) => {
 
   it('can be beaten, goes through all of its phases and tells everybody', () => {
     const { w, b, events } = fight(id);
-    const all = [...events, ...beat(w, 400)];
+    const all = [...events, ...beat(w, b.maxHp / 100)];
     expect(w.boss).toBeNull();
     const phases = all.filter((e) => e.t === 'bossPhase').map((e) => e.phase);
     expect(phases).toEqual(Array.from({ length: BOSS_PHASES[id] - 1 }, (_, i) => i + 2));
@@ -135,6 +135,24 @@ describe.each(BOSSES)('%s', (id) => {
     expect(b.hp).toBe(0);
     expect(w.score.points).toBeGreaterThan(7000);
     expect(w.stats.bossTime).toBeGreaterThan(5);
+  });
+
+  it('loses something useful with every new phase', () => {
+    const { w } = fight(id);
+    w.player.x = w.player.px = ARENA.halfW;
+    const kinds: string[] = [];
+    let phase = 1;
+    beat(w, 400, 200, () => {
+      const b = w.boss;
+      if (!b || b.phase === phase) return;
+      phase = b.phase;
+      const found: string[] = [];
+      w.pickups.forEach((p) => {
+        if (p.kind !== 'salvage' && p.age < 0.1) found.push(p.kind);
+      });
+      kinds.push(...found);
+    });
+    expect(kinds).toHaveLength(BOSS_PHASES[id] - 1);
   });
 
   it('leaves an empty stage: no shots, no beams, no helpers', () => {

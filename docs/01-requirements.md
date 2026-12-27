@@ -16,10 +16,10 @@ minimum. The rest of this page is what comes on top.
 | B6 | Green health bar | Shield that recharges, plus hull |
 | B7 | Three lives, then game over | Same, plus extra lives for a high score |
 | B8 | Shield power-up | Shield and repair pickups |
-| B9 | Bolt power-up: double shot, then triple with a rocket | Three weapon families with five levels each, homing missiles, wing drones |
+| B9 | Bolt power-up: double shot, then triple with a rocket | Seven weapons with five levels each, homing missiles, wing drones, 21 powers |
 | B10 | Sprite explosions | Ray-marched fireballs, sparks, debris, shockwaves that bend the picture |
-| B11 | Gets harder as the score goes up | Four difficulty levels, five sectors that get harder, an endless mode that never stops getting harder |
-| B12 | One background picture | Five different places, each with its own planet, light and music |
+| B11 | Gets harder as the score goes up | Four difficulty levels, ten sectors that get harder, an endless mode that never stops getting harder |
+| B12 | One background picture | Ten different places, each with its own sky, light and music |
 
 ## 2. What I wanted
 
@@ -39,14 +39,14 @@ minimum. The rest of this page is what comes on top.
 
 ### Playing
 
-- G1. Five sectors, each with its own waves and a boss. The last one ends the story.
+- G1. Ten sectors, each with its own waves and a boss. The fifth and the tenth end a part of the story.
 - G2. Endless mode that gets harder until you lose.
-- G3. At least eight enemy types that behave differently from each other.
-- G4. Five bosses with several phases.
-- G5. Three weapon families (Pulse, Scatter, Lance), five levels each.
+- G3. At least eight enemy types that behave differently from each other. Now there are 14.
+- G4. Ten bosses with several phases.
+- G5. Seven weapons, five levels each.
 - G6. Homing missiles and wing drones.
 - G7. Dash, Nova bomb and Overdrive (slows the enemy down).
-- G8. Pickups: weapon, shield, repair, missile, drone, nova, salvage.
+- G8. Pickups: power, weapon, shield, repair, missile, drone, nova, salvage. Extra ship and Sunheart are rare.
 - G9. Score chain, graze bonus, sector rank from S to D.
 - G10. Three ships that feel different, and an upgrade tree paid for with salvage.
 - G11. Four difficulty levels.
@@ -83,7 +83,7 @@ bothered me.
 - N3. Set pieces between the waves: rock walls with one gap, mines on a string that burn like a fuse,
   and guns that fire between red lines.
 - N4. Every boss gets an entrance and shows its name.
-- N5. 25 awards and a photo mode.
+- N5. 36 awards and a photo mode.
 - N6. A lost flight shows how far you got, so the next try has a goal.
 - N7. The size of the 3D picture changes by itself, so the game stays smooth on weaker laptops.
 - N8. Everything is drawn once behind the loading screen, so nothing stutters the first time you see it.
@@ -96,7 +96,21 @@ bothered me.
 - N13. It fits into every window: a phone with a camera in its screen, an upright tablet, half of a laptop
   screen or a very wide monitor.
 
-## 5. Not included
+## 5. Version 2: what the first players said
+
+The first players tried version 1. They liked the graphics and that it runs so smoothly, so both had to stay. This is
+the list I made from everything else, in my own words.
+
+| # | What bothered them | What I changed |
+|---|---|---|
+| P1 | Some rocks hit you and others do not, and you cannot see which | No rocks, ships or wrecks in the background any more. If it is solid, it is dangerous |
+| P2 | The enemies are hard to see | New colours for every enemy, a red edge around everything dangerous, and the sky steps back during a fight |
+| P3 | It is too easy. You can fly into rocks again and again before you lose a ship | Every sector is harder, the first one too. A new ship is lost after four normal shots, before it was eleven |
+| P4 | The boss attacks are weak | All bosses attack without long breaks, and each of them has attacks that only it can do |
+| P5 | There should be more sectors, and each one much harder than the last | Five new sectors, each with a rule of its own, a boss, music and a part of the story |
+| P6 | There are not enough powers, and they change too little | Three gates in every sector with a choice of three powers, 21 powers that you can see on the ship, and seven golden weapons |
+
+## 6. Not included
 
 Online multiplayer, accounts, online leaderboards and in-app purchases. All of them need a server, and
 they would not make the game more fun for somebody who only has five minutes.

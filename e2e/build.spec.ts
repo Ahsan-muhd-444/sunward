@@ -12,7 +12,8 @@ test('no shader is built after the loading screen, so nothing can stutter', asyn
     () => window.sunward.state.get().screen === 'hangar' && !window.sunward.state.get().covered,
   );
   expect(await game.newShaders(), 'in the menus').toEqual([]);
-  for (const sector of ['rime', 'corona'] as const) {
+  // The first one, and those with the most things that no other sector has. tools/shaders.ts looks at all ten.
+  for (const sector of ['rime', 'glass', 'horizon'] as const) {
     await page.evaluate((id) => window.sunward.launch({ sector: id, seed: 11, difficulty: 'cadet' }), sector);
     await page.waitForFunction((id) => window.sunward.session?.sector === id, sector);
     await game.inFlight();

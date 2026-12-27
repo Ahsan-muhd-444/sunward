@@ -12,6 +12,7 @@ import { HudFeed } from './hud';
 import type { Input } from './input';
 import { Lesson } from './lesson';
 import type { Profile } from './profile';
+import { bringAlong, openFor } from './road';
 import { NO_EVENTS, type GameScene } from './scene';
 
 export interface RunSetup {
@@ -60,6 +61,8 @@ export class Session implements GameScene {
       sector: setup.sector,
       difficulty: setup.difficulty,
       stats,
+      // Endless is a road of its own. It starts with bare hands, but everything can hang in its gates.
+      ...(setup.mode === 'sector' && { cards: bringAlong(profile, setup.sector), open: openFor(profile) }),
     });
     this.watcher = new FlightWatcher(profile, hooks.award);
     this.lesson = profile.lesson ? null : new Lesson(hooks.lessonDone);
@@ -93,6 +96,7 @@ export class Session implements GameScene {
     }
     const { world: w, clock, input } = this;
     this.current = input.poll(this.camera, w.player.x, w.player.z, realDt);
+    if (!w.offer) input.chosen();
     clock.advance(realDt, this.step);
     this.dt = clock.dt;
     const events = w.drainEvents();
@@ -114,6 +118,7 @@ export class Session implements GameScene {
     for (let i = from; i < w.events.length; i++) {
       const { t } = w.events[i]!;
       if (t === 'dash' || t === 'nova' || t === 'overdrive') input.used(t);
+      if (t === 'power') input.chosen();
     }
   };
 

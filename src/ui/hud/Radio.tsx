@@ -11,7 +11,7 @@ const SPEED = 46;
 
 const Card = ({ card }: { card: RadioCard }) => {
   const line = useRef<HTMLParagraphElement>(null);
-  const box = useStepBack<HTMLElement>();
+  const box = useStepBack<HTMLElement>({ plate: true });
   const state = useRef({ time: 0, shown: 0 });
   useFrame((dt) => {
     const t = state.current;

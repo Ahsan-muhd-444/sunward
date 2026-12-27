@@ -57,12 +57,16 @@
   }
 }
 
+/* A boss may fly right behind its own name, so the name has a dark cloud of its own. */
 .name {
   display: flex;
   justify-content: center;
   align-items: center;
   gap: 0.6em;
-  margin-top: 0.15em;
+  width: fit-content;
+  margin: -0.15em auto 0;
+  padding: 0.3em 1.5em 0.42em;
+  background: radial-gradient(closest-side, rgb(4 13 16 / 0.86) 35%, rgb(4 13 16 / 0.62) 68%, transparent);
   font-family: var(--display);
   font-size: 1.55em;
   font-weight: 800;
@@ -79,7 +83,7 @@
   width: 0.62em;
   height: 0.42em;
   border-radius: 0.06em 1em 1em 0.06em;
-  background: rgb(242 230 206 / 0.24);
+  background: rgb(242 230 206 / 0.34);
 }
 
 .phases i[data-on] {

@@ -1,7 +1,7 @@
 import type { Keys } from '../src/game/settings';
-import { HALFWAY, NEARLY_DONE, test } from './game';
+import { AT_THE_HOLE, HALFWAY, test } from './game';
 import { inEveryShape, type Shape } from './layout';
-import { film, FLIGHTS, flights, menus } from './tour';
+import { farOut, films, FLIGHTS, flights, menus } from './tour';
 
 /** Windows that people really have. */
 const WINDOWS: readonly Shape[] = [
@@ -47,6 +47,11 @@ test.describe('nothing is cut off, covered or on top of something else, whatever
     await menus(game, await inEveryShape(page, isMobile ? TOUCH : WINDOWS));
   });
 
+  test('in the menus of somebody who has come far', async ({ game, page, isMobile }) => {
+    await game.start({ profile: AT_THE_HOLE });
+    await farOut(game, await inEveryShape(page, isMobile ? TOUCH : WINDOWS));
+  });
+
   test('in flight and after it', async ({ game, page, isMobile }) => {
     await game.start({
       profile: { upgrades: { hull: 3, shield: 3, damage: 3, nova: 5 } },
@@ -60,8 +65,8 @@ test.describe('nothing is cut off, covered or on top of something else, whatever
     await flights(game, await inEveryShape(page, isMobile ? TOUCH : WINDOWS));
   });
 
-  test('in the film at the end', async ({ game, page, isMobile }) => {
-    await game.start({ profile: { ...NEARLY_DONE, finished: true } });
-    await film(game, await inEveryShape(page, isMobile ? TOUCH : WINDOWS));
+  test('in the two films', async ({ game, page, isMobile }) => {
+    await game.start({ profile: AT_THE_HOLE });
+    await films(game, await inEveryShape(page, isMobile ? TOUCH : WINDOWS));
   });
 });

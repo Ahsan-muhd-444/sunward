@@ -162,4 +162,3 @@ export const PATHS = {
 } as const satisfies Record<string, FlightPath>;
 
 export type PathId = keyof typeof PATHS;
-export const PATH_IDS = Object.keys(PATHS) as PathId[];

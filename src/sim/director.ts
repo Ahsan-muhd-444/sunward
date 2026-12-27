@@ -2,8 +2,9 @@ import type { Script } from '@/core/script';
 import { ENEMIES } from '@/content/enemies';
 import type { PathId } from '@/content/paths';
 import { startBoss } from './boss';
-import type { BossId, Enemy, EnemyId, RockSize } from './types';
-import type { World } from './world';
+import { openGates } from './gates';
+import { Hazards } from './hazards';
+import type { BossId, Enemy, EnemyId } from './types';
 
 export interface SquadOptions {
   mirror?: boolean;
@@ -20,30 +21,7 @@ export interface SquadOptions {
   stagger?: number;
 }
 
-export interface RockOptions {
-  /** Weights for the sizes S, M, L, XL. */
-  sizes?: [number, number, number, number];
-  speed?: [number, number];
-  /** How much rocks drift sideways. */
-  drift?: number;
-}
-
-export interface FuseOptions {
-  /** How far the string reaches to the sides, and how often it goes back and forth. */
-  swing?: number;
-  turns?: number;
-  /** From the first to the last mine. */
-  length?: number;
-  speed?: number;
-  mirror?: boolean;
-  /** A second string, mirrored, that crosses the first one. */
-  double?: boolean;
-}
-
 const WARNING_TIME = 2.6;
-/** Where the mines of a string wait before they rise. */
-const DEEP = -15;
-
 /**
  * The words used to write sectors. Sector scripts read like a list of events:
  *
@@ -51,14 +29,7 @@ const DEEP = -15;
  *   yield d.cleared(8);
  *   yield* d.boss('harrow');
  */
-export class Director {
-  constructor(readonly w: World) {}
-
-  /** Runs a script next to the current one. */
-  also(script: Script): void {
-    this.w.script.start(script, 'side');
-  }
-
+export class Director extends Hazards {
   radio(line: string): void {
     this.w.emit({ t: 'radio', line });
   }
@@ -147,10 +118,27 @@ export class Director {
         a: i * 1.7,
         b: o.swing ?? 7,
         y: -12,
-        fireT: 1.4 + i * 0.3,
+        fireT: 1 + i * 0.25,
         elite: o.elite ?? false,
       });
       yield o.gap ?? 0.7;
+    }
+  }
+
+  /**
+   * Pairs with a beam between them. They turn around each other on their way down, `reach` units away from
+   * the middle, and every second pair turns the other way.
+   */
+  *lashes(pairs: number, o: { gap?: number; elite?: boolean; reach?: number } = {}): Script {
+    const { w } = this;
+    const { reach = 7 } = o;
+    for (let i = 0; i < pairs; i++) {
+      const x = pairs === 1 ? 0 : (i % 2 === 0 ? -1 : 1) * 8;
+      const spec: Partial<Enemy> = { hx: x, hz: -74, y: 11, b: reach, elite: o.elite ?? false };
+      const lead = w.spawnEnemy('lash', x, -74, { ...spec, mirror: 1, dist: i % 2 === 0 ? 1 : -1 });
+      const mate = w.spawnEnemy('lash', x, -74, { ...spec, mirror: -1, a: lead?.id ?? 0 });
+      if (lead && mate) lead.a = mate.id;
+      yield o.gap ?? 2.6;
     }
   }
 
@@ -169,108 +157,15 @@ export class Director {
     }
   }
 
-  /** Rocks for `time` seconds, `rate` per second on average. */
-  *rocks(time: number, rate: number, o: RockOptions = {}): Script {
+  /** Three gates, and all the time in the world to fly through one of them. */
+  *gates(): Script {
     const { w } = this;
-    const [s, m, l, xl] = o.sizes ?? [4, 4, 2, 0];
-    const [slow, fast] = o.speed ?? [10, 17];
-    const table: { item: RockSize; weight: number }[] = [
-      { item: 0, weight: s },
-      { item: 1, weight: m },
-      { item: 2, weight: l },
-      { item: 3, weight: xl },
-    ];
-    const count = Math.round(time * rate * w.difficulty.rocks);
-    const gap = time / Math.max(1, count);
-    for (let i = 0; i < count; i++) {
-      const size = w.rng.weighted(table);
-      const x = w.rng.range(-23, 23);
-      const v = w.rng.range(slow, fast) * (1.15 - size * 0.12);
-      const drift = o.drift ?? 2.5;
-      // Rocks on the outside drift inwards, so they always matter.
-      w.spawnRock(size, x, -68, w.rng.range(-drift, drift) - x * 0.06, v);
-      yield gap * w.rng.range(0.6, 1.4);
-    }
-  }
-
-  /** A wall of rocks from side to side. It has one gap, `width` wide, and it can be shot to pieces. */
-  *wall(gap: number, o: { width?: number; speed?: number; slant?: number; rich?: boolean } = {}): Script {
-    const { w } = this;
-    const { width = 9, speed = 12, slant = 0 } = o;
-    for (let x = -24.2; x < 25; x += 4.4) {
-      if (Math.abs(x - gap) < width / 2 + 2) continue;
-      w.spawnRock(
-        w.rng.chance(0.62) ? 2 : 1,
-        x + w.rng.range(-0.5, 0.5),
-        -70 - Math.abs(slant) * 24 + slant * x - w.rng.range(0, 2),
-        0,
-        speed,
-      );
-    }
-    // Something worth picking up shows where the gap is.
-    if (o.rich) w.spawnRock(1, gap, -72 - Math.abs(slant) * 24 + slant * gap, 0, speed, true);
-    yield 0;
-  }
-
-  /**
-   * Mines on a string that winds from left to right. The whole string rises out of the deep and then
-   * drifts towards you. When one mine goes off, the fire runs along to both ends.
-   */
-  *fuse(o: FuseOptions = {}): Script {
-    const { w } = this;
-    const { swing = 13, turns = 1.5, speed = 6.5, length = 38, mirror = false } = o;
-    const side = mirror ? -1 : 1;
-    const start = w.time;
-    let lastX = Infinity;
-    let lastD = Infinity;
-    for (let d = 0; d <= length; d += 0.25) {
-      const x = Math.sin((d / length) * turns * Math.PI * 2) * swing * side;
-      // All neighbours are equally far apart, however the string bends.
-      if (Math.hypot(x - lastX, d - lastD) < 2.75) continue;
-      lastX = x;
-      lastD = d;
-      const z = -21 - d + (w.time - start) * speed;
-      w.spawnEnemy('mine', x, z, { y: DEEP, vz: speed });
-      if (o.double && Math.abs(x) > 1.6) w.spawnEnemy('mine', -x, z, { y: DEEP, vz: speed });
-      yield 0.035;
-    }
-  }
-
-  /** Waits until there are no mines left, or until `limit` seconds have passed. */
-  burnt(limit = 10): () => boolean {
-    const { w } = this;
-    const end = w.time + limit;
-    return () => {
-      if (w.time >= end) return true;
-      for (let i = 0; i < w.enemies.count; i++) if (w.enemies.items[i]!.kind === 'mine') return false;
-      return true;
-    };
-  }
-
-  /**
-   * Beams from guns far away. `lines` are places from left to right, or from front to back with
-   * `rows`. Thin red lines show where they will burn, so there is always a safe lane.
-   */
-  *barrage(lines: readonly number[], o: { rows?: boolean; warm?: number; gap?: number; width?: number } = {}): Script {
-    const { w } = this;
-    const warm = (o.warm ?? 1.25) / Math.sqrt(w.difficulty.fireRate);
-    for (const [i, line] of lines.entries()) {
-      const left = i % 2 === 0;
-      w.spawnBeam({
-        x: o.rows ? (left ? -48 : 48) : line,
-        z: o.rows ? line : -90,
-        heading: o.rows ? (left ? -Math.PI / 2 : Math.PI / 2) : Math.PI,
-        width: o.width ?? 1.1,
-        warm,
-        live: 0.4,
-      });
-      yield o.gap ?? 0.06;
-    }
-  }
-
-  /** One large rock full of crystals. Always drops a pickup. */
-  richRock(size: RockSize = 2, x = this.w.rng.range(-12, 12)): void {
-    this.w.spawnRock(size, x, -68, 0, 9, true);
+    yield this.cleared(6);
+    w.script.stop('side');
+    yield () => w.player.alive && w.player.respawnT <= 0;
+    openGates(w);
+    yield () => w.offer === null;
+    yield 0.8;
   }
 
   /** Warning, entrance and fight. Ends when the boss is gone. */

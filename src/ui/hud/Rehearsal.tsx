@@ -1,15 +1,20 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { OPENS } from '@/content/powers';
 import { app } from '@/game/app';
 import { BOSS_CARDS, hud, live, NOTHING, type HudState } from '@/game/hud';
+import { newProfile, type Profile } from '@/game/profile';
 import type { RunResult } from '@/game/results';
 import { Button } from '../common/Button';
 import { Icon } from '../common/Icon';
 import { Portrait } from '../common/Portrait';
 import { Help } from '../overlays/Help';
+import { Loadout } from '../overlays/Loadout';
 import { Settings } from '../overlays/Settings';
 import { AwardCard } from '../screens/Awards';
+import { ChartSky } from '../screens/ChartSky';
 import { Credits } from '../screens/Ending';
 import { Hangar } from '../screens/Hangar';
+import { RoadPage } from '../screens/PowerRoad';
 import { Records } from '../screens/Records';
 import { ResultPage } from '../screens/Results';
 import { StarChart } from '../screens/StarChart';
@@ -17,9 +22,15 @@ import { Title } from '../screens/Title';
 import { Hud } from './Hud';
 import s from './Rehearsal.module.css';
 
+const GATE = { name: 'Test', text: 'Test.', icon: 'wings', had: 1, rank: 2 } as const;
+
 const ON: Partial<HudState> = {
   shown: true,
   level: 3,
+  powers: [
+    { id: 'wings', rank: 2 },
+    { id: 'moons', rank: 1 },
+  ],
   missiles: 2,
   drones: 1,
   nova: 1,
@@ -65,6 +76,7 @@ const LOST: RunResult = {
   best: true,
   place: 0,
   unlocked: [],
+  opened: null,
   finale: false,
 };
 const LINES = ['kills', 'hull', 'aim', 'chain', 'lives'].map((id) => ({
@@ -81,6 +93,7 @@ const WON = {
   rank: { rank: 'S', points: 95, lines: LINES },
   first: 150,
   unlocked: ['tempest', 'endless'],
+  opened: OPENS.rime,
 } as RunResult;
 
 const ECLIPSE: Partial<HudState> = {
@@ -88,6 +101,27 @@ const ECLIPSE: Partial<HudState> = {
   film: true,
   bossEntrance: true,
   boss: { id: 'eclipse', ...BOSS_CARDS.eclipse, phase: 1, phases: 4 },
+};
+/** The gates: first all three, then one of them is taken. */
+const GATES: Partial<HudState> = {
+  ...ON,
+  warning: false,
+  offer: {
+    key: -1,
+    cards: [
+      { ...GATE, look: 'guns' },
+      { ...GATE, look: 'fusion' },
+      { ...GATE, look: 'guard' },
+    ],
+    taken: null,
+  },
+};
+const TAKEN: Partial<HudState> = {
+  ...GATES,
+  fused: true,
+  golden: true,
+  level: 6,
+  offer: { ...GATES.offer!, taken: 1 },
 };
 const HARROW: Partial<HudState> = { ...ON, boss: { id: 'harrow', ...BOSS_CARDS.harrow, phase: 1, phases: 3 } };
 
@@ -103,15 +137,33 @@ const SECOND = (
   <>
     <ResultPage r={WON} />
     <Help />
+    {/* The way beyond the sun. The real chart comes after it, because the sky remembers what was shown last. */}
+    <ChartSky p={newProfile()} sector="nest" endless={false} onLaunch={() => {}} />
     <StarChart />
     <Title />
   </>
 );
+/** Somebody who has cleared the first level. */
+const ON_THE_WAY: Profile = {
+  ...newProfile(),
+  sectors: { rime: { cleared: true, rank: 'A', score: 1, time: 1, difficulty: 'pilot' } },
+};
 const THIRD = (
   <>
     <Hangar />
     <ResultPage r={{ ...LOST, bossLeft: null }} />
     <Credits />
+  </>
+);
+const FOURTH = (
+  <>
+    <div className={s.road}>
+      <RoadPage p={ON_THE_WAY} ship="kestrel" at={null} />
+    </div>
+    <div className={s.road} data-second="">
+      <RoadPage p={ON_THE_WAY} ship="kestrel" at={{ sector: 'rime', index: 0 }} />
+    </div>
+    <Loadout p={{ weapon: 'pulse', level: 6, fused: 'pulse', powers: { wings: 2, moons: 1 } }} />
   </>
 );
 
@@ -133,12 +185,17 @@ const SCENES: readonly Scene[] = [
   { hud: OFF },
   { hud: ON },
   { hud: ON, still: true },
+  { hud: GATES },
+  { hud: GATES, still: true },
+  { hud: TAKEN },
   { hud: OFF, screens: FIRST },
   { hud: OFF, screens: FIRST, still: true, lit: true },
   { hud: OFF, screens: SECOND, lit: true },
   { hud: OFF, screens: SECOND, still: true },
   { hud: OFF, screens: THIRD },
   { hud: OFF, screens: THIRD, still: true, lit: true },
+  { hud: OFF, screens: FOURTH },
+  { hud: OFF, screens: FOURTH, still: true, lit: true },
 ];
 /**
  * One of everything a tile can hold: a colour blend, a picture with a filter, a plain picture and a surface.

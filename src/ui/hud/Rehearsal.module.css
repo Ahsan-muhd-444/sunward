@@ -118,6 +118,18 @@
   }
 }
 
+/* The pages of the power road, side by side. */
+.road {
+  position: absolute;
+  top: 2rem;
+  left: 2rem;
+  width: 35rem;
+}
+
+.road[data-second] {
+  left: 40rem;
+}
+
 /* ------------------------------------------------------------ how a scene is shown */
 
 /* As if the mouse was on every button at once. */

@@ -12,6 +12,12 @@ import { FAST_NOISE, noiseUniform } from '../gl/noise';
 
 const STRIDE = 16;
 
+/** Larger pieces than this look like a rock, and people try to dodge them. */
+const CRUMB = 0.34;
+
+const rand = (a: number, b: number): number => a + (b - a) * Math.random();
+const spread = (v: number): number => (Math.random() - 0.5) * 2 * v;
+
 const VERTEX = /* glsl */ `
 attribute float aCorner;
 attribute vec4 d0; // position, start
@@ -164,6 +170,48 @@ export class Debris {
     data[o + 15] = chunk ? 1 : 0;
     this.head = (this.head + 1) % this.capacity;
     this.written++;
+  }
+
+  /**
+   * Throws pieces in all directions. During a fight they stay small and are gone soon, because what looks
+   * like a rock has to be one. Only a `wreck`, after which nothing else is left, breaks into large pieces.
+   */
+  scatter(
+    count: number,
+    x: number,
+    y: number,
+    z: number,
+    speed: number,
+    size: number,
+    color: readonly [number, number, number],
+    heat: number,
+    chunk: boolean,
+    vx: number,
+    vz: number,
+    wreck = false,
+  ): void {
+    const largest = wreck ? size : Math.min(size, CRUMB);
+    for (let i = 0; i < count; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const v = speed * rand(0.25, 1);
+      const shade = rand(0.65, 1.2);
+      this.emit(
+        x + Math.sin(a) * size,
+        y,
+        z + Math.cos(a) * size,
+        Math.sin(a) * v + vx,
+        spread(0.7) * v,
+        Math.cos(a) * v + vz,
+        wreck ? rand(0.8, 1.9) : rand(0.35, 0.85),
+        largest * rand(0.35, 1),
+        color[0] * shade,
+        color[1] * shade,
+        color[2] * shade,
+        heat,
+        chunk,
+        spread(13),
+      );
+    }
   }
 
   setLight(dir: Vector3, key: Color, sky: Color, ground: Color): void {

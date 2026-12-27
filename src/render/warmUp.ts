@@ -1,10 +1,14 @@
 import { Color } from 'three';
+import { MAX_RANK, POWER_ORDER } from '@/content/powers';
 import { SECTOR_ORDER } from '@/content/sectors';
-import { buildStats } from '@/content/ships';
+import { buildStats, SHIP_ORDER } from '@/content/ships';
 import { startBoss } from '@/sim/boss';
 import { idleInput } from '@/sim/bot';
 import { BOSS_INTRO_TIME, STEP } from '@/sim/config';
-import type { BossId, EnemyId, HostileShot, PickupId, RockSize } from '@/sim/types';
+import { lightFire } from '@/sim/fires';
+import { GATE_ARRIVE, openGates } from '@/sim/gates';
+import { useSun } from '@/sim/powers';
+import type { Boss, BossId, EnemyId, HostileShot, PickupId, RockSize, ShipId } from '@/sim/types';
 import { World } from '@/sim/world';
 import { ShadersAhead } from './gl/ahead';
 import { ENEMY_ORDER } from './models/enemyShips';
@@ -12,7 +16,7 @@ import { places } from './models/places';
 import type { GameView } from './gameView';
 import type { Stage } from './stage';
 
-const SHOTS: readonly HostileShot[] = ['orb', 'needle', 'heavy', 'shard'];
+const SHOTS: readonly HostileShot[] = ['orb', 'needle', 'heavy', 'shard', 'seeker'];
 const PICKUPS: readonly PickupId[] = [
   'power',
   'weapon',
@@ -22,9 +26,32 @@ const PICKUPS: readonly PickupId[] = [
   'drone',
   'nova',
   'life',
+  'star',
   'salvage',
 ];
-const BOSSES: readonly BossId[] = ['harrow', 'leviathan', 'anvil', 'twins', 'eclipse'];
+const BOSSES: readonly BossId[] = [
+  'harrow',
+  'leviathan',
+  'anvil',
+  'twins',
+  'eclipse',
+  'loom',
+  'pharos',
+  'matriarch',
+  'echo',
+  'nyx',
+];
+/** Every boss once. Only Echo comes once for each ship, because it looks like the one that the player flies. */
+export const FIGHTS: readonly (readonly [boss: BossId, against: ShipId])[] = BOSSES.flatMap((id) =>
+  (id === 'echo' ? SHIP_ORDER : SHIP_ORDER.slice(0, 1)).map((ship) => [id, ship] as const),
+);
+
+/** Shows what a boss keeps for later: hidden parts, the weak spot behind its armour, the fire of its last phase. */
+export const showWhole = (b: Boss): void => {
+  for (const p of b.parts) if (p.state !== 'dead') p.state = 'open';
+  b.open = b.popen = 1;
+  b.rage = 1;
+};
 
 /**
  * Draws one of everything.
@@ -34,7 +61,7 @@ const BOSSES: readonly BossId[] = ['harrow', 'leviathan', 'anvil', 'twins', 'ecl
  * Yields the progress from 0 to 1 after each part.
  */
 function* showEverything(stage: Stage, view: GameView): Generator<number, void> {
-  const total = BOSSES.length + SECTOR_ORDER.length + 3;
+  const total = FIGHTS.length + SECTOR_ORDER.length + 5;
   let done = 0;
   const w = new World({
     seed: 1,
@@ -61,9 +88,9 @@ function* showEverything(stage: Stage, view: GameView): Generator<number, void> 
   w.player.missiles = 3;
   input.fire = true;
   ENEMY_ORDER.forEach((kind: EnemyId, i) => {
-    w.spawnEnemy(kind, -16 + i * 4, -14, { elite: i % 2 === 0, shield: 40, shieldMax: 40 });
+    w.spawnEnemy(kind, -16 + (i % 9) * 4, i < 9 ? -14 : -21, { elite: i % 2 === 0, shield: 40, shieldMax: 40 });
   });
-  SHOTS.forEach((kind, i) => w.shootHostile(kind, -12 + i * 8, -20, Math.PI, 1));
+  SHOTS.forEach((kind, i) => w.shootHostile(kind, -16 + i * 8, -20, Math.PI, 1));
   for (let size = 0; size < 4; size++) {
     for (let k = 0; k < 6; k++) w.spawnRock(size as RockSize, -17 + k * 7, -24 + size * 3, 0, 0, k === 0);
   }
@@ -77,7 +104,7 @@ function* showEverything(stage: Stage, view: GameView): Generator<number, void> 
   // Effects that only exist as a reaction to something.
   w.emit({ t: 'kill', enemy: 'brood', elite: true, x: 0, z: -12, vx: 0, vz: 0, r: 2, score: 100, mult: 2 });
   w.emit({ t: 'mineBlast', x: 4, z: -12 });
-  w.emit({ t: 'nova', x: 0, z: 0 });
+  w.emit({ t: 'nova', sun: 'nova', x: 0, z: 0 });
   w.emit({ t: 'shieldHit', x: 0, z: 0, dirX: 0, dirZ: -1, amount: 5 });
   w.emit({ t: 'dash', x: 0, z: 0, dirX: 1, dirZ: 0 });
   w.emit({ t: 'rockBreak', size: 2, x: -5, z: -12, vx: 0, vz: 0, rich: true, score: 50 });
@@ -97,9 +124,44 @@ function* showEverything(stage: Stage, view: GameView): Generator<number, void> 
   popups.enabled = numbers;
   yield ++done / total;
 
-  for (const id of BOSSES) {
+  // Everything a power can do, all of it at once.
+  const p = w.player;
+  for (const id of POWER_ORDER) p.powers[id] = MAX_RANK;
+  p.starT = 3;
+  for (const sun of ['hole', 'sunray', 'stasis'] as const) {
+    p.sun = sun;
+    useSun(w);
+  }
+  lightFire(w, { x: -9, z: -6, x2: 9, z2: -6, r: 1, life: 9, dps: 1, speed: 99 });
+  w.emit({ t: 'arc', points: [0, 0, 4, -12, -3, -18], power: 3 });
+  w.emit({ t: 'mirror', x: 0, z: 0, r: 9 });
+  w.emit({ t: 'rebirth', x: 0, z: 0 });
+  Object.assign(w.glass, { left: 1, life: 1 });
+  w.emit({ t: 'glassHit', x: 20, z: -9 });
+  for (let i = 0; i < 4; i++) {
+    w.step(input);
+    draw();
+  }
+  yield ++done / total;
+
+  openGates(w);
+  for (let t = 0; t < GATE_ARRIVE; t += STEP) w.step(input);
+  draw();
+  w.emit({ t: 'power', card: { kind: 'fusion', id: 'lance' }, x: 0, z: -14 });
+  w.offer = null;
+  for (let i = 0; i < 3; i++) {
+    w.step(input);
+    draw();
+  }
+  p.powers = {};
+  yield ++done / total;
+
+  for (const [id, ship] of FIGHTS) {
+    w.config.stats = buildStats(ship, {}, 'lance');
     startBoss(w, id);
     for (let t = 0; t < BOSS_INTRO_TIME + 0.1; t += STEP) w.step(input);
+    draw();
+    showWhole(w.boss!);
     draw();
     yield ++done / total;
   }

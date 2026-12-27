@@ -1,7 +1,7 @@
 import { DIFFICULTIES } from '@/content/enemies';
 import { SECTORS } from '@/content/sectors';
 import { SHIPS } from '@/content/ships';
-import { ACHIEVEMENTS } from '@/game/achievements';
+import { ACHIEVEMENTS, type AchievementDef } from '@/game/achievements';
 import { app } from '@/game/app';
 import { profile, type ScoreEntry } from '@/game/profile';
 import { useStore } from '@/game/store';
@@ -9,6 +9,7 @@ import { Button } from '../common/Button';
 import { day, duration, thousands } from '../common/format';
 import { Icon } from '../common/Icon';
 import { More } from '../common/More';
+import { picture } from '../common/pictures';
 import { TopBar } from '../common/TopBar';
 import { useMore } from '../common/useMore';
 import s from './Records.module.css';
@@ -43,19 +44,25 @@ const Scores = ({ list }: { list: readonly ScoreEntry[] }) => {
   );
 };
 
+/** The levels show the place itself, everything else has a sign. */
+const Sign = ({ id, icon }: AchievementDef) => {
+  const place = picture(`sectors/${id}`);
+  return <i>{place ? <img src={place} alt="" draggable={false} /> : <Icon id={icon} size="1.7rem" />}</i>;
+};
+
 export const Records = () => {
   const p = useStore(profile, (x) => x);
   const { totals } = p;
   const got = ACHIEVEMENTS.filter((a) => p.achievements[a.id] !== undefined).length;
   const facts: [string, string][] = [
     ['Flights', thousands(totals.runs)],
-    ['Time in the cockpit', duration(totals.time)],
-    ['Enemies destroyed', thousands(totals.kills)],
-    ['Bosses beaten', thousands(totals.bosses)],
-    ['Asteroids broken', thousands(totals.rocks)],
-    ['Near misses', thousands(totals.grazes)],
+    ['Time flown', duration(totals.time)],
     ['Ships lost', thousands(totals.deaths)],
     ['Salvage earned', thousands(totals.salvage)],
+    ['Enemies destroyed', thousands(totals.kills)],
+    ['Bosses beaten', thousands(totals.bosses)],
+    ['Rocks broken', thousands(totals.rocks)],
+    ['Near misses', thousands(totals.grazes)],
   ];
   const list = useMore<HTMLDivElement>();
   return (
@@ -87,9 +94,7 @@ export const Records = () => {
               const at = p.achievements[a.id];
               return (
                 <li key={a.id} data-on={at !== undefined ? '' : undefined}>
-                  <i>
-                    <Icon id={a.icon} size="1.7rem" />
-                  </i>
+                  <Sign {...a} />
                   <div>
                     <b>{a.name}</b>
                     <span>{a.text}</span>

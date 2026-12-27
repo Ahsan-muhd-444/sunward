@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test';
+import { SECTOR_ORDER } from '../src/content/sectors';
 import type { Profile } from '../src/game/profile';
 import type { ShipId } from '../src/sim/types';
 import { expect, type Game } from './game';
@@ -41,17 +42,37 @@ const freeze = async (page: Page, look: Look, name: string): Promise<void> => {
   });
 };
 
+/** A plane has room for ten powers. These have the longest names and texts, and the weapon wears its golden name. */
+const PLANE = {
+  weapon: 'arc',
+  fused: 'arc',
+  level: 6,
+  sun: 'stasis',
+  powers: {
+    heavy: 3,
+    focus: 3,
+    shatter: 3,
+    moons: 1,
+    storm: 3,
+    nanites: 3,
+    phase: 1,
+    rebirth: 3,
+    reflex: 3,
+    stasis: 1,
+  },
+} as const;
+
 /** Puts everything on board that a ship can carry. The hints begin with the longest one. */
 const fill = (page: Page): Promise<void> =>
-  page.evaluate(() => {
+  page.evaluate((plane) => {
     const session = window.sunward.session!;
     const { player, score, stats } = session.world;
-    const carried = { weapon: 'scatter', level: 5, missiles: 3, drones: 2, droneT: 99, nova: player.stats.novaMax };
+    const carried = { ...plane, missiles: 3, drones: 2, droneT: 99, nova: player.stats.novaMax };
     Object.assign(player, carried, { lives: 99, overdrive: 1 });
     score.points = 1_234_567;
     stats.salvage = 12_345;
     for (const step of ['move', 'fire', 'dash'] as const) session['lesson']!['left'].delete(step);
-  });
+  }, PLANE);
 
 /** Four notes at once. More never show up. */
 const pickUp = (page: Page): Promise<void> =>
@@ -87,7 +108,7 @@ export const menus = async ({ page }: Game, look: Look): Promise<void> => {
 
   await page.evaluate(() => window.sunward.openMap());
   await arrived(page, 'map');
-  for (const sector of ['rime', 'tempest', 'foundry', 'cinder', 'corona'] as const) {
+  for (const sector of SECTOR_ORDER) {
     await page.evaluate((id) => window.sunward.choose(id), sector);
     await look(`the star chart at ${sector}`);
   }
@@ -100,6 +121,27 @@ export const menus = async ({ page }: Game, look: Look): Promise<void> => {
     await page.evaluate((id) => window.sunward.viewShip(id), ship);
     await look(`the hangar with the ${ship}`);
   }
+  await page.evaluate(() => window.sunward.viewShip('kestrel'));
+  await page.evaluate(() => window.sunward.state.set({ bench: 'road' }));
+  await look('the power road');
+  await page.evaluate(() => window.sunward.state.set({ station: { sector: 'rime', index: 0 } }));
+  await look('the choice of a power');
+};
+
+/** Only somebody who has come far sees ranks on both charts, the button for the film, and a road that is nearly full. */
+export const farOut = async ({ page }: Game, look: Look): Promise<void> => {
+  await page.evaluate(() => window.sunward.openMap());
+  await arrived(page, 'map');
+  for (const sector of ['horizon', 'corona'] as const) {
+    await page.evaluate((id) => window.sunward.choose(id), sector);
+    await look(`the star chart at ${sector}, late`);
+  }
+  await page.evaluate(() => window.sunward.openHangar());
+  await arrived(page, 'hangar');
+  await page.evaluate(() => window.sunward.state.set({ bench: 'road' }));
+  await look('a long power road');
+  await page.evaluate(() => window.sunward.state.set({ station: { sector: 'glass', index: 2 } }));
+  await look('the choice of a power, late');
 };
 
 /** Flies. The boss in Cinder has the longest name of all. */
@@ -140,6 +182,16 @@ export const flights = async (game: Game, look: Look): Promise<void> => {
     window.sunward.closeOverlay();
   });
 
+  // The longest cards there are. The gates need a moment until they stand still.
+  await game.toGates([
+    { kind: 'power', id: 'nanites', ranks: 1 },
+    { kind: 'power', id: 'heavy', ranks: 1 },
+    { kind: 'fusion', id: 'lance' },
+  ]);
+  await noAwards(page);
+  await page.waitForTimeout(1800);
+  await freeze(page, look, 'the three gates');
+
   await game.toBoss();
   await noAwards(page);
   await page.waitForTimeout(2200);
@@ -161,20 +213,24 @@ export const flights = async (game: Game, look: Look): Promise<void> => {
   await look('a lost flight');
 };
 
-/** The film at the end, and the names after it. */
-export const film = async ({ page }: Game, look: Look): Promise<void> => {
-  await page.evaluate(() => window.sunward.openEnding());
-  await arrived(page, 'ending');
-  await page.waitForTimeout(1500);
-  await look('the film');
-  // Winds the film forward. Every picture is shorter than 20 seconds.
-  const names = page.getByText('Thank you for flying');
-  for (let i = 0; i < 10 && !(await names.isVisible()); i++) {
-    await page.evaluate(() => {
-      for (let t = 0; t < 20; t += 0.25) window.sunward.engine!.scene!.frame(0.25);
-    });
-    await page.waitForTimeout(700);
+/** The film about the sun and the film about the stars, and the names after each of them. */
+export const films = async ({ page }: Game, look: Look): Promise<void> => {
+  for (const film of ['sun', 'stars'] as const) {
+    await page.evaluate((id) => window.sunward.openEnding(id), film);
+    await arrived(page, 'ending');
+    await page.waitForTimeout(1500);
+    await look(`the film about the ${film}`);
+    // Winds the film forward. Every picture is shorter than 20 seconds.
+    const names = page.getByText('Thank you for flying');
+    for (let i = 0; i < 12 && !(await names.isVisible()); i++) {
+      await page.evaluate(() => {
+        for (let t = 0; t < 20; t += 0.25) window.sunward.engine!.scene!.frame(0.25);
+      });
+      await page.waitForTimeout(700);
+    }
+    await expect(names).toBeVisible();
+    await look(`the names after the film about the ${film}`);
+    await page.evaluate(() => window.sunward.finishEnding());
+    await arrived(page, 'map');
   }
-  await expect(names).toBeVisible();
-  await look('the names at the end');
 };

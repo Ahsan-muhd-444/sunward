@@ -1,39 +1,30 @@
 import { describe, expect, it } from 'vitest';
-import { estimateDps, LANCE, MAX_LEVEL, PULSE, SCATTER, WEAPON_ORDER } from '@/content/weapons';
+import { ARC, estimateDps, GUNS, LANCE, MAX_LEVEL, SUPER_LEVEL, WEAPON_ORDER } from '@/content/weapons';
 import { idleInput } from '@/sim/bot';
+import { takeCard } from '@/sim/cards';
 import { LIMITS } from '@/sim/config';
 import type { Enemy, WeaponId } from '@/sim/types';
 import type { World } from '@/sim/world';
-import { emptyRun, steps, type RunOptions } from '../helpers';
+import { dummy, emptyRun, hold, steps, type RunOptions } from '../helpers';
 
 const FIRE = { ...idleInput(), fire: true };
-
-/** A practice target that never moves, shoots or dies. */
-const dummy = (w: World, x: number, z: number, o: Partial<Enemy> = {}): Enemy => {
-  const e = w.spawnEnemy('brood', x, z, { state: 99, hp: 1e9, maxHp: 1e9, ...o })!;
-  return e;
-};
-/** Keeps targets where they are: their own behaviour would move them. */
-const hold = (w: World, seconds: number, targets: [Enemy, number, number][]): void => {
-  steps(w, seconds, () => {
-    for (const [e, x, z] of targets) Object.assign(e, { x, z, hx: x, hz: z, timer: 0, fireT: 99, b: 99 });
-    return FIRE;
-  });
-};
 
 const dps = (o: RunOptions & { weapon: WeaponId; level: number; missiles?: number }): number => {
   const w = emptyRun(o);
   w.player.level = o.level;
+  if (o.level > MAX_LEVEL) w.player.fused = o.weapon;
   w.player.missiles = o.missiles ?? 0;
-  const e = dummy(w, 0, -22);
-  hold(w, 6, [[e, 0, -22]]);
+  const e = dummy(w, 0, -26);
+  hold(w, 6, [[e, 0, -26]]);
   return (1e9 - e.hp) / 6;
 };
 
 describe('main weapons', () => {
   it.each(WEAPON_ORDER)('%s gets stronger with every level', (weapon) => {
-    const values = Array.from({ length: MAX_LEVEL }, (_, i) => dps({ weapon, level: i + 1 }));
+    const values = Array.from({ length: SUPER_LEVEL }, (_, i) => dps({ weapon, level: i + 1 }));
     for (let i = 1; i < values.length; i++) expect(values[i]! / values[i - 1]!).toBeGreaterThan(1.04);
+    // The super form is something to look forward to.
+    expect(values[5]! / values[4]!).toBeGreaterThan(1.25);
     expect(values[4]! / values[0]!).toBeGreaterThan(2);
     // The table used to size boss health must stay close to what really happens.
     values.forEach((v, i) => {
@@ -42,6 +33,7 @@ describe('main weapons', () => {
         level: i + 1,
         missiles: 0,
         drones: 0,
+        powers: {},
         stats: { damage: 1, fireRate: 1, missileDamage: 1 },
       });
       expect(Math.abs(v - guess) / guess, `${weapon} level ${i + 1}: ${v.toFixed(0)} instead of ${guess}`).toBeLessThan(
@@ -51,8 +43,8 @@ describe('main weapons', () => {
   });
 
   it('every level has numbers that make sense', () => {
-    for (const guns of [PULSE, SCATTER]) {
-      expect(guns).toHaveLength(MAX_LEVEL);
+    for (const guns of Object.values(GUNS)) {
+      expect(guns).toHaveLength(SUPER_LEVEL);
       for (const g of guns) {
         expect(g.interval).toBeGreaterThan(0.05);
         for (const m of g.muzzles) expect(m.dmg * m.speed * m.life * m.r).toBeGreaterThan(0);
@@ -61,7 +53,8 @@ describe('main weapons', () => {
         expect(Math.abs(g.muzzles.reduce((sum, m) => sum + m.angle, 0))).toBeLessThan(1e-9);
       }
     }
-    expect(LANCE).toHaveLength(MAX_LEVEL);
+    expect(LANCE).toHaveLength(SUPER_LEVEL);
+    expect(ARC).toHaveLength(SUPER_LEVEL);
   });
 
   it('upgrades for damage and fire rate add up', () => {
@@ -70,9 +63,10 @@ describe('main weapons', () => {
     expect(better / plain).toBeCloseTo(1.4 * 1.3, 1);
   });
 
-  it('can be fired for minutes without running out of shots', () => {
-    const w = emptyRun({ weapon: 'scatter', upgrades: { rate: 5 } });
-    Object.assign(w.player, { level: 5, missiles: 3, drones: 2, droneT: 999, overdriveT: 60 });
+  it.each(WEAPON_ORDER)('%s can be fired for minutes without running out of shots', (weapon) => {
+    const w = emptyRun({ weapon, upgrades: { rate: 5 } });
+    for (const id of ['wings', 'tempo', 'wingmen', 'rack'] as const) takeCard(w, { kind: 'power', id, ranks: 3 });
+    Object.assign(w.player, { level: 6, fused: weapon, missiles: 3, drones: 2, droneT: 999, overdriveT: 60 });
     let most = 0;
     steps(w, 20, (x) => {
       most = Math.max(most, x.friendly.count);
@@ -173,6 +167,141 @@ describe('Lance', () => {
     expect(w.player.lance.active).toBe(true);
     steps(w, 0.05);
     expect(w.player.lance).toMatchObject({ active: false, len: 0, hitting: false });
+  });
+});
+
+describe('Arc', () => {
+  it('needs no aiming and jumps from ship to ship', () => {
+    const w = emptyRun({ weapon: 'arc' });
+    w.player.level = 3;
+    const spots = [
+      [7, -14],
+      [11, -20],
+      [8, -27],
+      [-18, -34],
+    ] as const;
+    const list = spots.map(([x, z]) => [dummy(w, x, z, { r: 1 }), x, z] as [Enemy, number, number]);
+    hold(w, 1, list);
+    const [near, next, last, far] = list.map(([e]) => 1e9 - e.hp);
+    expect(near).toBeGreaterThan(50);
+    // Every jump takes some of its strength.
+    expect(next).toBeLessThan(near!);
+    expect(next).toBeGreaterThan(20);
+    expect(last).toBeGreaterThan(10);
+    expect(far).toBe(0);
+  });
+
+  it('reaches more ships with every level', () => {
+    const reached = (level: number): number => {
+      const w = emptyRun({ weapon: 'arc' });
+      Object.assign(w.player, { level, fused: 'arc' });
+      const list = Array.from({ length: 12 }, (_, i) => {
+        const [x, z] = [-16 + (i % 4) * 9, -14 - Math.floor(i / 4) * 8];
+        return [dummy(w, x, z, { r: 1 }), x, z] as [Enemy, number, number];
+      });
+      steps(w, 0.03, FIRE);
+      return list.filter(([e]) => e.hp < 1e9).length;
+    };
+    expect(reached(1)).toBeLessThan(reached(3));
+    expect(reached(3)).toBeLessThan(reached(5));
+    expect(reached(6)).toBeGreaterThanOrEqual(10);
+  });
+});
+
+describe('Disc', () => {
+  it('hits on the way out and again on the way back', () => {
+    const w = emptyRun({ weapon: 'disc' });
+    const e = dummy(w, 0, -14, { r: 0.7 });
+    const hits: number[] = [];
+    let hp = e.hp;
+    steps(w, 1.6, (x) => {
+      Object.assign(e, { x: 0, z: -14, hx: 0, hz: -14, timer: 0, fireT: 99 });
+      if (e.hp < hp) hits.push(x.time);
+      hp = e.hp;
+      return { ...idleInput(), fire: x.friendly.count === 0 && hits.length === 0 };
+    });
+    expect(hits).toHaveLength(2);
+    expect(hits[1]! - hits[0]!).toBeGreaterThan(0.4);
+    // And then it is back in the ship.
+    expect(w.friendly.count).toBe(0);
+  });
+
+  it('flies as far as the enemies are, and comes back to wherever the ship is by then', () => {
+    const w = emptyRun({ weapon: 'disc' });
+    let far = 0;
+    steps(w, 0.1, FIRE);
+    steps(w, 2.5, (x) => {
+      x.friendly.forEach((s) => (far = Math.min(far, s.z)));
+      return { ...idleInput(), moveX: 1 };
+    });
+    expect(far).toBeLessThan(-30);
+    expect(w.friendly.count).toBe(0);
+  });
+});
+
+describe('Swarm', () => {
+  it('finds enemies on both sides', () => {
+    const w = emptyRun({ weapon: 'swarm' });
+    w.player.level = 3;
+    const left = dummy(w, -13, -20, { r: 1.2 });
+    const right = dummy(w, 13, -20, { r: 1.2 });
+    hold(w, 3, [
+      [left, -13, -20],
+      [right, 13, -20],
+    ]);
+    expect(1e9 - left.hp).toBeGreaterThan(40);
+    expect(1e9 - right.hp).toBeGreaterThan(40);
+  });
+});
+
+describe('Rail', () => {
+  it('goes through everything in its way, even through shields', () => {
+    const w = emptyRun({ weapon: 'rail' });
+    const list = [-8, -16, -24, -32].map(
+      (z, i) =>
+        [dummy(w, 0, z, i === 1 ? { r: 1, shield: 1e6, shieldMax: 1e6 } : { r: 1 }), 0, z] as [Enemy, number, number],
+    );
+    hold(w, 0.5, list);
+    for (const [e] of list) expect(e.hp < 1e9 || e.shield < 1e6).toBe(true);
+  });
+});
+
+describe('super forms', () => {
+  const field = (weapon: WeaponId): { w: World; list: [Enemy, number, number][] } => {
+    const w = emptyRun({ weapon });
+    Object.assign(w.player, { level: 6, fused: weapon });
+    return { w, list: [-12, -6, 0, 6, 12].map((x) => [dummy(w, x, -20, { r: 1.2 }), x, -20]) };
+  };
+
+  it('Dragonfire sets everything on fire', () => {
+    const { w, list } = field('scatter');
+    hold(w, 0.8, list);
+    for (const [e] of list.slice(1, 4)) expect(e.burn).toBeGreaterThan(0);
+  });
+
+  it('the path of a Comet burns whoever flies into it', () => {
+    const { w } = field('rail');
+    steps(w, 0.05, FIRE);
+    steps(w, 0.2);
+    const late = dummy(w, 0, -20, { r: 1 });
+    steps(w, 0.5, () => {
+      Object.assign(late, { x: 0, z: -20 });
+      return idleInput();
+    });
+    expect(1e9 - late.hp).toBeGreaterThan(20);
+  });
+
+  it('Locusts break into more of themselves', () => {
+    const { w, list } = field('swarm');
+    let most = 0;
+    steps(w, 0.02, FIRE);
+    const first = w.friendly.count;
+    steps(w, 1.4, (x) => {
+      for (const [e, x0, z0] of list) Object.assign(e, { x: x0, z: z0, timer: 0, fireT: 99 });
+      most = Math.max(most, x.friendly.count);
+      return idleInput();
+    });
+    expect(most).toBeGreaterThan(first);
   });
 });
 

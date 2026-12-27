@@ -5,7 +5,7 @@ import { rolldown } from 'rolldown';
 import type { App } from '../src/game/app';
 import type { Profile } from '../src/game/profile';
 import type { Settings } from '../src/game/settings';
-import type { PlayerInput } from '../src/sim/types';
+import type { Card, PlayerInput } from '../src/sim/types';
 import type { World } from '../src/sim/world';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
@@ -157,6 +157,7 @@ export class Game {
           dash: false,
           nova: false,
           overdrive: false,
+          pick: 0,
         };
         const step = (): void => {
           if (window.sunward.session !== session || w.finished) return;
@@ -180,6 +181,21 @@ export class Game {
         if (i % 64 === 0) w.drainEvents();
       }
     });
+  }
+
+  /** Skips the flight until the next three gates open, and puts these cards into them. */
+  async toGates(cards: readonly Card[]): Promise<void> {
+    await this.addPilot();
+    await this.page.evaluate((offered) => {
+      const w = window.sunward.session!.world;
+      const bot = new window.pilot.Bot(1);
+      while (!w.offer) {
+        w.drainEvents();
+        w.step(bot.think(w));
+      }
+      w.offer.cards = [...offered];
+    }, cards);
+    await expect(this.page.getByText(/^Fly through one gate/)).toBeVisible();
   }
 
   private async addPilot(): Promise<void> {
@@ -215,7 +231,7 @@ export const HALFWAY: Partial<Profile> = {
   lesson: true,
 };
 
-/** Only the last sector is missing. */
+/** One sector left until the sun is free. */
 export const NEARLY_DONE: Partial<Profile> = {
   ...HALFWAY,
   upgrades: { hull: 5, shield: 5, damage: 5, thrusters: 4 },
@@ -223,5 +239,19 @@ export const NEARLY_DONE: Partial<Profile> = {
     ...HALFWAY.sectors,
     foundry: { cleared: true, rank: 'B', score: 192_000, time: 184, difficulty: 'pilot' },
     cinder: { cleared: true, rank: 'A', score: 213_000, time: 191, difficulty: 'pilot' },
+  },
+};
+
+/** The sun is free, and four sectors beyond it are cleared. Only the black hole is left. */
+export const AT_THE_HOLE: Partial<Profile> = {
+  ...NEARLY_DONE,
+  finished: true,
+  sectors: {
+    ...NEARLY_DONE.sectors,
+    corona: { cleared: true, rank: 'S', score: 288_000, time: 224, difficulty: 'pilot' },
+    wake: { cleared: true, rank: 'B', score: 301_000, time: 251, difficulty: 'pilot' },
+    beacon: { cleared: true, rank: 'C', score: 322_000, time: 262, difficulty: 'pilot' },
+    nest: { cleared: true, rank: 'A', score: 407_000, time: 271, difficulty: 'pilot' },
+    glass: { cleared: true, rank: 'B', score: 448_000, time: 284, difficulty: 'pilot' },
   },
 };

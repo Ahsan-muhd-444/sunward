@@ -1,8 +1,9 @@
 import { PerspectiveCamera, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
-import { covers, findShip, type Box } from '@/game/spot';
+import { covers, dangerBehind, findShip, type Box } from '@/game/spot';
 import { CameraRig, type CameraMode } from '@/render/cameraRig';
 import { shipModel } from '@/render/models/playerShips';
+import type { World } from '@/sim/world';
 import { emptyRun } from '../helpers';
 
 const [WIDTH, HEIGHT] = [1280, 720];
@@ -91,5 +92,43 @@ describe('where the ship is in the window', () => {
     const everywhere = part(-5000, -5000, 10_000, 10_000);
     expect(covers(everywhere, see(0, 2))).toBe(true);
     expect(covers(everywhere, see(0, 60, cameraAt(0, 2)))).toBe(false);
+  });
+});
+
+describe('danger behind a message', () => {
+  const camera = cameraAt(0, 2);
+  const [x, z] = [-12, -3];
+  /** A message as large as one on the radio, with this place behind its middle. */
+  const message = ((): Box => {
+    const p = new Vector3(x, 0, z).project(camera);
+    return part(((p.x + 1) / 2) * WIDTH - 150, ((1 - p.y) / 2) * HEIGHT - 35, 300, 70);
+  })();
+  const behind = (fill: (w: World) => void): boolean => {
+    const w = emptyRun();
+    fill(w);
+    return dangerBehind(message, w, camera, WIDTH, HEIGHT);
+  };
+
+  it.each([
+    ['a shot', (w: World) => w.shootHostile('orb', x, z, Math.PI, 10, 36)],
+    ['a rock', (w: World) => w.spawnRock(1, x, z, 0, 8)],
+    ['the edge of a huge rock', (w: World) => w.spawnRock(3, x, z - 5, 0, 8)],
+    ['an enemy', (w: World) => w.spawnEnemy('dart', x, z)],
+    ['a beam and its warning', (w: World) => w.spawnBeam({ x, z: -60, heading: Math.PI, width: 1, warm: 1, live: 1 })],
+  ])('notices %s', (_, fill) => {
+    expect(behind(fill)).toBe(true);
+  });
+
+  it('is not there when all of it is somewhere else, or belongs to the player', () => {
+    expect(behind(() => undefined)).toBe(false);
+    expect(
+      behind((w) => {
+        w.shootHostile('orb', -x, z, Math.PI, 10, 36);
+        w.spawnRock(3, x, z - 14, 0, 8);
+        w.spawnEnemy('dart', 0, -20);
+        w.spawnBeam({ x: 4, z: -60, heading: Math.PI, width: 1, warm: 1, live: 1 });
+        w.spawnPickup('salvage', x, z);
+      }),
+    ).toBe(false);
   });
 });

@@ -7,6 +7,7 @@ import {
   Vector3,
   type Material,
 } from 'three';
+import { edgeGeometry } from './edge';
 
 /** Same vertices, but with room for its own per-instance data. */
 export const shareGeometry = (source: BufferGeometry): BufferGeometry => {
@@ -26,6 +27,8 @@ const matrix = new Matrix4();
  */
 export class Instances {
   readonly mesh: InstancedMesh;
+  /** The bright line around dangerous things. Uses the same places as the models. */
+  readonly edge: InstancedMesh | null = null;
   private readonly fx: InstancedBufferAttribute;
   private n = 0;
 
@@ -33,7 +36,7 @@ export class Instances {
     geometry: BufferGeometry,
     material: Material,
     capacity: number,
-    options: { shadow?: boolean; receive?: boolean } = {},
+    options: { shadow?: boolean; receive?: boolean; edge?: Material } = {},
   ) {
     const g = shareGeometry(geometry);
     this.fx = new InstancedBufferAttribute(new Float32Array(capacity * 4), 4);
@@ -46,6 +49,18 @@ export class Instances {
     this.mesh.receiveShadow = options.receive ?? true;
     this.mesh.count = 0;
     this.mesh.visible = false;
+    if (options.edge) {
+      const line = shareGeometry(edgeGeometry(geometry));
+      line.setAttribute('iFx', this.fx);
+      const edge = new InstancedMesh(line, options.edge, 1);
+      edge.instanceMatrix = this.mesh.instanceMatrix;
+      edge.frustumCulled = false;
+      // After the models, because they hide most of it.
+      edge.renderOrder = 1;
+      edge.count = 0;
+      edge.visible = false;
+      this.edge = edge;
+    }
   }
 
   get count(): number {
@@ -77,9 +92,13 @@ export class Instances {
   }
 
   end(): void {
-    const { mesh, fx, n } = this;
+    const { mesh, edge, fx, n } = this;
     mesh.count = n;
     mesh.visible = n > 0;
+    if (edge) {
+      edge.count = n;
+      edge.visible = n > 0;
+    }
     if (n === 0) return;
     mesh.instanceMatrix.clearUpdateRanges();
     mesh.instanceMatrix.addUpdateRange(0, n * 16);
@@ -91,5 +110,6 @@ export class Instances {
 
   dispose(): void {
     this.mesh.dispose();
+    this.edge?.dispose();
   }
 }

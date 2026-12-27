@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { DRONE, MAX_LEVEL, MISSILE, WEAPON_ORDER } from '@/content/weapons';
+import { DRONE, MAX_LEVEL, MISSILE } from '@/content/weapons';
+import { idleInput } from '@/sim/bot';
 import { CRATE_CYCLE } from '@/sim/pickups';
 import type { PickupId, Player } from '@/sim/types';
 import type { World } from '@/sim/world';
@@ -61,16 +62,47 @@ describe('collecting', () => {
 });
 
 describe('weapon crates', () => {
-  it('show all three weapons, one after the other', () => {
-    const w = emptyRun();
+  it('show three weapons one after the other, and yours is one of them', () => {
+    const w = emptyRun({ weapon: 'rail' });
     const crate = w.spawnPickup('weapon', 0, -20)!;
     const seen = new Set<string>();
     steps(w, CRATE_CYCLE * 3, () => {
       crate.x = crate.z = -15;
       seen.add(crate.variant);
-      return { moveX: 0, moveZ: 0, target: null, fire: false, dash: false, nova: false, overdrive: false };
+      return idleInput();
     });
-    expect([...seen].sort()).toEqual([...WEAPON_ORDER].sort());
+    expect(seen.size).toBe(3);
+    expect(seen).toContain('rail');
+  });
+
+  it('only hold weapons that are open, and each of them turns up sooner or later', () => {
+    const weapons = ['pulse', 'arc', 'disc', 'swarm'] as const;
+    const seen = new Set<string>();
+    for (let seed = 1; seed <= 30; seed++) {
+      const w = emptyRun({ seed, open: { weapons, powers: ['wings'] } });
+      const crate = w.spawnPickup('weapon', 0, -20)!;
+      steps(w, CRATE_CYCLE * 3, () => {
+        crate.x = crate.z = -15;
+        seen.add(crate.variant);
+        return idleInput();
+      });
+    }
+    expect([...seen].sort()).toEqual([...weapons].sort());
+  });
+
+  it('a super form stays with its weapon', () => {
+    const w = emptyRun({ weapon: 'pulse' });
+    Object.assign(w.player, { level: 6, fused: 'pulse' });
+    const swap = (variant: 'pulse' | 'lance'): void => {
+      Object.assign(w.spawnPickup('weapon', w.player.x, w.player.z)!, { variant, age: 1 });
+      steps(w, 0.02);
+    };
+    swap('lance');
+    expect(w.player).toMatchObject({ weapon: 'lance', level: MAX_LEVEL });
+    swap('pulse');
+    expect(w.player).toMatchObject({ weapon: 'pulse', level: MAX_LEVEL });
+    swap('pulse');
+    expect(w.player.level).toBe(MAX_LEVEL + 1);
   });
 
   it('another weapon keeps the level, the same weapon raises it', () => {

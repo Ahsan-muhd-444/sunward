@@ -7,17 +7,40 @@
   align-items: center;
   gap: 1.1em;
   padding: 0.75em max(1.9em, calc(var(--safe-right) + 0.7em)) 0.75em 0.75em;
+  --out-of-sight: 105%;
+  text-shadow: 0 0 0.5em rgb(4 13 16 / 0.9);
+  animation: slide 4.6s both;
+  /* Keeps the plate behind the words, but in front of the game. */
+  isolation: isolate;
+}
+
+/* The dark plate. It is a part of its own, so that it can disappear while the words stay. */
+.award::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
   background: linear-gradient(90deg, rgb(9 30 36 / 0.96), rgb(58 32 12 / 0.94));
   border-radius: 99em 0 0 99em;
   box-shadow: 0 0.4em 2.4em rgb(4 13 16 / 0.6);
-  --out-of-sight: 105%;
   transition: opacity 0.25s;
-  animation: slide 4.6s both;
 }
 
-/* The ship is behind it, see useStepBack.ts. */
-.award[data-back] {
-  opacity: 0.35;
+/* The ship or something dangerous is behind it, see useStepBack.ts. */
+.award[data-back]::before {
+  opacity: 0.12;
+}
+
+.award > * {
+  transition: opacity 0.25s;
+}
+
+.award[data-back] > * {
+  opacity: 0.8;
+}
+
+.award[data-back] > i {
+  opacity: 0.45;
 }
 
 @keyframes slide {
@@ -69,6 +92,9 @@
   width: calc(clamp(15.5em, 50cqw - 6.2em, 25em) + 1.6em + var(--safe-left));
   padding: 0.5em 0.5em 0.5em calc(1.6em + var(--safe-left));
   font-size: var(--em);
+}
+
+.award[data-place='touch']::before {
   background: linear-gradient(270deg, rgb(9 30 36 / 0.94), rgb(58 32 12 / 0.92));
   border-radius: 0 99em 99em 0;
 }

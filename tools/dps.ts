@@ -1,5 +1,6 @@
 /** Prints the real damage per second of every weapon and level against one big target. */
 import { test } from 'vitest';
+import { MAX_LEVEL, WEAPON_ORDER } from '@/content/weapons';
 import { idleInput } from '@/sim/bot';
 import type { WeaponId } from '@/sim/types';
 import { emptyRun, steps } from '../tests/helpers';
@@ -9,6 +10,7 @@ test('dps', () => {
     const w = emptyRun({ weapon });
     const p = w.player;
     p.level = level;
+    if (level > MAX_LEVEL) p.fused = weapon;
     p.missiles = missiles;
     p.drones = drones;
     p.droneT = 99;
@@ -27,10 +29,10 @@ test('dps', () => {
     });
     return (before - e.hp) / 6;
   };
-  for (const weapon of ['pulse', 'scatter', 'lance'] as const) {
-    const row = [1, 2, 3, 4, 5].map((lv) => measure(weapon, lv, 0, 0).toFixed(0).padStart(5));
+  for (const weapon of WEAPON_ORDER) {
+    const row = [1, 2, 3, 4, 5, 6].map((lv) => measure(weapon, lv, 0, 0).toFixed(0).padStart(5));
     console.log(
-      `${weapon.padEnd(8)} lv1-5: ${row.join(' ')}   lv5 + 3 missiles + 2 drones: ${measure(weapon, 5, 3, 2).toFixed(0)}`,
+      `${weapon.padEnd(8)} lv1-6: ${row.join(' ')}   lv5 + 3 missiles + 2 drones: ${measure(weapon, 5, 3, 2).toFixed(0)}`,
     );
   }
   console.log(

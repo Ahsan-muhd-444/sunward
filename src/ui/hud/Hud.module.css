@@ -74,3 +74,19 @@
 .instruments:not([data-shown]) > :nth-child(5) {
   transform: translate(3em, 3em);
 }
+
+/* The cards of the gates take the place of the scale in the middle. */
+.instruments > :nth-child(2) {
+  transition: opacity 0.3s;
+}
+
+[data-choosing] > .instruments > :nth-child(2) {
+  opacity: 0;
+}
+
+/* On a phone they need the room of the points as well. */
+@container (height <= 45.3rem) or (height <= 40em) or (width <= 80rem) {
+  [data-choosing] > .instruments > :nth-child(1) {
+    opacity: 0;
+  }
+}

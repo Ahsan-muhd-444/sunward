@@ -1,10 +1,12 @@
-import { CanvasTexture, Color, Euler, Group, LinearMipmapLinearFilter, Quaternion, Vector3 } from 'three';
+import { Color, Euler, Group, Quaternion, Vector3 } from 'three';
 import { clamp01, lerp } from '@/core/math';
-import { ICONS, type IconId } from '@/content/icons';
+import type { IconId } from '@/content/icons';
 import { PICKUP_COLORS } from '@/content/pickups';
+import { WEAPON_ORDER } from '@/content/weapons';
 import { LIMITS } from '@/sim/config';
 import type { PickupId, WeaponId } from '@/sim/types';
 import type { World } from '@/sim/world';
+import { iconAtlas, readIcon } from '../gl/iconAtlas';
 import { Instances } from '../gl/instances';
 import { Quads } from '../gl/quads';
 import { Kit } from '../kit';
@@ -12,56 +14,20 @@ import { createHullMaterial } from '../materials/hull';
 import { P } from '../models/paints';
 
 const GRID = 4;
-const CELL = 160;
 const ORDER: IconId[] = [
   'power',
-  'pulse',
-  'scatter',
-  'lance',
+  ...WEAPON_ORDER,
   'shield',
   'repair',
   'missile',
   'drone',
   'nova',
   'life',
+  'star',
   'salvage',
 ];
-
-/** Icons in the red channel, a blurred copy for the glow in the green one. */
-const iconAtlas = (): CanvasTexture => {
-  const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = GRID * CELL;
-  const ctx = canvas.getContext('2d')!;
-  ctx.fillStyle = '#000';
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
-  ctx.globalCompositeOperation = 'lighter';
-  ORDER.forEach((id, i) => {
-    const path = new Path2D(ICONS[id]);
-    const x = (i % GRID) * CELL;
-    const y = Math.floor(i / GRID) * CELL;
-    const scale = (CELL * 0.62) / 24;
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(x, y, CELL, CELL);
-    ctx.clip();
-    ctx.translate(x + CELL * 0.19, y + CELL * 0.19);
-    ctx.scale(scale, scale);
-    ctx.fillStyle = '#f00';
-    ctx.fill(path, 'evenodd');
-    // The shape is drawn far outside the canvas, only its blurred shadow lands inside the cell.
-    ctx.shadowColor = '#0f0';
-    ctx.shadowBlur = 16;
-    ctx.shadowOffsetX = 4000;
-    ctx.setTransform(scale, 0, 0, scale, x + CELL * 0.19 - 4000, y + CELL * 0.19);
-    ctx.fillStyle = '#0f0';
-    ctx.fill(path, 'evenodd');
-    ctx.restore();
-  });
-  const t = new CanvasTexture(canvas);
-  t.minFilter = LinearMipmapLinearFilter;
-  t.anisotropy = 4;
-  return t;
-};
+/** All icons that can be on a crate, and the squares of the picture that holds them. */
+export const CRATE_ICONS = { list: ORDER, grid: GRID };
 
 const VERTEX = /* glsl */ `
 varying vec2 vQ;
@@ -85,12 +51,11 @@ varying vec3 vC;
 varying vec4 vI;
 uniform sampler2D uAtlas;
 uniform float uTime;
+${readIcon(GRID)}
 void main() {
   float r = length(vQ);
   // Read before the branch: Direct3D cannot choose the right mip level inside one.
-  vec2 uv = vQ / 1.24 + .5;
-  vec2 cell = vec2(mod(vI.x, ${GRID}.), ${GRID - 1}. - floor(vI.x / ${GRID}.));
-  vec2 t = texture2D(uAtlas, (cell + clamp(uv, .01, .99)) / ${GRID}.).rg;
+  vec2 t = icon(uAtlas, vI.x, vQ / 1.24 + .5);
   if (vI.w > .5) {
     float g = exp(-r * r * 5.) * smoothstep(1., .6, r);
     float star = exp(-abs(vQ.x) * 26.) * exp(-abs(vQ.y) * 3.4) + exp(-abs(vQ.y) * 26.) * exp(-abs(vQ.x) * 3.4);
@@ -180,7 +145,7 @@ export class PickupsView {
   ) as Record<PickupId | WeaponId, Color>;
 
   constructor() {
-    this.faces.uniforms.uAtlas!.value = iconAtlas();
+    this.faces.uniforms.uAtlas!.value = iconAtlas(ORDER, GRID, 160);
     this.faces.mesh.renderOrder = 17;
     this.group.add(this.frames.mesh, this.gems.mesh, this.faces.mesh);
   }
@@ -203,7 +168,7 @@ export class PickupsView {
         turn.setFromEuler(euler.set(0.5 + Math.sin(time * 1.3 + phase) * 0.4, time * 3 + phase, 0.3));
         gems.add(x, 0.1, z, turn, size, size, size, 0, 0, 0.1 + 0.1 * Math.sin(time * 6 + phase));
         const c = this.colors.salvage;
-        if (o >= 0) faces.data.set([x, 0.1, z, size * 1.55, c.r * 0.9, c.g * 0.9, c.b * 0.9, 1, 0, phase, 0, 1], o);
+        if (o >= 0) faces.data.set([x, 0.1, z, size * 1.25, c.r * 0.5, c.g * 0.5, c.b * 0.5, 1, 0, phase, 0, 1], o);
         continue;
       }
       const bob = Math.sin(time * 2.1 + phase) * 0.12;

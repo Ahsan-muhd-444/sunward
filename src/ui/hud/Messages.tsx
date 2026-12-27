@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { app } from '@/game/app';
 import { hud } from '@/game/hud';
 import { lesson, LESSON_TEXT } from '@/game/lesson';
 import { device } from '@/game/input';
@@ -12,8 +13,9 @@ import { useStepBack } from './useStepBack';
 /** Things just picked up or lost, above the weapons. */
 export const Notes = () => {
   const notes = useStore(hud, (h) => h.notes);
+  const award = useStore(app.state, (a) => a.awards.length > 0);
   return (
-    <ul className={s.notes}>
+    <ul className={s.notes} data-few={award ? '' : undefined}>
       {notes.map((n) => (
         <li key={n.key} data-tone={n.tone}>
           <div>
@@ -82,12 +84,27 @@ export const Warning = () => {
   );
 };
 
+/** Stands there every time, because a friend may be flying who has never seen a gate. */
+const Choose = () => {
+  const current = useStore(device, (d) => d.current);
+  const box = useStepBack<HTMLParagraphElement>({ plate: true });
+  const other = { keys: 'or press 1, 2 or 3', mouse: 'or press 1, 2 or 3', touch: 'or tap a card', pad: '' }[current];
+  return (
+    <p ref={box} className={s.hint}>
+      <span>Fly through one gate</span>
+      {other && <span>{other}</span>}
+    </p>
+  );
+};
+
 /** Teaches the controls during the first flight. */
 export const Hint = () => {
   const { step, done } = useStore(lesson, (l) => l);
   const touch = useStore(device, (d) => d.current === 'touch');
   const names = useKeyNames(step ? LESSON_TEXT[step].actions : []);
-  const box = useStepBack<HTMLParagraphElement>();
+  const box = useStepBack<HTMLParagraphElement>({ plate: true });
+  const choosing = useStore(hud, (h) => h.offer !== null);
+  if (choosing) return <Choose />;
   if (!step) return null;
   return (
     <p key={step} ref={box} className={s.hint} data-done={done ? '' : undefined}>

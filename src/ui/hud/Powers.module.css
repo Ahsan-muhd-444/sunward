@@ -1,0 +1,73 @@
+/* Small and quiet: a look at it now and then is enough. */
+.powers {
+  --top: 3.9em;
+  position: absolute;
+  right: 1.5em;
+  top: var(--top);
+  display: flex;
+  /* The list ends above the gauge. What does not fit any more stands in a second column to the left of the first one. */
+  flex-flow: column wrap-reverse;
+  align-content: flex-start;
+  max-height: calc(100% - var(--top) - 14.6em);
+  gap: 0.55em 0.6em;
+  opacity: 0.85;
+  transition: opacity 0.25s;
+}
+
+/* The numbers for the speed of the game stand there. */
+.powers[data-lower] {
+  --top: 5.8em;
+}
+
+/* Touch screens have buttons on the right. There it goes to the other side, between the points and the gauge. */
+:global([data-device='touch']) .powers {
+  --top: 7.7em;
+  left: 1.5em;
+  right: auto;
+  flex-wrap: wrap;
+}
+
+/* The same place is for messages, and in a low window the cards of the gates need the room. The pause has a list as well. */
+:global([data-device='touch']) .powers[data-taken] {
+  opacity: 0;
+}
+
+@container (height <= 50em) {
+  [data-choosing] .powers {
+    opacity: 0;
+  }
+}
+
+@container (height <= 31em) {
+  .powers {
+    display: none;
+  }
+}
+
+.powers li {
+  display: grid;
+  justify-items: center;
+  gap: 0.28em;
+  color: var(--tint);
+  filter: drop-shadow(0 0 0.25em rgb(4 13 16 / 0.95));
+  animation: arrive 0.5s var(--out);
+}
+
+@keyframes arrive {
+  from {
+    transform: scale(2.2);
+  }
+}
+
+.powers span {
+  display: flex;
+  direction: ltr;
+  gap: 0.16em;
+  height: 0.26em;
+}
+
+.powers i {
+  width: 0.5em;
+  background: currentcolor;
+  border-radius: 0.05em 1em 1em 0.05em;
+}

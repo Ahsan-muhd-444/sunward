@@ -1,10 +1,48 @@
 import { describe, expect, it } from 'vitest';
 import { RADIO } from '@/content/story';
-import { SECTOR_ORDER, SECTORS } from '@/content/sectors';
+import { SECTORS } from '@/content/sectors';
 import { BOSS_PHASES } from '@/game/hud';
 import type { DifficultyId, SectorId } from '@/sim/types';
-import { makeRun, playWithBot } from '../helpers';
+import { makeRun, PILOTS, playWithBot, rulesOf, usualPlane, type PilotId, type Rule } from '../helpers';
 import { problem, roomLeft } from './checks';
+
+/** The level that brings a new rule. Only the last one also uses the rules of the others. */
+const NEW_RULE: Partial<Record<SectorId, Rule>> = {
+  wake: 'threads',
+  beacon: 'beat',
+  nest: 'brood',
+  glass: 'glass',
+  horizon: 'tide',
+};
+
+/**
+ * How many ships an average player loses on the way through each sector, boss included, with the plane of that time.
+ * The first number is the least, the second one the most. This is the staircase of the whole game.
+ */
+export const TOLL: Record<SectorId, readonly [least: number, most: number]> = {
+  rime: [2.2, 4.8],
+  tempest: [3.2, 6.4],
+  foundry: [4, 7.8],
+  cinder: [4.8, 9],
+  corona: [5.4, 10],
+  wake: [6, 11.2],
+  beacon: [6.6, 12.2],
+  nest: [7.4, 13.4],
+  glass: [9, 16.4],
+  horizon: [10.4, 18.8],
+};
+const FLIGHTS = 6;
+
+const shipsLost = (sector: SectorId, pilot: PilotId): number => {
+  let lost = 0;
+  for (let seed = 1; seed <= FLIGHTS; seed++) {
+    const w = makeRun({ ...usualPlane(sector), seed, lives: 99 });
+    playWithBot(w, 700, PILOTS[pilot]());
+    expect(w.phase, `flight ${seed} has no end`).toBe('complete');
+    lost += w.stats.deaths;
+  }
+  return lost / FLIGHTS;
+};
 
 /**
  * The autopilot plays a whole sector. Each sector has a file of its own, so that all of them
@@ -12,16 +50,20 @@ import { problem, roomLeft } from './checks';
  */
 export const campaign = (sector: SectorId): void => {
   const def = SECTORS[sector];
-  const level = Math.min(5, SECTOR_ORDER.indexOf(sector) + 1);
-  const upgrades = {
-    hull: level,
-    shield: level,
-    regen: level,
-    damage: level,
-    rate: level,
-    missiles: level,
-    nova: level,
-  };
+
+  describe(`${def.name}, how hard it is`, () => {
+    const [least, most] = TOLL[sector];
+
+    it(`costs an average player between ${least} and ${most} ships`, () => {
+      const lost = shipsLost(sector, 'average');
+      expect(lost).toBeGreaterThanOrEqual(least);
+      expect(lost).toBeLessThanOrEqual(most);
+    });
+
+    it('can be learned: who has practised loses only a few', () => {
+      expect(shipsLost(sector, 'expert')).toBeLessThan(0.4 + least * 0.4);
+    });
+  });
 
   describe.each([
     { difficulty: 'cadet' as DifficultyId, seed: 11 },
@@ -31,10 +73,14 @@ export const campaign = (sector: SectorId): void => {
     let n = 0;
     let found: string | null = null;
     let points = 0;
-    const r = playWithBot(makeRun({ sector, seed, difficulty, upgrades, lives: 60 }), 600, 1, (w) => {
+    /** The waves in which each rule was in force. */
+    const rules = new Map<Rule, Set<number>>();
+    const r = playWithBot(makeRun({ ...usualPlane(sector), seed, difficulty, lives: 60 }), 600, 1, (w) => {
       if (n++ % 12 === 0) found ??= problem(w);
       if (w.score.points < points) found ??= 'the score went down';
       points = w.score.points;
+      if (w.boss) return;
+      for (const rule of rulesOf(w)) rules.set(rule, (rules.get(rule) ?? new Set()).add(w.waveIndex));
     });
     const all = r.events;
     const times = (t: string): number => all.filter((e) => e.t === t).length;
@@ -44,6 +90,8 @@ export const campaign = (sector: SectorId): void => {
       expect(r.world.phase).toBe('complete');
       expect(times('sectorClear')).toBe(1);
       expect(times('gameOver')).toBe(0);
+      // Even the hardest setting has to be possible for somebody who never makes a mistake.
+      expect(r.world.stats.deaths).toBeLessThan(difficulty === 'eclipse' ? 10 : 4);
     });
 
     it('takes as long as a coffee, not as a meal', () => {
@@ -65,6 +113,18 @@ export const campaign = (sector: SectorId): void => {
       expect(times('bossDown')).toBe(1);
       const phases = all.flatMap((e) => (e.t === 'bossPhase' ? [e.phase] : []));
       expect(phases).toEqual(Array.from({ length: BOSS_PHASES[def.boss] - 1 }, (_, i) => i + 2));
+    });
+
+    it('has a rule of its own, shows it early and stays with it', () => {
+      const mine = NEW_RULE[sector];
+      // Before the sun there is only the conveyor belt of the Foundry.
+      if (!mine) expect([...rules.keys()].filter((rule) => rule !== 'tide')).toEqual([]);
+      else {
+        const waves = [...(rules.get(mine) ?? [])];
+        expect(Math.min(...waves)).toBeLessThanOrEqual(3);
+        expect(waves.length).toBeGreaterThanOrEqual(3);
+        if (sector !== 'horizon') expect([...rules.keys()]).toEqual([mine]);
+      }
     });
 
     it('has no broken numbers and never runs out of room', () => {

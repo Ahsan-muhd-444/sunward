@@ -23,6 +23,8 @@ export interface GameScene {
   readonly sunFree?: number;
   /** 1 normally, close to 0 while the sun does not reach this place. */
   readonly daylight?: number;
+  /** 1 normally, 0 without any stars, 2 with all the stars that have come back. */
+  readonly starlight?: number;
   /** Speed of the flight, 1 is normal. */
   readonly cruise?: number;
   /** More models that belong to the scene. */

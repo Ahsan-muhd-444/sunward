@@ -1,4 +1,4 @@
-import type { BossId, EnemyId, FriendlyShot, HostileShot, PickupId, RockSize, WeaponId } from './types';
+import type { BossId, Card, EnemyId, FriendlyShot, HostileShot, PickupId, RockSize, SunId, WeaponId } from './types';
 
 /** What a shot ran into. Decides the sparks and the sound. */
 export type Surface = 'hull' | 'rock' | 'shield' | 'armor';
@@ -12,10 +12,12 @@ export type RadioLine = string;
  */
 export type SimEvent =
   | { t: 'fire'; weapon: WeaponId; level: number; x: number; z: number }
+  /** Lightning along these points: x and z of the first, then of the next one. */
+  | { t: 'arc'; points: number[]; power: number }
   | { t: 'launch'; x: number; z: number }
   | { t: 'droneFire'; x: number; z: number }
   | { t: 'enemyFire'; kind: HostileShot; x: number; z: number; size: number }
-  | { t: 'hit'; surface: Surface; shot: FriendlyShot | 'lance'; x: number; y: number; z: number }
+  | { t: 'hit'; surface: Surface; shot: FriendlyShot | 'lance' | 'arc'; x: number; y: number; z: number }
   | { t: 'splash'; x: number; z: number; r: number }
   | {
       t: 'kill';
@@ -36,6 +38,10 @@ export type SimEvent =
   | { t: 'beamWarn'; x: number; z: number }
   | { t: 'beamFire'; x: number; z: number; width: number }
   | { t: 'pickup'; kind: PickupId; x: number; z: number; value: number; weapon: WeaponId }
+  /** Three gates come in. */
+  | { t: 'gates' }
+  /** One of them has been taken. */
+  | { t: 'power'; card: Card; x: number; z: number }
   | { t: 'graze'; x: number; z: number }
   | { t: 'shieldHit'; x: number; z: number; dirX: number; dirZ: number; amount: number }
   | { t: 'shieldDown' }
@@ -44,7 +50,16 @@ export type SimEvent =
   | { t: 'playerDeath'; x: number; z: number; livesLeft: number }
   | { t: 'respawn' }
   | { t: 'dash'; x: number; z: number; dirX: number; dirZ: number }
-  | { t: 'nova'; x: number; z: number }
+  | { t: 'nova'; sun: SunId; x: number; z: number }
+  /** A moon has swallowed a shot. */
+  | { t: 'eaten'; x: number; z: number }
+  | { t: 'mirror'; x: number; z: number; r: number }
+  /** Two walls of glass stand left and right of the arena from now on. */
+  | { t: 'glassUp' }
+  /** A shot comes back from one of them. */
+  | { t: 'glassHit'; x: number; z: number }
+  | { t: 'rebirth'; x: number; z: number }
+  | { t: 'reflex' }
   | { t: 'overdrive'; on: boolean }
   | { t: 'overdriveReady' }
   | { t: 'multiplier'; value: number; up: boolean }

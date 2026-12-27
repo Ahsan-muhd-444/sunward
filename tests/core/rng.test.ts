@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { hashSeed, Rng } from '@/core/rng';
+import { Rng } from '@/core/rng';
 
 const many = (n: number, f: () => number): number[] => Array.from({ length: n }, f);
 
@@ -52,13 +52,5 @@ describe('Rng', () => {
     expect(new Set(many(100, () => rng.sign()))).toEqual(new Set([1, -1]));
     expect(many(200, () => Number(rng.chance(0))).every((v) => v === 0)).toBe(true);
     expect(many(200, () => Number(rng.chance(1))).every((v) => v === 1)).toBe(true);
-  });
-});
-
-describe('hashSeed', () => {
-  it('gives different texts different numbers', () => {
-    const seeds = ['rime', 'tempest', 'foundry', 'cinder', 'corona', '', 'emir'].map(hashSeed);
-    expect(new Set(seeds).size).toBe(seeds.length);
-    for (const s of seeds) expect(Number.isInteger(s) && s >= 0).toBe(true);
   });
 });

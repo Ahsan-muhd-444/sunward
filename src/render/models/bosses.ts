@@ -1,7 +1,22 @@
 import type { BufferGeometry } from 'three';
 import type { BossId } from '@/sim/types';
-import { chamfer, foil, Kit, oval, type Ring, type V3 } from '../kit';
-import { blade, eye, plating } from './enemyShips';
+import { chamfer, foil, Kit, oval, type Coat, type Ring, type V3 } from '../kit';
+import { loomBeam, loomShuttle, loomSpindle } from './bosses/loom';
+import {
+  matriarchBody,
+  matriarchClaw,
+  matriarchFinger,
+  matriarchHead,
+  matriarchLeg,
+  matriarchLink,
+  matriarchRib,
+  matriarchRibEnd,
+  matriarchSac,
+  matriarchTail,
+} from './bosses/matriarch';
+import { nyxCrown, nyxLidLow, nyxLidTop, nyxLink, nyxSocket, nyxTip } from './bosses/nyx';
+import { pharosBolt, pharosBlind, pharosHead, pharosLens, pharosRing, pharosRoof, pharosTower } from './bosses/pharos';
+import { blade, coat, eye, plating } from './enemyShips';
 import { P } from './paints';
 
 /**
@@ -450,8 +465,8 @@ const anvilEmitter = (k: Kit): void => {
 
 const twin = (k: Kit, side: 1 | -1): void => {
   const pale = side < 0;
-  const skin = pale ? { color: 0xb8bcb4, metal: 0.55, rough: 0.34, panel: 0.8 } : P.shell;
-  const trim = pale ? { color: 0x5b6468, metal: 0.95, rough: 0.35, panel: 0.4 } : P.shellEdge;
+  const skin = pale ? P.chalk : P.scarlet;
+  const trim = pale ? P.scarlet : P.chalk;
   const light = pale ? { color: 0xffe0a0, glow: 5 } : P.ember;
   const shell = (_x: number, _y: number, _z: number, _nx: number, ny: number) =>
     ny > 0.55 ? skin : ny > 0 ? trim : P.iron;
@@ -626,7 +641,33 @@ export type BossPieceId =
   | 'eclipseCore'
   | 'eclipseShard'
   | 'eclipseHalo'
-  | 'eclipseShutter';
+  | 'eclipseShutter'
+  | 'loomBeam'
+  | 'loomShuttle'
+  | 'loomSpindle'
+  | 'pharosTower'
+  | 'pharosRoof'
+  | 'pharosHead'
+  | 'pharosBlind'
+  | 'pharosBolt'
+  | 'pharosRing'
+  | 'pharosLens'
+  | 'matriarchBody'
+  | 'matriarchHead'
+  | 'matriarchTail'
+  | 'matriarchRib'
+  | 'matriarchRibEnd'
+  | 'matriarchLeg'
+  | 'matriarchSac'
+  | 'matriarchLink'
+  | 'matriarchClaw'
+  | 'matriarchFinger'
+  | 'nyxCrown'
+  | 'nyxSocket'
+  | 'nyxLidTop'
+  | 'nyxLidLow'
+  | 'nyxLink'
+  | 'nyxTip';
 
 const BUILDERS: Record<BossPieceId, (k: Kit) => void> = {
   harrowHull,
@@ -646,6 +687,50 @@ const BUILDERS: Record<BossPieceId, (k: Kit) => void> = {
   eclipseShard,
   eclipseHalo,
   eclipseShutter,
+  loomBeam,
+  loomShuttle,
+  loomSpindle,
+  pharosTower,
+  pharosRoof,
+  pharosHead,
+  pharosBlind,
+  pharosBolt,
+  pharosRing,
+  pharosLens,
+  matriarchBody,
+  matriarchHead,
+  matriarchTail,
+  matriarchRib,
+  matriarchRibEnd,
+  matriarchLeg,
+  matriarchSac,
+  matriarchLink,
+  matriarchClaw,
+  matriarchFinger,
+  nyxCrown,
+  nyxSocket,
+  nyxLidTop,
+  nyxLidLow,
+  nyxLink,
+  nyxTip,
+};
+
+/** The warning colours of each piece: wings, edges, body. */
+const COATS: Partial<Record<BossPieceId, Coat>> = {
+  harrowHull: coat(P.scarlet, P.chalk, P.scarlet),
+  harrowPod: coat(P.scarlet, P.chalk, P.vermilion),
+  harrowPetal: coat(P.chalk, P.scarlet, P.chalk),
+  leviathanHead: coat(P.chalk, P.scarlet, P.scarlet),
+  leviathanJaw: coat(P.chalk, P.scarlet, P.chalk),
+  leviathanSegment: coat(P.chalk, P.vermilion, P.scarlet),
+  leviathanTail: coat(P.chalk, P.vermilion, P.scarlet),
+  anvilCore: coat(P.scarlet, P.chalk, P.scarlet),
+  anvilCover: coat(P.chalk, P.scarlet, P.chalk),
+  anvilRing: coat(P.scarlet, P.chalk, P.scarlet),
+  anvilEmitter: coat(P.chalk, P.scarlet, P.vermilion),
+  eclipseShard: coat(P.scarlet, P.chalk, P.scarlet),
+  eclipseHalo: coat(P.vermilion, P.chalk, P.vermilion),
+  eclipseShutter: coat(P.chalk, P.scarlet, P.scarlet),
 };
 
 export const BOSS_PIECES = Object.keys(BUILDERS) as BossPieceId[];
@@ -655,13 +740,30 @@ export const PIECES_OF: Record<BossId, readonly BossPieceId[]> = {
   anvil: ['anvilCore', 'anvilCover', 'anvilRing', 'anvilEmitter'],
   twins: ['twinAsh', 'twinEmber'],
   eclipse: ['eclipseCore', 'eclipseShard', 'eclipseHalo', 'eclipseShutter'],
+  loom: ['loomBeam', 'loomShuttle', 'loomSpindle'],
+  pharos: ['pharosTower', 'pharosRoof', 'pharosHead', 'pharosBlind', 'pharosBolt', 'pharosRing', 'pharosLens'],
+  matriarch: [
+    'matriarchBody',
+    'matriarchHead',
+    'matriarchTail',
+    'matriarchRib',
+    'matriarchRibEnd',
+    'matriarchLeg',
+    'matriarchSac',
+    'matriarchLink',
+    'matriarchClaw',
+    'matriarchFinger',
+  ],
+  // Echo wears the ship that the player flies, see ./bosses/echo.
+  echo: [],
+  nyx: ['nyxCrown', 'nyxSocket', 'nyxLidTop', 'nyxLidLow', 'nyxLink', 'nyxTip'],
 };
 
 const cache = new Map<BossPieceId, BufferGeometry>();
 export const bossPiece = (id: BossPieceId): BufferGeometry => {
   let g = cache.get(id);
   if (!g) {
-    const k = new Kit();
+    const k = new Kit(COATS[id]);
     BUILDERS[id](k);
     cache.set(id, (g = k.build()));
   }

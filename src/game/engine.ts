@@ -171,6 +171,7 @@ export class Engine {
     view.rig.pose = scene.pose;
     view.cruise = scene.cruise ?? 1;
     stage.daylight = scene.daylight ?? 1;
+    if (scene.starlight !== undefined) stage.starlight = scene.starlight;
     if (scene.sunFree !== undefined) stage.sunFree = scene.sunFree;
     const { lamp } = scene;
     if (lamp) view.fx.lights.hold(lamp.at[0], lamp.at[1], lamp.at[2], lamp.color, lamp.power, lamp.reach);

@@ -5,6 +5,7 @@
  *   node tools/shaders.ts
  */
 import { openBrowser } from './browser.ts';
+import { allSectors } from './pilot.ts';
 
 const browser = await openBrowser();
 const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
@@ -41,7 +42,7 @@ for (const screen of ['map', 'hangar', 'results']) {
   await page.waitForTimeout(500);
   await news(screen);
 }
-for (const sector of ['rime', 'tempest', 'foundry', 'cinder', 'corona']) {
+for (const sector of await allSectors(page)) {
   await page.evaluate(
     `sunward.state.set({ sector: '${sector}' }); sunward.launch({ mode: 'sector', sector: '${sector}', seed: 3 })`,
   );
@@ -50,7 +51,7 @@ for (const sector of ['rime', 'tempest', 'foundry', 'cinder', 'corona']) {
   await page.evaluate(`(async () => {
     const { Bot } = await import('/src/sim/bot.ts');
     const { startBoss } = await import('/src/sim/boss.ts');
-    const { SECTORS } = await import('/src/content/sectors.ts');
+    const { SECTORS } = await import('/src/content/sectors/index.ts');
     const bot = new Bot(1);
     // Everything the ship can do, so that all of it is drawn.
     let n = 0;

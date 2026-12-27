@@ -17,6 +17,7 @@ import {
   WebGLRenderTarget,
   type WebGLRenderer,
 } from 'three';
+import { CALM, calmShared } from '../calm';
 import { FullscreenPass } from '../gl/pass';
 import { FAST_NOISE, NOISE, noiseUniform } from '../gl/noise';
 import { retire } from '../gl/retire';
@@ -113,7 +114,7 @@ void main() {
 }
 `;
 
-const SPHERE_VERTEX = /* glsl */ `
+export const SPHERE_VERTEX = /* glsl */ `
 varying vec3 vN;
 varying vec3 vObj;
 varying vec3 vWorld;
@@ -137,6 +138,7 @@ uniform sampler2D uMap;
 uniform vec3 uSunDir, uSunColor, uAir, uHeat;
 uniform float uAirPower, uGlow, uTime, uAmbient;
 uniform vec2 uTexel;
+${CALM}
 ${FAST_NOISE}
 void main() {
   vec3 V = normalize(cameraPosition - vWorld);
@@ -184,7 +186,7 @@ void main() {
   heat *= mix(.28, 1.25, smoothstep(.34, .6, crust + heat * .16));
   col += (uHeat * heat * 1.5 + vec3(1., .42, .07) * pow(heat, 3.) * 1.7) * uGlow;
 #endif
-  gl_FragColor = vec4(col, 1.);
+  gl_FragColor = vec4(calm(col), 1.);
 }
 `;
 
@@ -195,6 +197,7 @@ varying vec3 vObj;
 varying vec3 vWorld;
 uniform vec3 uA, uB, uC, uD;
 uniform float uTime, uPower;
+${CALM}
 ${FAST_NOISE}
 void main() {
   vec3 V = normalize(cameraPosition - vWorld);
@@ -217,15 +220,16 @@ void main() {
   // The edge of the disc is cooler and redder, with a thin hot line at the very end.
   col *= mix(.34, 1.1, pow(ndv, .55));
   col += uB * pow(1. - ndv, 5.) * 1.6;
-  gl_FragColor = vec4(col * uPower, 1.);
+  gl_FragColor = vec4(calm(col * uPower), 1.);
 }
 `;
 
 /** Glow of the air around the planet, based on how close the line of sight passes to it. */
-const AIR = /* glsl */ `
+export const AIR = /* glsl */ `
 varying vec3 vWorld;
 uniform vec3 uCenter, uColor, uSunDir;
 uniform float uRadius, uHeight, uPower, uSelf, uTime;
+${CALM}
 ${FAST_NOISE}
 void main() {
   vec3 d = normalize(vWorld - cameraPosition);
@@ -245,7 +249,7 @@ void main() {
   a += .22 * exp(-max(h, 0.) / (uHeight * 5.));
 #endif
   float lit = mix(smoothstep(-.35, .75, dot(n, uSunDir)), 1., uSelf);
-  gl_FragColor = vec4(uColor * a * lit * uPower, 1.);
+  gl_FragColor = vec4(calm(uColor * a * lit * uPower), 1.);
 }
 `;
 
@@ -264,6 +268,7 @@ varying vec3 vWorld;
 varying vec2 vPos;
 uniform vec3 uColor, uSunDir, uCenter, uSunColor;
 uniform float uRadius, uInner, uOuter, uSeed;
+${CALM}
 ${FAST_NOISE}
 void main() {
   float r = length(vPos);
@@ -282,7 +287,7 @@ void main() {
   vec3 V = normalize(cameraPosition - vWorld);
   float glare = pow(clamp(dot(-V, uSunDir), 0., 1.), 7.);
   vec3 tint = mix(uColor * vec3(.62, .8, .84), uColor, smoothstep(.25, .8, bands));
-  gl_FragColor = vec4(tint * uSunColor * (.34 + glare * 1.2) * shadow, a * .92);
+  gl_FragColor = vec4(calm(tint * uSunColor * (.34 + glare * 1.2) * shadow), a * .92);
 }
 `;
 
@@ -365,6 +370,7 @@ export class Planet {
           uTime: this.time,
           uPower: { value: 2.1 * look.glow },
           uNoise: noiseUniform,
+          ...calmShared,
         },
       });
     } else {
@@ -396,6 +402,7 @@ export class Planet {
           uAmbient: { value: 0.035 },
           uTime: this.time,
           uNoise: noiseUniform,
+          ...calmShared,
         },
       });
     }
@@ -422,6 +429,7 @@ export class Planet {
           uSelf: { value: isSun ? 1 : 0 },
           uTime: this.time,
           uNoise: noiseUniform,
+          ...calmShared,
         },
         side: BackSide,
         blending: AdditiveBlending,
@@ -455,6 +463,7 @@ export class Planet {
             uOuter: { value: outer },
             uSeed: { value: look.seed },
             uNoise: noiseUniform,
+            ...calmShared,
           },
           side: DoubleSide,
           transparent: true,

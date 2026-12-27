@@ -28,6 +28,26 @@ test('a flight with one finger', async ({ game, page }) => {
   await expect(game.heading('Paused')).toBeHidden();
 });
 
+test('a finger pulls the star chart to its other side', async ({ game, page }) => {
+  await game.start({ profile: HALFWAY });
+  await game.button(/^Continue/).tap();
+  await expect(game.heading('Foundry')).toBeVisible();
+  await page.waitForTimeout(400);
+  const cdp = await page.context().newCDPSession(page);
+  const pull = async (from: number, to: number): Promise<void> => {
+    const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', x = 0): Promise<unknown> =>
+      cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y: 190 }] });
+    await touch('touchStart', from);
+    for (let i = 1; i <= 8; i++) await touch('touchMove', from + ((to - from) * i) / 8);
+    await touch('touchEnd');
+  };
+  await pull(560, 200);
+  await expect(game.heading('The Wake')).toBeVisible();
+  await page.waitForTimeout(1000);
+  await pull(300, 660);
+  await expect(game.heading('Foundry')).toBeVisible();
+});
+
 test('buttons are large enough for a thumb', async ({ game, page }) => {
   await game.start({ profile: HALFWAY });
   await game.button(/^Continue/).tap();
@@ -59,6 +79,8 @@ test('the first tap shows what an upgrade does, and the second one buys it', asy
 
 test('the hangar on a phone: what one taps comes into view, and the start is always there', async ({ game, page }) => {
   await game.start({ profile: HALFWAY });
+  // The bar of the browser takes a strip of the screen, and the second row does not fit any more.
+  await page.setViewportSize({ width: 844, height: 360 });
   await page.evaluate(() => window.sunward.openHangar());
   await page.waitForFunction(() => !window.sunward.state.get().covered);
   const upgrade = page.getByRole('button', { name: /^Barrel cooling/ });

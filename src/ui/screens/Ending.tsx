@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { AUTHOR } from '@/content/credits';
+import { FAREWELL } from '@/content/story';
 import { app } from '@/game/app';
 import { ending } from '@/game/ending';
 import { profile } from '@/game/profile';
@@ -12,16 +13,21 @@ import s from './Ending.module.css';
 
 export const Credits = () => {
   const totals = useStore(profile, (p) => p.totals);
+  const { thanks, next } = FAREWELL[useStore(ending, (e) => e.film)];
   return (
     <section className={s.credits}>
-      <Wordmark size="min(9.4rem, 17cqw, 26cqh)" animate />
+      <Wordmark size="var(--title)" animate />
       {AUTHOR && <p className={s.author}>A game by {AUTHOR}</p>}
-      <p className={s.thanks}>It is morning everywhere. Thank you for flying.</p>
+      <p className={s.thanks}>{thanks}</p>
       <p className={s.facts}>
-        You were in the cockpit for {duration(totals.time)}, destroyed {thousands(totals.kills)} enemies and lost{' '}
-        {thousands(totals.deaths)} {totals.deaths === 1 ? 'ship' : 'ships'} on the way.
+        You were in the cockpit for {duration(totals.time)}, destroyed <span>{thousands(totals.kills)} enemies</span>{' '}
+        and lost {thousands(totals.deaths)} {totals.deaths === 1 ? 'ship' : 'ships'} on the way.
       </p>
-      <p className={s.facts}>Every model, sky, sound and song in this game is made by its own code.</p>
+      {next ? (
+        <p className={s.next}>{next}</p>
+      ) : (
+        <p className={s.facts}>Every model, sky, sound and song in this game is made by its own code.</p>
+      )}
       <Button tone="go" big first onPick={() => app.finishEnding()}>
         Continue
       </Button>
@@ -29,7 +35,7 @@ export const Credits = () => {
   );
 };
 
-/** The film after the last boss. The picture is drawn by the ending scene, this adds the words. */
+/** The films after the two last bosses. The picture is drawn by the ending scene, this adds the words. */
 export const Ending = () => {
   const line = useStore(ending, (e) => e.line);
   const credits = useStore(ending, (e) => e.credits);

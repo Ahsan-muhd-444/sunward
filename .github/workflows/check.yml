@@ -16,7 +16,7 @@ env:
 
 jobs:
   check:
-    name: Types, lint and unit tests
+    name: Types, lint and build
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -28,12 +28,29 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm run lint
-      - run: npm test
       - run: npm run build
       - uses: actions/upload-pages-artifact@v5
         if: github.ref == 'refs/heads/main'
         with:
           path: dist
+
+  # The autopilot flies the whole campaign many times. Three computers share the work.
+  rules:
+    name: Unit tests ${{ matrix.part }} of 3
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm test -- --shard=${{ matrix.part }}/3
 
   # These computers have no graphics card, so only the tests that matter most run here. The processor
   # has to draw the 3D picture, and that is slow. So every test gets a computer of its own.
@@ -65,7 +82,7 @@ jobs:
   publish:
     name: Put the game online
     if: github.ref == 'refs/heads/main' && github.event_name == 'push'
-    needs: [check, play]
+    needs: [check, rules, play]
     runs-on: ubuntu-latest
     permissions:
       pages: write

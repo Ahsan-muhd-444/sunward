@@ -9,10 +9,10 @@ import {
   type UpgradeId,
   type UpgradeLevels,
 } from '@/content/ships';
-import { WEAPON_ORDER } from '@/content/weapons';
 import type { DifficultyId, GameMode, SectorId, ShipId, WeaponId } from '@/sim/types';
 import { ACHIEVEMENTS, type AchievementId } from './achievements';
 import { betterRank, RANKS, type Rank } from './rank';
+import { openFor, readRoad, type Road } from './road';
 import { isRecord, load, num, oneOf, save } from './storage';
 import { Store } from './store';
 
@@ -60,10 +60,14 @@ export interface Profile {
   upgrades: UpgradeLevels;
   difficulty: DifficultyId;
   sectors: Partial<Record<SectorId, SectorRecord>>;
+  /** The powers that were chosen in each sector. */
+  road: Road;
   endlessWave: number;
   endlessScore: number;
-  /** The last boss is down and the ending has been shown. */
+  /** The shell around the sun is broken: the end of the first half. */
   finished: boolean;
+  /** The last boss behind the sun is down and the stars have come back: the end of the second half. */
+  starsBack: boolean;
   scores: ScoreEntry[];
   achievements: Partial<Record<AchievementId, number>>;
   totals: Totals;
@@ -81,9 +85,11 @@ export const newProfile = (): Profile => ({
   upgrades: {},
   difficulty: 'pilot',
   sectors: {},
+  road: {},
   endlessWave: 0,
   endlessScore: 0,
   finished: false,
+  starsBack: false,
   scores: [],
   achievements: {},
   totals: { runs: 0, kills: 0, mines: 0, rocks: 0, bosses: 0, deaths: 0, grazes: 0, salvage: 0, time: 0 },
@@ -98,8 +104,6 @@ export const readProfile = (raw: unknown): Profile => {
   if (Array.isArray(raw.owned))
     p.owned = SHIP_ORDER.filter((id) => id === 'kestrel' || (raw.owned as unknown[]).includes(id));
   p.ship = oneOf(raw.ship, p.owned, 'kestrel');
-  if (isRecord(raw.weapons))
-    for (const id of SHIP_ORDER) p.weapons[id] = oneOf(raw.weapons[id], WEAPON_ORDER, p.weapons[id]);
   if (isRecord(raw.upgrades)) {
     for (const id of UPGRADE_ORDER) {
       const level = Math.floor(num(raw.upgrades[id], 0, 0, UPGRADES[id].max));
@@ -107,6 +111,7 @@ export const readProfile = (raw: unknown): Profile => {
     }
   }
   p.finished = raw.finished === true;
+  p.starsBack = raw.starsBack === true;
   p.lesson = raw.lesson === true;
   p.difficulty = oneOf(raw.difficulty, DIFFICULTY_ORDER, 'pilot');
   if (p.difficulty === 'eclipse' && !p.finished) p.difficulty = 'pilot';
@@ -122,6 +127,11 @@ export const readProfile = (raw: unknown): Profile => {
         difficulty: oneOf(r.difficulty, DIFFICULTY_ORDER, 'pilot'),
       };
     }
+  }
+  p.road = readRoad(raw.road);
+  if (isRecord(raw.weapons)) {
+    const { weapons } = openFor(p);
+    for (const id of SHIP_ORDER) p.weapons[id] = oneOf(raw.weapons[id], weapons, p.weapons[id]);
   }
   p.endlessWave = Math.floor(num(raw.endlessWave, 0));
   p.endlessScore = Math.floor(num(raw.endlessScore, 0));
@@ -166,7 +176,22 @@ export const sectorOpen = (p: Profile, id: SectorId): boolean => {
 export const endlessOpen = (p: Profile): boolean => p.sectors.rime?.cleared === true;
 
 /** Where "Continue" leads: the first sector that is not cleared yet. */
-export const nextSector = (p: Profile): SectorId => SECTOR_ORDER.find((id) => !p.sectors[id]?.cleared) ?? 'corona';
+export const nextSector = (p: Profile): SectorId =>
+  SECTOR_ORDER.find((id) => !p.sectors[id]?.cleared) ?? SECTOR_ORDER[SECTOR_ORDER.length - 1]!;
+
+/** What the player has won back for the sky. */
+export interface SkyLight {
+  /** 1 when the shell around the sun is broken, and at the black hole when it has given back its light. */
+  sunFree: number;
+  /** 1 normally, 2 when all the stars have come back. */
+  starlight: number;
+}
+
+/** What the sky behind the menus looks like at this place. The star at the beacon burns again when the hole gives back. */
+export const skyFor = (p: Pick<Profile, 'finished' | 'starsBack'>, sector: SectorId): SkyLight => ({
+  sunFree: (sector === 'beacon' || sector === 'horizon' ? p.starsBack : p.finished) ? 1 : 0,
+  starlight: p.starsBack ? 2 : 1,
+});
 
 export const buyShip = (p: Profile, id: ShipId): Partial<Profile> | null => {
   const { cost } = SHIPS[id];

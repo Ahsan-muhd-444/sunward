@@ -2,7 +2,6 @@ import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import type { IconId } from '@/content/icons';
 import { SECTORS } from '@/content/sectors';
 import { SHIP_ORDER, SHIPS, UPGRADE_ORDER, UPGRADES, upgradeCost, type UpgradeId } from '@/content/ships';
-import { WEAPON_ORDER, WEAPONS } from '@/content/weapons';
 import { app } from '@/game/app';
 import { device } from '@/game/input';
 import { buyShip, buyUpgrade, endlessOpen, profile, refundUpgrades, sectorOpen } from '@/game/profile';
@@ -16,6 +15,7 @@ import { Portrait } from '../common/Portrait';
 import { sfx } from '../common/sfx';
 import { TopBar } from '../common/TopBar';
 import { useMore } from '../common/useMore';
+import { PowerRoad } from './PowerRoad';
 import s from './Hangar.module.css';
 
 const UPGRADE_ICONS: Record<UpgradeId, IconId> = {
@@ -135,31 +135,33 @@ const Fleet = ({ viewing }: { viewing: ShipId }) => {
   );
 };
 
-const Weapon = ({ ship }: { ship: ShipId }) => {
-  const chosen = useStore(profile, (p) => p.weapons[ship]);
+const BENCHES = [
+  ['upgrades', 'Upgrades'],
+  ['road', 'Power road'],
+] as const;
+
+/** Two workbenches: one for salvage, one for powers. */
+const Benches = () => {
+  const bench = useStore(app.state, (a) => a.bench);
   return (
-    <section className={s.weapon}>
-      <h3>First weapon</h3>
-      <div className={s.guns} role="radiogroup" aria-label="First weapon">
-        {WEAPON_ORDER.map((id) => (
-          <button
-            key={id}
-            type="button"
-            role="radio"
-            aria-checked={id === chosen}
-            onClick={() => {
-              if (id === chosen) return;
-              sfx('click');
-              profile.set({ weapons: { ...profile.get().weapons, [ship]: id } });
-            }}
-          >
-            <Icon id={id} size="1.7rem" />
-            {WEAPONS[id].name}
-          </button>
-        ))}
-      </div>
-      <p>{WEAPONS[chosen].text}</p>
-    </section>
+    <div className={s.benches} role="tablist">
+      {BENCHES.map(([id, name]) => (
+        <button
+          key={id}
+          type="button"
+          role="tab"
+          aria-selected={id === bench}
+          onPointerEnter={(e) => e.pointerType === 'mouse' && sfx('hover')}
+          onClick={() => {
+            if (id === bench) return;
+            sfx('click');
+            app.state.set({ bench: id, station: null });
+          }}
+        >
+          {name}
+        </button>
+      ))}
+    </div>
   );
 };
 
@@ -293,6 +295,7 @@ export const Hangar = () => {
   const sector = useStore(app.state, (a) => a.sector);
   const endless = useStore(app.state, (a) => a.endless);
   const owned = useStore(profile, (p) => p.owned.includes(viewing));
+  const bench = useStore(app.state, (a) => a.bench);
   const open = useStore(profile, (p) => (endless ? endlessOpen(p) : sectorOpen(p, sector)));
   const at = useRef({ x: 0, y: 0, on: false });
   const table = useRef<HTMLDivElement>(null);
@@ -347,8 +350,8 @@ export const Hangar = () => {
       <Ship id={viewing} />
       <Fleet viewing={viewing} />
       <div ref={workshop} className={s.panel}>
-        <Weapon ship={viewing} />
-        <Upgrades />
+        <Benches />
+        {bench === 'road' ? <PowerRoad ship={viewing} /> : <Upgrades />}
         <Button {...launch} big>
           {open
             ? `Launch to ${endless ? 'Endless' : SECTORS[sector].name}`

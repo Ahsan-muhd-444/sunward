@@ -1,4 +1,5 @@
-import type { BossId } from './types';
+import { clamp01 } from '@/core/math';
+import type { BossId, EnemyId } from './types';
 
 /** Length of one simulation step in seconds. The renderer draws between steps. */
 export const STEP = 1 / 120;
@@ -20,12 +21,13 @@ export const ARENA = {
 export const HIT_HEIGHT = 1.4;
 
 export const LIMITS = {
-  friendlyShots: 420,
+  friendlyShots: 640,
   hostileShots: 1100,
   enemies: 96,
   rocks: 90,
   pickups: 160,
   beams: 24,
+  fires: 40,
 } as const;
 
 export const CHAIN = {
@@ -48,7 +50,39 @@ export const BOSS_SIZE: Record<BossId, number> = {
   anvil: 1.16,
   twins: 1.6,
   eclipse: 1.24,
+  loom: 1.2,
+  pharos: 1.25,
+  matriarch: 1.3,
+  echo: 1,
+  nyx: 1.5,
 };
+
+/** The two walls of glass stand here, just inside of what one can see. */
+export const GLASS_X = 20.6;
+
+/** The same for normal enemies. The small ones grow the most, because they have to stand out as well. */
+export const ENEMY_SIZE: Record<EnemyId, number> = {
+  mite: 1.35,
+  dart: 1.3,
+  hornet: 1.2,
+  weaver: 1.2,
+  sower: 1.15,
+  needle: 1.2,
+  bulwark: 1.12,
+  brood: 1.08,
+  hound: 1.2,
+  lash: 1.2,
+  prism: 1.15,
+  hydra: 1.12,
+  pod: 1.15,
+  mine: 1.15,
+};
+
+/**
+ * Far away, ships and rocks are drawn up to a fifth larger, so that one can tell early what is coming.
+ * The player's shots hit what one sees.
+ */
+export const farSize = (z: number): number => 1 + 0.2 * clamp01((-10 - z) / 24);
 
 export const INTRO_TIME = 3.2;
 export const BOSS_INTRO_TIME = 4.6;

@@ -16,7 +16,7 @@ type Place = 'result' | 'touch';
 
 export const AwardCard = ({ id, place }: { id: AchievementId; place?: Place }) => {
   const def = ACHIEVEMENT[id];
-  const box = useStepBack<HTMLElement>();
+  const box = useStepBack<HTMLElement>({ plate: true });
   return (
     <aside ref={box} className={s.award} data-place={place} role="status">
       <i>

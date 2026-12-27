@@ -6,6 +6,7 @@ import { ENEMY_TIPS, PICKUP_TIPS } from '@/content/guide';
 import { ICONS } from '@/content/icons';
 import { PATHS, samplePath, type PathId } from '@/content/paths';
 import { PICKUP_COLORS, PICKUP_NAMES } from '@/content/pickups';
+import { OPENS } from '@/content/powers';
 import { SECTOR_ORDER, SECTORS } from '@/content/sectors';
 import {
   buildStats,
@@ -17,7 +18,7 @@ import {
   type UpgradeLevels,
 } from '@/content/ships';
 import { BRIEFINGS, ENDING, RADIO, SPEAKERS } from '@/content/story';
-import { WEAPON_ORDER, WEAPONS } from '@/content/weapons';
+import { WEAPONS } from '@/content/weapons';
 import { BOSS_PHASES } from '@/game/hud';
 import { LOOKS } from '@/render/backdrop/looks';
 
@@ -34,14 +35,14 @@ describe('sectors', () => {
       expect(s.id).toBe(id);
       expect(s.index).toBe(i + 1);
       expect(s.waves).toBeGreaterThan(4);
-      for (const text of [s.name, s.place, s.text, s.bossName, s.bossTitle]) expect(text.length).toBeGreaterThan(3);
+      for (const text of [s.name, s.place, s.text, s.bossName, s.bossTitle]) expect(text.length).toBeGreaterThan(2);
       expect(BOSS_PHASES[s.boss]).toBeGreaterThan(1);
       for (const t of s.threats) expect(ENEMIES[t]).toBeDefined();
       expect(LOOKS[id]).toBeDefined();
       expect(BRIEFINGS[id].lines.length).toBeGreaterThan(1);
       expect(BRIEFINGS[id].after.length).toBeGreaterThan(10);
     });
-    expect(new Set(SECTOR_ORDER.map((id) => SECTORS[id].boss)).size).toBe(5);
+    expect(new Set(SECTOR_ORDER.map((id) => SECTORS[id].boss)).size).toBe(SECTOR_ORDER.length);
   });
 
   it('every radio line that is used exists, and every line that exists is used', () => {
@@ -84,7 +85,10 @@ describe('ships', () => {
     expect(best((s) => s.speed)).toBe('mistral');
     expect(best((s) => s.hull + s.shield)).toBe('bastion');
     expect(SHIPS.kestrel.cost).toBe(0);
-    expect(new Set(SHIP_ORDER.map((id) => SHIPS[id].weapon)).size).toBe(WEAPON_ORDER.length);
+    // Each one starts with a weapon of its own, and all of them can be had from the first flight on.
+    const guns = SHIP_ORDER.map((id) => SHIPS[id].weapon);
+    expect(new Set(guns).size).toBe(SHIP_ORDER.length);
+    for (const gun of guns) expect(OPENS.start.weapons).toContain(gun);
   });
 
   it('every upgrade changes the ship at every level and never makes it worse', () => {

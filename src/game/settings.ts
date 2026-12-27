@@ -1,5 +1,6 @@
 import type { CameraMode } from '@/render/cameraRig';
 import type { QualityId } from '@/render/quality';
+import type { PlayerInput } from '@/sim/types';
 import { isRecord, load, num, oneOf, save } from './storage';
 import { Store } from './store';
 
@@ -32,6 +33,15 @@ export const DEFAULT_KEYS: Keys = {
   overdrive: ['KeyQ', 'KeyI'],
   camera: ['KeyC', ''],
   pause: ['Escape', 'KeyP'],
+};
+
+const GATE_KEYS = ['Digit1', 'Digit2', 'Digit3', 'Numpad1', 'Numpad2', 'Numpad3'];
+
+/** Which gate a key chooses, or 0. A key that the player has put on something else keeps doing that. */
+export const gateOfKey = (keys: Keys, code: string): PlayerInput['pick'] => {
+  const i = GATE_KEYS.indexOf(code);
+  if (i < 0 || Object.values(keys).some((pair) => pair.includes(code))) return 0;
+  return ([1, 2, 3] as const)[i % 3]!;
 };
 
 export interface KeySlot {

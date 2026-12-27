@@ -27,13 +27,20 @@ const MAX_STEPS_PER_UPDATE = 1000;
 
 export class ScriptRunner {
   private tracks: Track[] = [];
+  private active: Track | null = null;
 
   start(script: Script, tag = ''): void {
     this.tracks.push({ script, tag, wait: 0, until: null, done: false });
   }
 
+  /** Ends all scripts with this name. They get the chance to clean up in a `finally`. */
   stop(tag: string): void {
-    for (const t of this.tracks) if (t.tag === tag) t.done = true;
+    for (const t of this.tracks) {
+      if (t.tag !== tag || t.done) continue;
+      t.done = true;
+      // A script cannot end itself this way while it is running.
+      if (t !== this.active) t.script.return();
+    }
   }
 
   stopAll(): void {
@@ -52,7 +59,12 @@ export class ScriptRunner {
   update(dt: number): void {
     // Scripts may start new scripts. Those begin on the next update.
     const current = this.tracks.slice();
-    for (const track of current) if (!track.done) this.advance(track, dt);
+    for (const track of current) {
+      if (track.done) continue;
+      this.active = track;
+      this.advance(track, dt);
+    }
+    this.active = null;
     this.tracks = this.tracks.filter((t) => !t.done);
   }
 

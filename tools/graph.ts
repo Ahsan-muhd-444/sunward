@@ -48,10 +48,17 @@ const saved = parts.map((part) => {
   const [name = '', file = ''] = part.split('=');
   return { name, ...(JSON.parse(readFileSync(file, 'utf8')) as Saved) };
 });
-const place = saved[0]!.sector.replace(/^./, (c) => c.toUpperCase());
+const NAMES: Record<string, string> = {
+  rime: 'Rime Belt',
+  wake: 'The Wake',
+  nest: 'The Nest',
+  glass: 'Glass Sea',
+  horizon: 'Event Horizon',
+};
+const place = NAMES[saved[0]!.sector] ?? saved[0]!.sector.replace(/^./, (c) => c.toUpperCase());
 text(24, 32, 'How long every picture stays on the screen', BONE, 17, ' font-weight="600"');
 const seconds = Math.round(saved[0]!.gaps.reduce((a, b) => a + b, 0) / 1000);
-text(24, 54, `${seconds} seconds in the sector ${place}, flown by the autopilot`, QUIET);
+text(24, 54, `${seconds} seconds in ${place}, flown by the autopilot`, QUIET);
 
 saved.forEach(({ name, gaps, size, boss }, i) => {
   const top = TOP + i * STEP + 26;
@@ -65,7 +72,7 @@ saved.forEach(({ name, gaps, size, boss }, i) => {
   text(
     W - RIGHT,
     top - 12,
-    `${gaps.length.toLocaleString('en').replace(',', ' ')} pictures at ${size.replace('x', ' × ')}, ${rate.toFixed(1)} per second`,
+    `${gaps.length.toLocaleString('en')} pictures at ${size.replace('x', ' × ')}, ${rate.toFixed(1)} per second`,
     QUIET,
     13,
     ' text-anchor="end"',

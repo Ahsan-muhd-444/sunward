@@ -2,17 +2,6 @@ import { useId, type CSSProperties, type ReactNode } from 'react';
 import { sfx } from './sfx';
 import s from './controls.module.css';
 
-/** One line in the settings: name, optional explanation, control. */
-export const Row = ({ name, text, children }: { name: string; text?: string; children: ReactNode }) => (
-  <div className={s.row}>
-    <div>
-      <div className={s.name}>{name}</div>
-      {text && <div className={s.text}>{text}</div>}
-    </div>
-    {children}
-  </div>
-);
-
 interface SliderProps {
   name: string;
   value: number;

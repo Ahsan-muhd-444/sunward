@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { ENDLESS_BOSS_EVERY } from '@/content/sectors';
+import { ENEMIES } from '@/content/enemies';
+import { ENDLESS_BOSS_EVERY, SECTOR_ORDER, SECTORS } from '@/content/sectors';
 import { Rng } from '@/core/rng';
 import { Bot, idleInput } from '@/sim/bot';
 import { STEP } from '@/sim/config';
 import type { SimEvent } from '@/sim/events';
-import type { DifficultyId, PlayerInput, SectorId } from '@/sim/types';
+import type { DifficultyId, EnemyId, PlayerInput, SectorId } from '@/sim/types';
 import type { World } from '@/sim/world';
-import { makeRun, playWithBot, steps } from '../helpers';
+import { makeRun, playWithBot, rulesOf, steps, usualPlane, type Rule } from '../helpers';
+import { TOLL } from './campaign';
 import { problem } from './checks';
 
 /** One number for everything that can be seen. */
@@ -18,6 +20,18 @@ const fingerprint = (w: World): string => {
   }
   return sum.toPrecision(15);
 };
+
+describe('the staircase', () => {
+  it('goes up with every level', () => {
+    const steps = SECTOR_ORDER.map((id) => TOLL[id]);
+    for (let i = 1; i < steps.length; i++) {
+      expect(steps[i]![0], SECTOR_ORDER[i]).toBeGreaterThan(steps[i - 1]![0]);
+      expect(steps[i]![1], SECTOR_ORDER[i]).toBeGreaterThan(steps[i - 1]![1]);
+    }
+    // The last level asks for more than four times as much as the first one, although the plane has grown.
+    expect(steps.at(-1)![0]).toBeGreaterThan(steps[0]![0] * 4);
+  });
+});
 
 describe('the same flight again', () => {
   const fly = (seed: number): string[] => {
@@ -81,14 +95,40 @@ describe('endless', () => {
   it('brings a boss every fifth wave, a different one each time', () => {
     const bosses = r.events.flatMap((e) => (e.t === 'bossStart' ? [e.boss] : []));
     expect(bosses.length).toBeGreaterThanOrEqual(2);
-    expect(bosses.slice(0, 5)).toEqual(
-      ['harrow', 'leviathan', 'anvil', 'twins', 'eclipse'].slice(0, Math.min(5, bosses.length)),
+    const order = SECTOR_ORDER.map((id) => SECTORS[id].boss);
+    expect(bosses.slice(0, order.length)).toEqual(order.slice(0, bosses.length));
+  });
+
+  it('gets all enemies and all rules of the campaign, one after the other', () => {
+    const kinds = new Map<EnemyId, number>();
+    const rules = new Map<Rule, number>();
+    let alone = 0;
+    const { world } = playWithBot(
+      makeRun({ ...usualPlane('horizon'), mode: 'endless', seed: 8, lives: 900 }),
+      1100,
+      1,
+      (w) => {
+        if (w.boss) return;
+        w.enemies.forEach((e) => kinds.has(e.kind) || kinds.set(e.kind, w.waveIndex));
+        for (const rule of rulesOf(w)) {
+          if (!rules.has(rule)) rules.set(rule, w.waveIndex);
+          alone++;
+        }
+      },
     );
+    expect(world.waveIndex).toBeGreaterThan(18);
+    expect([...kinds.keys()].sort()).toEqual(Object.keys(ENEMIES).sort());
+    expect([...rules.keys()].sort()).toEqual(['beat', 'brood', 'glass', 'threads', 'tide']);
+    expect(alone).toBeGreaterThan(0);
+    // The first waves belong to the first enemies.
+    for (const kind of ['hound', 'lash', 'prism', 'hydra', 'pod'] as const)
+      expect(kinds.get(kind), kind).toBeGreaterThan(5);
+    for (const [rule, wave] of rules) expect(wave, rule).toBeGreaterThan(5);
   });
 
   it('has no broken numbers after a quarter of an hour', () => {
     expect(found).toBeNull();
-    expect(r.world.pressure).toBeGreaterThan(5);
+    expect(r.world.heat.level).toBeGreaterThan(4);
   });
 });
 
@@ -115,6 +155,11 @@ describe('a cat on the keyboard', () => {
     ['foundry', 'ace', 3],
     ['cinder', 'eclipse', 4],
     ['corona', 'pilot', 5],
+    ['wake', 'cadet', 6],
+    ['beacon', 'pilot', 7],
+    ['nest', 'ace', 8],
+    ['glass', 'eclipse', 9],
+    ['horizon', 'pilot', 10],
   ] as [SectorId, DifficultyId, number][])('cannot break %s on %s', (sector, difficulty, seed) => {
     const rng = new Rng(seed * 991);
     const w = makeRun({ sector, difficulty, seed, lives: 200 });
@@ -130,6 +175,7 @@ describe('a cat on the keyboard', () => {
           dash: rng.chance(0.4),
           nova: rng.chance(0.2),
           overdrive: rng.chance(0.4),
+          pick: rng.pick([0, 0, 0, 1, 2, 3] as const),
         };
       }
       w.step(input);

@@ -36,8 +36,8 @@ export const SHIPS: Record<ShipId, ShipDef> = {
     base: {
       hull: 100,
       shield: 60,
-      shieldRegen: 17,
-      shieldDelay: 3.6,
+      shieldRegen: 12,
+      shieldDelay: 5.2,
       speed: 25,
       accel: 15,
       hitR: 0.42,
@@ -58,8 +58,8 @@ export const SHIPS: Record<ShipId, ShipDef> = {
     base: {
       hull: 72,
       shield: 46,
-      shieldRegen: 22,
-      shieldDelay: 2.9,
+      shieldRegen: 15,
+      shieldDelay: 4.4,
       speed: 31,
       accel: 20,
       hitR: 0.33,
@@ -80,8 +80,8 @@ export const SHIPS: Record<ShipId, ShipDef> = {
     base: {
       hull: 145,
       shield: 95,
-      shieldRegen: 14,
-      shieldDelay: 4.1,
+      shieldRegen: 13,
+      shieldDelay: 6,
       speed: 21,
       accel: 12,
       hitR: 0.52,

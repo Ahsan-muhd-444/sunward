@@ -1,5 +1,6 @@
 import { Color, Group } from 'three';
 import { clamp01, lerp, lerpAngle } from '@/core/math';
+import { RAY } from '@/sim/powers';
 import type { World } from '@/sim/world';
 import { FAST_NOISE, noiseUniform } from '../gl/noise';
 import { AXIAL, Quads } from '../gl/quads';
@@ -31,7 +32,7 @@ void main() {
   float y = (vQ.y * .5 + .5) * vSize.y;
   float x = abs(vQ.x);
   bool friend_ = vI.w > .5;
-  vec3 tint = friend_ ? mix(uFriend, uGold, uOver) : uDanger;
+  vec3 tint = friend_ ? mix(uFriend, uGold, max(uOver, step(1.5, vI.w))) : uDanger;
   if (vI.y < .001) {
     // Warning: thin line with running dashes, getting brighter until it fires
     float line = smoothstep(.34, .05, x);
@@ -58,7 +59,7 @@ void main() {
 }
 `;
 
-/** Laser beams of the bosses and needles, and the Lance of the player. */
+/** Laser beams of the bosses and needles, the Lance of the player and the Sunray. */
 export class BeamsView {
   readonly group = new Group();
   private readonly quads = new Quads(32, 3, {
@@ -142,6 +143,16 @@ export class BeamsView {
         0.3,
         1,
       );
+    }
+    const { ray } = w;
+    if (ray.left > 0 && p.alive) {
+      const x = lerp(p.px, p.x, alpha);
+      const z = lerp(p.pz, p.z, alpha) - 0.6;
+      const age = ray.life - ray.left;
+      const burn = Math.min(clamp01(age / 0.16 + 0.1), clamp01(ray.left / 0.3));
+      const pulse = 1 + 0.06 * Math.sin(time * 47);
+      this.push(x, -0.2, z, 0, 72, RAY.width * 1.5 * pulse, 1, burn, 0.71, 2);
+      this.push(x, 0.1, z, 0, 72, RAY.width * 0.62, 1, burn * pulse, 0.17, 2);
     }
     quads.end();
   }

@@ -1,7 +1,7 @@
 import { Color, Group, Quaternion, Euler } from 'three';
 import { lerp } from '@/core/math';
 import { LIMITS } from '@/sim/config';
-import type { FriendlyShot, HostileShot } from '@/sim/types';
+import type { FriendlyShot, HostileShot, Shot } from '@/sim/types';
 import type { World } from '@/sim/world';
 import { FAST_NOISE, noiseUniform } from '../gl/noise';
 import { Instances } from '../gl/instances';
@@ -11,8 +11,18 @@ import { createHullMaterial } from '../materials/hull';
 import { P } from '../models/paints';
 import type { Flames } from './flames';
 
-const FRIENDLY: Record<FriendlyShot, number> = { bolt: 0, pellet: 1, drone: 2, missile: 0 };
-const HOSTILE: Record<HostileShot, number> = { orb: 0, heavy: 1, shard: 2, needle: 3 };
+const FRIENDLY: Record<FriendlyShot, number> = {
+  bolt: 0,
+  pellet: 1,
+  drone: 2,
+  missile: 0,
+  flame: 3,
+  disc: 4,
+  swarm: 5,
+  slug: 6,
+  splinter: 7,
+};
+const HOSTILE: Record<HostileShot, number> = { orb: 0, heavy: 1, shard: 2, needle: 3, seeker: 4 };
 
 /**
  * The colour rule of the game: mint belongs to the player, crimson with a white core is danger.
@@ -28,7 +38,18 @@ void main() {
   int kind = int(vI.x + .5);
   float beat = .5 + .5 * sin(vI.y * 15. + vI.z * 6.28);
   float core, body, r;
-  if (kind == 3) {
+  float tail = 0.;
+  if (kind == 4) {
+    // Seeker: an arrowhead, so everybody sees where it is going, with a flame behind it
+    float along = mix(-5., 2.6, vQ.y * .5 + .5);
+    float across = abs(vQ.x) * 2.5;
+    float front = (along + across * 1.15 - 1.5) * .8;
+    float back = (-.6 - along - across * .35) * 1.4;
+    r = 1. + max(front, back);
+    float t = clamp((-along - .4) / 4.4, 0., 1.);
+    float wave = vnoise(vec3(along * 1.4 + uTime * 22., vQ.x * 3., vI.z * 30.));
+    tail = (1. - t) * (1. - t) * smoothstep(1., .1, across / mix(.95, .15, t)) * step(.001, t) * (.55 + .9 * wave);
+  } else if (kind == 3) {
     // Needle: a hot rod
     vec2 q = vec2(vQ.x * 2.2, max(abs(vQ.y) - .52, 0.) * 2.6);
     r = length(q);
@@ -65,7 +86,8 @@ void main() {
   body = max(body, line);
   glow *= 1. - uClear * .7;
   float a = max(body, shade);
-  gl_FragColor = vec4(col * body + uDanger * glow * 1.15, a);
+  vec3 fire = (uDanger * 2.2 + uHot * tail * 1.4) * tail * (1. - body);
+  gl_FragColor = vec4(col * body + uDanger * glow * 1.15 + fire, a);
 }
 `;
 
@@ -78,7 +100,10 @@ void main() {
   vI = vec4(q1.x, q1.z, q1.w, 0.);
   float grow = mix(.35, 1., smoothstep(0., .09, q1.z));
   float r = q1.y * grow;
-  if (q1.x > 2.5) {
+  if (q1.x > 3.5) {
+    vec3 dir = vec3(-sin(q0.w), 0., -cos(q0.w));
+    gl_Position = axial(q0.xyz, dir, position.xy, r * 2.5, r * 5., r * 2.6);
+  } else if (q1.x > 2.5) {
     vec3 dir = vec3(-sin(q0.w), 0., -cos(q0.w));
     gl_Position = axial(q0.xyz, dir, position.xy, r * 1.7, r * 4.6, r * 3.4);
   } else {
@@ -92,28 +117,100 @@ void main() {
 
 const ENERGY_VERTEX = /* glsl */ `
 varying vec2 vQ;
-varying vec4 vI;
+varying vec4 vI; // kind, age, seed, half length for slugs
 ${AXIAL}
 void main() {
   vQ = position.xy;
   vI = vec4(q1.x, q1.z, q1.w, 0.);
   vec3 dir = vec3(-sin(q0.w), 0., -cos(q0.w));
   float grow = smoothstep(0., .045, q1.z);
+  float size = q1.y;
+  if (q1.x > 3.5 && q1.x < 4.5) {
+    // Blades lie flat, so one sees them spin
+    vec3 p = q0.xyz + vec3(position.x, 0., -position.y) * size * 1.55 * mix(.3, 1., grow);
+    gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.);
+    return;
+  }
+  if (q1.x > 2.5 && q1.x < 3.5) {
+    // Flames get bigger on their way
+    vec4 mv = viewMatrix * vec4(q0.xyz, 1.);
+    mv.xy += position.xy * size * (1.3 + min(q1.z * 2.8, 1.5));
+    gl_Position = projectionMatrix * mv;
+    return;
+  }
   float len = q1.x < .5 ? 2.15 : (q1.x < 1.5 ? 1.05 : 1.35);
-  float wide = (q1.x < .5 ? .36 : (q1.x < 1.5 ? .5 : .28)) * q1.y;
-  gl_Position = axial(q0.xyz, dir, position.xy, wide, len * mix(.25, 1., grow), .8 * q1.y);
+  float wide = (q1.x < .5 ? .36 : (q1.x < 1.5 ? .5 : .28)) * size;
+  float front = .8 * size;
+  if (q1.x > 6.5) { len = 1.5; wide = .3; front = .5; }
+  else if (q1.x > 5.5) { len = 13.; wide = size * 1.7; front = 1.8; }
+  else if (q1.x > 4.5) { len = 2.2; wide = .5; front = .6; }
+  gl_Position = axial(q0.xyz, dir, position.xy, wide, len * mix(.25, 1., grow), front);
 }
 `;
 
 const ENERGY = /* glsl */ `
 varying vec2 vQ;
 varying vec4 vI;
-uniform vec3 uBolt, uPellet, uGold;
-uniform float uOver;
+uniform vec3 uBolt, uPellet, uGold, uSting;
+uniform float uOver, uTime;
+${FAST_NOISE}
 void main() {
-  vec3 tint = vI.x > .5 && vI.x < 1.5 ? uPellet : uBolt;
+  int kind = int(vI.x + .5);
+  float age = vI.y;
+  vec3 tint = kind == 1 || kind == 7 ? uPellet : (kind == 5 ? uSting : uBolt);
   tint = mix(tint, uGold, uOver);
+  if (kind == 3) {
+    // Dragonfire: a tongue of burning copper
+    float r = length(vQ);
+    float n = vfbm(vec3(vQ * 2.3 + vI.z * 19., age * 6. + uTime * 2.)) * 1.15;
+    float life = clamp(age / .6, 0., 1.);
+    float body = smoothstep(1., .1, r + (n - .5) * 1.5 + life * .35);
+    float heart = smoothstep(.62, 0., r + (n - .5) * 1.1 + life * .5);
+    gl_FragColor = vec4(tint * body * 1.5 * (1. - life * .7) + mix(tint, vec3(1.), .75) * heart * 2.6, 0.);
+    return;
+  }
+  if (kind == 4) {
+    // Blade: eight teeth, a bright edge and a hub
+    float r = length(vQ) * 1.55;
+    float a = atan(vQ.y, vQ.x) - age * 24.;
+    float tooth = 1.06 - .26 * fract(a / 6.28318 * 8.);
+    float body = smoothstep(tooth, tooth - .06, r) * smoothstep(.3, .36, r);
+    float edge = body * smoothstep(tooth - .26, tooth - .02, r);
+    float hub = smoothstep(.22, .12, r);
+    float arcs = pow(.5 + .5 * cos(a * 2. + r * 5.), 3.);
+    float glow = exp(-max(r - .9, 0.) * 5.5) * smoothstep(1.55, 1.1, r) * (1. - body);
+    vec3 col = tint * (body * (.45 + arcs * .9) + glow * .8) + mix(tint, vec3(1.), .75) * (edge * 3.2 + hub * 3.);
+    gl_FragColor = vec4(col, max(body, hub) * .55);
+    return;
+  }
   float along = clamp(vQ.y * .5 + .5, 0., 1.);
+  if (kind == 6) {
+    // Rail: a white needle that is too fast to follow, with rings of pressed light around it
+    float x = abs(vQ.x);
+    float tail = pow(along, 2.2);
+    float nose = smoothstep(1., .985, along);
+    float core = smoothstep(.17, .03, x) * tail;
+    float body = exp(-x * x * 22.) * tail;
+    float rings = pow(.5 + .5 * cos(along * 62.), 10.) * smoothstep(1., .55, x) * smoothstep(.25, .9, along);
+    vec3 col = tint * (body * 2.6 + rings * .8 * along) + mix(tint, vec3(1.), .85) * core * 7.;
+    gl_FragColor = vec4(col * nose, 0.);
+    return;
+  }
+  if (kind == 5) {
+    // Swarm: a wasp of light. Two wings beat beside a slim body, and three sparks fly behind it
+    vec2 p = vec2(abs(vQ.x) * .5, along * 2.8 - 2.15);   // in world units
+    float body = smoothstep(.13, .06, length(p * vec2(1.2, .4)));
+    float span = .3 + .16 * sin(age * 70. + vI.z * 40.);
+    float wing = smoothstep(.1, .03, abs(p.y + p.x * .9 - .02)) * smoothstep(span, span - .16, p.x);
+    float s = (-.36 - p.y) / .5;
+    float n = floor(s);
+    float r = .1 - n * .022;
+    float sparks = step(0., s) * step(n, 2.5) * smoothstep(r, r * .3, length(vec2(p.x, (fract(s) - .5) * .5)));
+    float glow = exp(-length(p * vec2(1., .6)) * 8.) * smoothstep(.5, .3, p.x);
+    vec3 light = tint * (wing * 1.7 + sparks * (1. - n * .26) * 2. + glow * 1.3);
+    gl_FragColor = vec4(light + mix(tint, vec3(1.), .8) * body * 4.5, 0.);
+    return;
+  }
   // Drop shape: round nose, long fading tail
   float w = mix(.12, 1., smoothstep(0., .86, along)) * sqrt(max(0., 1. - pow(max(0., (along - .86) / .14), 2.)));
   float x = abs(vQ.x) / max(w, .02);
@@ -150,6 +247,12 @@ const missileModel = () => {
   return k.build();
 };
 
+/** Stronger shots look stronger. */
+const sizeOf = (s: Shot): number => {
+  if (s.kind === 'bolt') return 0.75 + Math.min(1, s.dmg / 11) * 0.45;
+  return s.kind === 'flame' || s.kind === 'disc' || s.kind === 'slug' ? s.r : 1;
+};
+
 const turn = new Quaternion();
 const euler = new Euler(0, 0, 0, 'YXZ');
 
@@ -176,7 +279,10 @@ export class ShotsView {
       uBolt: { value: new Color(0x55f2d2) },
       uPellet: { value: new Color(0xa6f59a) },
       uGold: { value: new Color(0xffc04a) },
+      uSting: { value: new Color(0xd2f56a) },
       uOver: { value: 0 },
+      uTime: { value: 0 },
+      uNoise: noiseUniform,
     },
   });
   private readonly missiles = new Instances(missileModel(), createHullMaterial({ panelScale: 4 }), 60, {
@@ -194,7 +300,7 @@ export class ShotsView {
     this.danger.uniforms.uClear!.value = on ? 1 : 0;
   }
 
-  update(w: World, alpha: number, flames: Flames): void {
+  update(w: World, alpha: number, time: number, flames: Flames): void {
     const { danger, energy, missiles } = this;
     danger.begin();
     for (let i = 0; i < w.hostile.count; i++) {
@@ -215,6 +321,7 @@ export class ShotsView {
     danger.end();
 
     energy.uniforms.uOver!.value = w.player.overdriveT > 0 ? 1 : 0;
+    energy.uniforms.uTime!.value = time % 100;
     energy.begin();
     missiles.begin();
     for (let i = 0; i < w.friendly.count; i++) {
@@ -249,9 +356,9 @@ export class ShotsView {
       d[o + 2] = z;
       d[o + 3] = s.heading;
       d[o + 4] = FRIENDLY[s.kind as FriendlyShot];
-      d[o + 5] = s.kind === 'bolt' ? 0.75 + Math.min(1, s.dmg / 11) * 0.45 : 1;
+      d[o + 5] = sizeOf(s);
       d[o + 6] = s.age;
-      d[o + 7] = 0;
+      d[o + 7] = (s.id * 0.618) % 1;
     }
     energy.end();
     missiles.end();

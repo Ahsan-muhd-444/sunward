@@ -3,6 +3,7 @@ import { SECTORS } from '@/content/sectors';
 import { app } from '@/game/app';
 import { ArcMenu, type ArcItem } from '../common/ArcMenu';
 import { clock, thousands } from '../common/format';
+import { Loadout } from './Loadout';
 import s from './Pause.module.css';
 
 export const Pause = () => {
@@ -41,6 +42,7 @@ export const Pause = () => {
       <div className={s.menu}>
         <ArcMenu items={items} />
       </div>
+      <Loadout p={w.player} />
       <dl className={s.facts}>
         <div>
           <dt>Score</dt>

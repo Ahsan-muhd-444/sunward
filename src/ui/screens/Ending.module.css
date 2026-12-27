@@ -98,6 +98,7 @@
   justify-content: center;
   gap: 1.1rem;
   padding-left: 7.2rem;
+  --title: min(9.4rem, 17cqw, 26cqh);
   /* Dark only as far as the words go, so that the sun next to them stays bright in every window. */
   --words: 40rem;
   background: linear-gradient(
@@ -134,6 +135,22 @@
   color: var(--dim);
   line-height: 1.5;
   text-wrap: balance;
+}
+
+/* The space inside a large number is no place for a new line. */
+.facts span {
+  white-space: nowrap;
+}
+
+/* Something cold is still out there. */
+.next {
+  max-width: 34rem;
+  margin-top: 0.5rem;
+  padding-left: 1.1rem;
+  border-left: 0.16rem solid var(--ice);
+  color: var(--ice);
+  font-size: 1.15rem;
+  line-height: 1.5;
 }
 
 .credits button {
@@ -177,7 +194,30 @@
     max-width: 38rem;
   }
 
+  .next {
+    max-width: 38rem;
+    margin-top: 0.3rem;
+    font-size: 1rem;
+  }
+
   .credits button {
     margin-top: 0.7rem;
+  }
+}
+
+/* A phone with the bar of its browser. */
+@container (height <= 33rem) {
+  .credits {
+    --title: min(17cqw, 20cqh);
+    padding-top: 8.5cqh;
+    gap: 0.4rem;
+  }
+
+  .author {
+    margin-top: 0.3rem;
+  }
+
+  .credits button {
+    margin-top: 0.5rem;
   }
 }

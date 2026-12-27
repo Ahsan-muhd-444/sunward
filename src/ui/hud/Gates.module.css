@@ -1,0 +1,186 @@
+/* A note at each gate, like the ones astronomers write into a photograph: some words, and a thin line to the place. */
+.row {
+  position: absolute;
+  inset: 0;
+  animation: leave 0.35s 0.2s both;
+  animation-play-state: paused;
+}
+
+.row[data-taken] {
+  animation-play-state: running;
+}
+
+@keyframes leave {
+  to {
+    opacity: 0;
+  }
+}
+
+/* What the cards have to leave free on both sides. In a high window the powers of the plane stand on the right. */
+.row {
+  --left: 0.6em;
+  --right: 5.2em;
+}
+
+@container (height <= 50em) {
+  .row {
+    --right: 0.6em;
+  }
+}
+
+/* Touch screens have the powers on the left, and a low one has the button for Overdrive next to the cards. */
+:global([data-device='touch']) .row {
+  --left: 5.2em;
+  --right: 0.6em;
+}
+
+@container (height <= 50em) {
+  :global([data-device='touch']) .row {
+    --left: 0.6em;
+  }
+}
+
+@container (height <= 45.3rem) {
+  :global([data-device='touch']) .row {
+    --right: 10.8em;
+  }
+}
+
+.card {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: min(17em, (100cqw - var(--safe-left) - var(--safe-right) - var(--left) - var(--right) - 2em) / 3);
+  will-change: transform;
+}
+
+.room {
+  position: absolute;
+  top: calc(var(--safe-top) + 0.6em);
+  left: calc(var(--safe-left) + var(--left));
+  right: calc(var(--safe-right) + var(--right));
+}
+
+/* Touch screens: the whole card is a button. */
+:global([data-device='touch']) .card {
+  pointer-events: auto;
+}
+
+.plate {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 0.35em 0.6em;
+  min-height: 6.6em;
+  padding: 0.75em 0.95em 0.85em;
+  background: rgb(4 13 16 / 0.8);
+  border-radius: 0.2em 0.2em 0 0;
+  border-bottom: 0.16em solid var(--tint);
+  transform-origin: 50% 100%;
+  animation: unfold 0.45s 0.45s var(--out) both;
+  transition: background 0.15s;
+}
+
+.card:nth-of-type(2) .plate {
+  animation-delay: 0.55s;
+}
+
+.card:nth-of-type(3) .plate {
+  animation-delay: 0.65s;
+}
+
+@keyframes unfold {
+  from {
+    opacity: 0;
+    transform: translateY(1.4em) scaleY(0.4);
+  }
+}
+
+/* The ship is in front of this gate. */
+.card[data-near] .plate {
+  background: color-mix(in srgb, var(--tint) 24%, rgb(4 13 16 / 0.92));
+}
+
+.plate strong {
+  font-family: var(--display);
+  font-size: 1.65em;
+  font-weight: 800;
+  line-height: 1;
+  color: var(--tint);
+}
+
+.plate p {
+  grid-column: 1 / 3;
+  align-self: start;
+  font-size: 1.02em;
+  line-height: 1.35;
+}
+
+.kind {
+  font-size: 0.95em;
+  line-height: 1;
+  color: var(--dim);
+  white-space: nowrap;
+}
+
+.ranks {
+  display: flex;
+  gap: 0.2em;
+}
+
+.ranks i {
+  width: 0.62em;
+  height: 0.9em;
+  border-radius: 0.1em 1em 1em 0.1em;
+  background: rgb(110 140 142 / 0.45);
+}
+
+.ranks i[data-had] {
+  background: color-mix(in srgb, var(--tint) 55%, #1d3238);
+}
+
+.ranks i[data-more] {
+  background: var(--tint);
+  box-shadow: 0 0 0.5em var(--tint);
+}
+
+/* The number of the key, on the line. */
+.key {
+  position: absolute;
+  left: 0.6em;
+  bottom: -2.15em;
+}
+
+.line {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0.13em;
+  height: 1em;
+  margin-left: -0.065em;
+  background: var(--tint);
+  transform-origin: 50% 0;
+  opacity: 0;
+  animation: draw 0.3s 0.8s forwards;
+  will-change: transform;
+}
+
+@keyframes draw {
+  to {
+    opacity: 0.85;
+  }
+}
+
+/* The choice: one card lights up, the others go out at once. */
+.row[data-taken] .card:not([data-taken]) {
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+
+.card[data-taken] .plate {
+  background: var(--tint);
+}
+
+.card[data-taken] .plate * {
+  color: var(--ink);
+}

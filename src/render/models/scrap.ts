@@ -124,4 +124,3 @@ export const scrapGeometry = (id: ScrapId): BufferGeometry => {
   }
   return g;
 };
-export const SCRAP_IDS = Object.keys(BUILDERS) as ScrapId[];

@@ -1,5 +1,6 @@
 import { Color, MeshStandardMaterial, type IUniform } from 'three';
 import type { SectorLook } from '../backdrop/looks';
+import { CALM, calmShared } from '../calm';
 import { FAST_NOISE, noiseUniform } from '../gl/noise';
 import { hullShared } from './hull';
 
@@ -46,6 +47,7 @@ varying vec3 vWorldN;
 varying vec4 vFx;
 uniform vec3 uBase, uLight, uVein, uRimColor;
 uniform float uVeinGlow, uIce, uMetal, uTime, uRim, uHaze;
+${CALM}
 ${FAST_NOISE}
 vec3 rockBump(vec3 view, vec3 n, float height, float face) {
   vec3 sx = dFdx(view), sy = dFdy(view);
@@ -61,7 +63,8 @@ vec4 rn = vnoise4(rp * 2.2);
 float grain = vfbm(rp * 7.);
 float layers = vnoise(vec3(rp.x * .8, rp.y * 7. + rn.x * 2.5, rp.z * .8));
 float tone = clamp(vCavity * .95 + (rn.y - .5) * .55 + (grain - .43) * .9 + (layers - .5) * .3, 0., 1.);
-vec3 stone = mix(uBase * .34, uBase, smoothstep(.12, .5, tone));
+// Rocks that can hit something have no black holes, so they stay one bright shape in front of the dark sky.
+vec3 stone = mix(uBase * (uHaze > 0. ? .34 : .56), uBase, smoothstep(.12, .5, tone));
 stone = mix(stone, uLight, smoothstep(.55, 1., tone) * .85);
 // Frost settles on everything that faces up.
 float frost = uIce * smoothstep(.05, .75, vWorldN.y + (rn.z - .5) * .9 + (tone - .5) * .5);
@@ -88,7 +91,8 @@ const EMISSIVE = /* glsl */ `
 float veinN = abs(vfbm(rp * 1.7 + 3.3) * 2.28 - 1.);
 float vein = smoothstep(.075, .0, veinN) * smoothstep(.75, .3, tone);
 float pulse = .75 + .25 * sin(uTime * 1.9 + vFx.z * 40.);
-totalEmissiveRadiance += uVein * uVeinGlow * vein * pulse;
+// Only rocks that can hit something glow, and their dark side gets a little light. Scenery is just stone.
+totalEmissiveRadiance += (uVein * uVeinGlow * vein * pulse + stone * .05) * step(uHaze, 0.);
 // Damage opens hot cracks.
 totalEmissiveRadiance += vec3(3.4, .9, .16) * smoothstep(.09 * scorch, .0, abs(vfbm(rp * 2.6 + 9.) * 2.28 - 1.)) * scorch;
 `;
@@ -97,7 +101,7 @@ float rimEdge = pow(1. - saturate(dot(normal, normalize(vViewPosition))), 3.);
 outgoingLight += uRimColor * uRim * rimEdge * (.25 + .75 * saturate(vWorldN.y * .5 + .5)) * mix(1.7, .2, uHaze);
 outgoingLight = mix(outgoingLight, vec3(2.2, 1.9, 1.6), vFx.x * (.12 + .5 * rimEdge));
 #ifdef USE_FOG
-outgoingLight = mix(outgoingLight, fogColor, uHaze);
+if (uHaze > 0.) outgoingLight = calm(mix(outgoingLight, fogColor, uHaze));
 #endif
 #include <opaque_fragment>
 `;
@@ -107,13 +111,14 @@ outgoingLight = mix(outgoingLight, fogColor, uHaze);
  * `haze` fades scenery into the background, so it is never mistaken for a rock you can hit.
  */
 export const createRockMaterial = (haze = 0): MeshStandardMaterial => {
-  const m = new MeshStandardMaterial({ metalness: 1, roughness: 1 });
+  const m = new MeshStandardMaterial({ name: 'rock', metalness: 1, roughness: 1 });
   m.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, rockShared, {
       uTime: hullShared.uTime,
       uRim: hullShared.uRim,
       uRimColor: hullShared.uRimColor,
       uNoise: noiseUniform,
+      ...calmShared,
       uHaze: { value: haze },
     });
     shader.vertexShader = shader.vertexShader

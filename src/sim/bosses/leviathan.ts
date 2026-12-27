@@ -1,15 +1,17 @@
+import { FIRE } from '@/content/enemies';
 import { angleDelta, clamp, damp, easeInOutCubic, easeOutCubic, lerp, turnTowards } from '@/core/math';
 import type { Script } from '@/core/script';
 import { addPart, defeat, part, setBossPhase, type BossDef } from '../bossKit';
-import { chargeUp, fan, ring } from '../patterns';
 import { BOSS_SIZE } from '../config';
+import { Hazards } from '../hazards';
+import { chargeUp, deck, fan, rest, ring, roomySide, towards } from '../patterns';
 import type { Boss, BossPart } from '../types';
 import type { World } from '../world';
 
 /**
  * LEVIATHAN: a long machine made of segments that swims through the storm.
  * Every segment can be shot off. The head stays armoured, except while its jaw is open,
- * until most of the body is gone.
+ * until most of the body is gone. The storm is on its side: lightning strikes while it hides below.
  */
 const SEGMENTS = 11;
 const SPACING = 2.75 * BOSS_SIZE.leviathan;
@@ -116,7 +118,9 @@ const swim = (b: Boss, dt: number): void => {
   const before = b.heading;
   const speed = b.vars.speed!;
   // Turns tighter close to the point. With a fixed circle it could swim around it forever.
-  const radius = clamp(dist * 0.55, 3.2, 7);
+  // It also turns tighter at the edge of the screen, so nobody has to fight something they cannot see.
+  const leaving = Math.abs(b.x) > 17 && Math.sign(dx) !== Math.sign(b.x);
+  const radius = leaving ? 3.4 : clamp(dist * 0.55, 3.2, 7);
   b.heading = turnTowards(b.heading, b.heading + angleDelta(b.heading, want), (speed / radius) * dt);
   b.bank = damp(b.bank, clamp(((b.heading - before) / dt) * 0.3, -0.8, 0.8), 5, dt);
   b.x -= Math.sin(b.heading) * speed * dt;
@@ -132,24 +136,72 @@ const swim = (b: Boss, dt: number): void => {
 const arrived = (b: Boss) => (): boolean => b.vars.arrived! > 0.5;
 
 /** Every segment fires to both sides, one after the other, like a wave through the body. */
-function* ripple(w: World, b: Boss, rounds: number): Script {
-  for (let r = 0; r < rounds; r++) {
-    for (const seg of liveSegments(b)) {
-      if (seg.state !== 'open' || Math.abs(seg.y) > 2) continue;
-      seg.charge = 1;
-      const h = seg.angle + Math.PI / 2;
-      w.shootHostile('orb', seg.x, seg.z, h, 10.5, 14);
-      w.shootHostile('orb', seg.x, seg.z, h + Math.PI, 10.5, 14);
-      w.emit({ t: 'enemyFire', kind: 'orb', x: seg.x, z: seg.z, size: 0.7 });
-      yield 0.085;
-      seg.charge = 0;
-    }
-    yield 0.55;
+function* ripple(w: World, b: Boss): Script {
+  for (const seg of liveSegments(b)) {
+    if (seg.state !== 'open' || Math.abs(seg.y) > 2) continue;
+    const h = seg.angle + Math.PI / 2;
+    w.shootHostile('orb', seg.x, seg.z, h, 11, FIRE.light);
+    w.shootHostile('orb', seg.x, seg.z, h + Math.PI, 11, FIRE.light);
+    w.emit({ t: 'enemyFire', kind: 'orb', x: seg.x, z: seg.z, size: 0.7 });
+    yield* chargeUp([seg], 0.075);
   }
 }
 
-/** Stops at the top, opens its jaw and sweeps a wide beam. The best moment to hit the head. */
-function* breath(w: World, b: Boss): Script {
+/** The head spits at the player, `shots` at a time. */
+const spit = (w: World, b: Boss, shots: number): void => {
+  if (Math.abs(b.y) < 2) fan(w, b.x, b.z, w.aim(b.x, b.z, 0.12), shots, 0.12 * shots, 17);
+};
+
+/** Swims through the arena, close to the player, and fires from its whole length. */
+function* hunt(w: World, b: Boss, quick: number): Script {
+  const s = w.rng.sign();
+  route(
+    b,
+    [
+      [s * 13, 0, -26],
+      [s * 5, 0, -13],
+      [-s * 10, 0, -17],
+      [-s * 14, 0, -34],
+      [0, 0, -42],
+    ],
+    18 * quick,
+  );
+  const there = arrived(b);
+  while (!there()) {
+    spit(w, b, quick > 1 ? 5 : 3);
+    yield 0.2;
+    yield* ripple(w, b);
+    spit(w, b, quick > 1 ? 5 : 3);
+    yield rest(w, 0.35);
+  }
+}
+
+/** Swims in a circle high up. All segments fire outwards, so the shots turn like a wheel. */
+function* pinwheel(w: World, b: Boss, time: number, shots: number): Script {
+  const dir = w.rng.sign();
+  const from = Math.atan2(b.x, b.z + 28);
+  const circle = Array.from({ length: 14 }, (_, i): [number, number, number] => {
+    const a = from + dir * (i + 1) * 0.7;
+    return [Math.sin(a) * 9.5, 0, -28 + Math.cos(a) * 9.5];
+  });
+  route(b, circle, 21);
+  const rounds = Math.round(time / 0.42);
+  for (let i = 0; i < rounds; i++) {
+    for (const seg of liveSegments(b)) {
+      if (Math.abs(seg.y) > 2) continue;
+      w.shootHostile('orb', seg.x, seg.z, Math.atan2(-seg.x, -(seg.z + 28)), 14, FIRE.light);
+    }
+    w.emit({ t: 'enemyFire', kind: 'orb', x: b.x, z: b.z, size: 1.4 });
+    if (i % 2 === 1) spit(w, b, shots);
+    yield 0.42;
+  }
+}
+
+/**
+ * Stops at the top, opens its jaw and sweeps a wide beam. The best moment to hit the head.
+ * The thin line shows where the beam starts. It always leaves room behind it, so the way out is across the line.
+ */
+function* breath(w: World, b: Boss, sweeps: number): Script {
   const head = part(b, 'head');
   const side = w.rng.sign();
   route(
@@ -158,52 +210,65 @@ function* breath(w: World, b: Boss): Script {
       [side * 9, 0, -40],
       [side * 2, 0, -33],
     ],
-    15,
+    20,
   );
-  yield arrived(b);
+  const there = arrived(b);
+  while (!there()) {
+    spit(w, b, 3);
+    yield rest(w, 0.5);
+  }
   b.vars.still = 1;
   if (head.state !== 'dead') head.state = 'open';
   b.vars.jaw = 1;
-  const start = b.age;
-  const warm = 1.25;
-  const live = 2.6;
-  const from = w.aim(b.x, b.z) + side * 0.55;
-  w.spawnBeam({
-    x: b.x,
-    z: b.z,
-    heading: from,
-    width: 2.3,
-    warm,
-    live,
-    dmg: 38,
-    follow: (beam) => {
-      if (b.state !== 'fight') return false;
-      const t = clamp((b.age - start - warm * 0.8) / live, 0, 1);
-      const h = from - side * 1.05 * easeInOutCubic(t);
-      b.vars.face = h;
-      beam.heading = h;
-      beam.x = b.x - Math.sin(h) * 3.2;
-      beam.z = b.z - Math.cos(h) * 3.2;
-      return true;
-    },
-  });
-  yield* chargeUp([head], warm);
-  for (let i = 0; i < 5; i++) {
-    for (const seg of liveSegments(b).slice(0, 6)) {
-      if (Math.abs(seg.y) < 2)
-        w.shootHostile('orb', seg.x, seg.z, w.aim(seg.x, seg.z) + w.rng.range(-0.5, 0.5), 9.5, 13);
+  try {
+    for (let k = 0; k < sweeps; k++) {
+      const start = b.age;
+      const warm = rest(w, 1.25);
+      const live = 2.3;
+      const room = roomySide(w);
+      const from = towards(b, w.player.x + room * 13);
+      const to = towards(b, -room * 25);
+      w.spawnBeam({
+        x: b.x,
+        z: b.z,
+        heading: from,
+        width: 2.3,
+        warm,
+        live,
+        dmg: FIRE.beam,
+        follow: (beam) => {
+          if (b.state !== 'fight') return false;
+          const t = clamp((b.age - start - warm * 0.8) / live, 0, 1);
+          const h = lerp(from, to, easeInOutCubic(t));
+          b.vars.face = h;
+          beam.heading = h;
+          beam.x = b.x - Math.sin(h) * 3.2;
+          beam.z = b.z - Math.cos(h) * 3.2;
+          return true;
+        },
+      });
+      yield* chargeUp([head], warm);
+      const rounds = 6;
+      for (let i = 0; i < rounds; i++) {
+        for (const seg of liveSegments(b).slice(0, 7)) {
+          if (Math.abs(seg.y) > 2) continue;
+          w.shootHostile('orb', seg.x, seg.z, w.aim(seg.x, seg.z) + w.rng.range(-0.4, 0.4), 12, FIRE.light);
+        }
+        w.emit({ t: 'enemyFire', kind: 'orb', x: b.x, z: b.z, size: 1 });
+        yield live / rounds;
+      }
     }
-    yield live / 5;
+  } finally {
+    b.vars.jaw = 0;
+    b.vars.still = 0;
+    b.vars.face = NaN;
+    if (b.phase === 1 && head.state === 'open') head.state = 'armored';
   }
-  b.vars.jaw = 0;
-  b.vars.still = 0;
-  b.vars.face = NaN;
-  if (b.phase === 1 && head.state === 'open') head.state = 'armored';
-  yield 0.3;
 }
 
-/** Dives under the arena and shoots back up through it. */
-function* breach(w: World, b: Boss): Script {
+/** Dives under the arena. Lightning strikes until it shoots back up, and mines fall off its back. */
+function* breach(w: World, b: Boss, bolts: number): Script {
+  const h = new Hazards(w, w.bossScript);
   const side = w.rng.sign();
   route(
     b,
@@ -211,8 +276,9 @@ function* breach(w: World, b: Boss): Script {
       [side * 20, -16, -46],
       [side * 24, -26, -18],
     ],
-    24,
+    28,
   );
+  yield* h.bolts(bolts, { gap: 0.44 });
   yield arrived(b);
   const tx = clamp(w.player.x, -13, 13);
   route(
@@ -223,11 +289,20 @@ function* breach(w: World, b: Boss): Script {
       [-side * 8, 3, -34],
       [-side * 14, 0, -44],
     ],
-    26,
+    28,
   );
-  yield 1;
-  ring(w, tx, -14, 20, 11, w.rng.next(), { gap: 0.7, gapAt: w.aim(tx, -14) });
-  yield arrived(b);
+  yield 0.8;
+  ring(w, tx, -14, 26, 11, w.rng.next(), { gap: 0.6, gapAt: w.aim(tx, -14) });
+  yield 0.4;
+  ring(w, tx, -16, 26, 14, w.rng.next(), { gap: 0.5, gapAt: w.aim(tx, -16) + 0.5 });
+  const there = arrived(b);
+  for (let i = 0; !there(); i++) {
+    const tail = liveSegments(b).at(-1);
+    if (tail && i < 5 && Math.abs(tail.y) < 3)
+      w.spawnEnemy('mine', tail.x, tail.z, { vx: w.rng.range(-2, 2), vz: w.rng.range(4, 6.5) });
+    if (i % 2 === 0) spit(w, b, 3);
+    yield 0.28;
+  }
 }
 
 export const leviathan: BossDef = {
@@ -244,7 +319,7 @@ export const leviathan: BossDef = {
       head: 0,
     });
     addPart(w, b, 'head', 0, 0, 2.3, 4500, { state: 'armored' });
-    for (let i = 0; i < SEGMENTS; i++) addPart(w, b, `seg${i}`, 0, 0, i === SEGMENTS - 1 ? 1.25 : 1.6, 470);
+    for (let i = 0; i < SEGMENTS; i++) addPart(w, b, `seg${i}`, 0, 0, i === SEGMENTS - 1 ? 1.25 : 1.6, 400);
     routes.set(b, []);
     b.vars = { speed: 16, arrived: 1, legT: 0, still: 0, jaw: 0, face: NaN };
     b.x = -34;
@@ -288,33 +363,22 @@ export const leviathan: BossDef = {
   },
 
   *attack(w, b) {
-    while (b.state === 'fight') {
-      const quick = b.phase >= 2 ? 1.3 : 1;
-      const s = w.rng.sign();
-      route(
-        b,
-        [
-          [s * 13, 0, -26],
-          [s * 5, 0, -14],
-          [-s * 10, 0, -18],
-          [-s * 14, 0, -34],
-          [0, 0, -42],
-        ],
-        17 * quick,
-      );
-      yield 0.7;
-      yield* ripple(w, b, b.phase >= 2 ? 3 : 2);
-      yield arrived(b);
-      yield* breath(w, b);
-      if (b.phase >= 2) {
-        for (let i = 0; i < 3; i++) {
-          fan(w, b.x, b.z, w.aim(b.x, b.z), 7, 1.1, 14 + i * 1.5);
-          yield 0.3;
-        }
-      }
-      yield* breach(w, b);
-      yield 0.4;
-    }
+    yield* deck(w, () => b.phase === 1, [
+      () => hunt(w, b, 1),
+      () => breath(w, b, 1),
+      () => breach(w, b, 6),
+      () => pinwheel(w, b, 4.2, 3),
+    ]);
+    yield* deck(w, () => b.state === 'fight', [
+      () => hunt(w, b, 1.3),
+      () => breath(w, b, 2),
+      () => breach(w, b, 8),
+      function* () {
+        const h = new Hazards(w, w.bossScript);
+        h.also(h.bolts(6, { gap: 0.6 }));
+        yield* pinwheel(w, b, 4.2, 5);
+      },
+    ]);
   },
 
   onPartDown(w, b, p) {

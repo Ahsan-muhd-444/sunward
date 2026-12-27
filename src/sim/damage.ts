@@ -2,6 +2,7 @@ import { ENEMIES, ROCKS } from '@/content/enemies';
 import { damagePart } from './bossKit';
 import type { SimEvent, Surface } from './events';
 import { chargeOverdrive } from './player';
+import { afterKill } from './powers';
 import type { Enemy, Rock } from './types';
 import type { World } from './world';
 
@@ -23,7 +24,7 @@ export const damageEnemy = (
   if (e.dead) return;
   e.flash = 1;
   if (e.shield > 0) {
-    e.shield -= dmg * (shot === 'missile' ? 2.5 : 1);
+    e.shield -= dmg * (shot === 'missile' || shot === 'swarm' ? 2.5 : 1);
     if (!quiet) hitEvent(w, 'shield', shot, x, z);
     if (e.shield <= 0) {
       e.shield = 0;
@@ -59,8 +60,18 @@ export const killEnemy = (w: World, e: Enemy): void => {
   });
   if (def.salvage > 0) w.loot.salvage(e.x, e.z, def.salvage * (e.elite ? 2 : 1));
   if (def.drop > 0) w.loot.roll(e.x, e.z, def.drop, e.elite || def.drop >= 1);
+  if (e.kind === 'hydra') hatch(w, e);
+  afterKill(w, e);
   // A mine that is shot down hurts everything around it.
   if (e.kind === 'mine') splash(w, e.x, e.z, FUSE_RADIUS, 70);
+};
+
+/** Three heads, three Darts. They get away from the wreck first and then rush one after the other. */
+const hatch = (w: World, e: Enemy): void => {
+  for (const [i, side] of [-1, 1, 0].entries()) {
+    const x = Math.max(-17, Math.min(17, e.x + side * 7.5));
+    w.spawnEnemy('dart', e.x, e.z, { hx: x, hz: e.z - (side === 0 ? 5 : 1), elite: e.elite, b: i * 0.3 });
+  }
 };
 
 export const damageRock = (
@@ -106,7 +117,7 @@ export const breakRock = (w: World, rock: Rock): void => {
         rock.x + Math.cos(a) * rock.r * 0.5,
         rock.z + Math.sin(a) * rock.r * 0.5,
         rock.vx * 0.6 + Math.cos(a) * v,
-        Math.max(3, rock.vz * 0.85 + Math.sin(a) * v),
+        rock.vz < 0 ? Math.min(-3, rock.vz * 0.85 + Math.sin(a) * v) : Math.max(3, rock.vz * 0.85 + Math.sin(a) * v),
       );
     }
   }

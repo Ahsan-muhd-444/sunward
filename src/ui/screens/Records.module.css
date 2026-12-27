@@ -12,22 +12,29 @@
   }
 }
 
+/* In most windows everything is visible at once: the flights on the left, the achievements next to them. */
 .columns {
+  --flight: clamp(2.6rem, calc((100cqh - 25.6rem) / 10), 3.5rem);
+  --across: 3;
   position: absolute;
   inset: calc(6.6rem + var(--safe-top)) 0 0;
-  padding: 0.6rem var(--right) calc(2rem + var(--safe-bottom)) var(--left);
+  padding: 0.6rem var(--right) calc(1.4rem + var(--safe-bottom)) var(--left);
   display: grid;
-  grid-template-columns: 29rem 19rem minmax(0, 1fr);
-  gap: 2rem 4.4rem;
+  grid-template: auto 1fr / 33rem minmax(0, 1fr);
+  gap: 1.5rem 4.4rem;
   overflow-y: auto;
   pointer-events: auto;
   scrollbar-width: thin;
   scrollbar-color: var(--ink-4) transparent;
 }
 
+.columns section:last-child {
+  grid-area: 1 / 2 / span 2;
+}
+
 .columns h2 {
-  margin-bottom: 1.2rem;
-  font-size: 2rem;
+  margin-bottom: 0.8rem;
+  font-size: 1.9rem;
   color: var(--sun-1);
 }
 
@@ -56,7 +63,7 @@
   grid-template-columns: 1.7rem 8.6rem 1fr 1.6rem;
   align-items: center;
   gap: 0.6rem;
-  min-height: 3.6rem;
+  min-height: var(--flight);
   padding-right: 0.7rem;
   background: linear-gradient(90deg, transparent, rgb(18 54 64 / 0.55));
   border-radius: 0.2rem 3rem 3rem 0.2rem;
@@ -77,7 +84,7 @@
 }
 
 .where {
-  line-height: 1.25;
+  line-height: 1.2;
 }
 
 .where small {
@@ -95,30 +102,34 @@
 
 .facts {
   display: grid;
-  gap: 1.05rem;
+  grid-template-columns: repeat(4, auto);
+  justify-content: space-between;
+  gap: 0.8rem 1rem;
 }
 
 .facts dt {
-  font-size: 0.95rem;
+  font-size: max(0.88rem, var(--small));
   line-height: 1.2;
+  white-space: nowrap;
   color: var(--dim);
 }
 
 .facts dd {
-  font-size: 1.7rem;
+  font-size: 1.55rem;
   line-height: 1.25;
 }
 
 .awards {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(17.5rem, 1fr));
-  gap: 1rem 1.6rem;
+  grid-template-columns: repeat(var(--across), minmax(0, 1fr));
+  gap: 0.5rem 1.4rem;
 }
 
 .awards li {
   display: flex;
   align-items: center;
-  gap: 0.95rem;
+  gap: 0.9rem;
+  min-height: 3.45rem;
   color: var(--faint);
 }
 
@@ -126,26 +137,37 @@
   display: grid;
   place-items: center;
   flex: none;
-  width: 3.5rem;
-  height: 3.5rem;
+  width: 3.3rem;
+  height: 3.3rem;
   border-radius: 50%;
   background: rgb(4 13 16 / 0.7);
   box-shadow: inset 0 0 0 0.1rem var(--ink-4);
 }
 
+.awards img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 50%;
+}
+
+.awards li:not([data-on]) img {
+  filter: grayscale(0.7) brightness(0.45);
+}
+
 .awards b {
   display: block;
   font-family: var(--display);
-  font-size: 1.3rem;
+  font-size: 1.25rem;
   font-weight: 700;
-  line-height: 1.15;
+  line-height: 1.1;
   color: var(--dim);
 }
 
 .awards span {
   display: block;
-  font-size: max(0.88rem, var(--small));
-  line-height: 1.32;
+  font-size: max(0.86rem, var(--small));
+  line-height: 1.24;
 }
 
 /* An eclipse for what is still missing, the sun for what is done. */
@@ -153,6 +175,12 @@
   color: var(--ink);
   background: radial-gradient(circle at 66% 32%, #fff3d6, var(--sun-1) 38%, var(--sun-2) 78%, var(--sun-3));
   box-shadow: 0 0 1.5rem rgb(255 154 61 / 0.45);
+}
+
+.awards li[data-on] i:has(img) {
+  box-shadow:
+    0 0 0 0.14rem var(--sun-1),
+    0 0 1.3rem rgb(255 154 61 / 0.45);
 }
 
 .awards li[data-on] b {
@@ -163,25 +191,55 @@
   color: var(--dim);
 }
 
+@container (width >= 109.5rem) {
+  .columns {
+    --across: 4;
+  }
+}
+
+@container (width <= 96rem) {
+  .columns {
+    column-gap: 2.8rem;
+  }
+}
+
+/* The achievements get the whole width below. */
+@container (width <= 84rem) or (height <= 45.3rem) {
+  .columns {
+    --flight: 3.4rem;
+    grid-template: auto / minmax(0, 1.5fr) minmax(0, 1fr);
+    gap: 2rem 3rem;
+  }
+
+  .columns section:last-child {
+    grid-area: auto / 1 / auto / span 2;
+  }
+
+  .facts {
+    grid-template-columns: 1fr 1fr;
+    gap: 1.5rem 1rem;
+  }
+
+  .awards {
+    gap: 0.9rem 1.4rem;
+  }
+}
+
 @container (height <= 45.3rem) {
   .columns {
     top: calc(4.6rem + var(--safe-top));
   }
 }
 
-@container (width <= 96rem) {
-  .columns {
-    grid-template-columns: 1fr 1fr;
-  }
-
-  .columns section:last-child {
-    grid-column: span 2;
-  }
-}
-
 @container (width <= 62rem) {
   .columns {
+    --across: 2;
     grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr);
     column-gap: 2.6rem;
+  }
+
+  .facts {
+    grid-template-columns: 1fr;
+    gap: 0.95rem;
   }
 }

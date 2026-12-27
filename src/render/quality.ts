@@ -82,5 +82,3 @@ export const QUALITIES: Record<QualityId, QualityDef> = {
     lights: 8,
   },
 };
-
-export const QUALITY_ORDER: readonly QualityId[] = ['low', 'medium', 'high', 'ultra'];

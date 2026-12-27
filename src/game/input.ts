@@ -3,7 +3,7 @@ import { clamp } from '@/core/math';
 import { ARENA } from '@/sim/config';
 import type { PlayerInput } from '@/sim/types';
 import { gamepad } from './gamepad';
-import { settings, type Action } from './settings';
+import { gateOfKey, settings, type Action } from './settings';
 import { Store } from './store';
 
 export type Device = 'keys' | 'mouse' | 'pad' | 'touch';
@@ -16,6 +16,8 @@ export const device = new Store<{ current: Device }>({
 type Special = 'dash' | 'nova' | 'overdrive';
 /** A press counts for this long, so pressing dash a moment too early still works. */
 const BUFFER: Record<Special, number> = { dash: 0.16, nova: 0.12, overdrive: 0.12 };
+/** The gates need a moment to arrive. Whoever already knows what to take does not have to wait for them. */
+const PICK_BUFFER = 1.2;
 
 /** Standard gamepad layout. */
 const PAD = {
@@ -61,6 +63,7 @@ export class Input {
     dash: false,
     nova: false,
     overdrive: false,
+    pick: 0,
   };
   /** Pause, camera and similar keys that do not steer the ship. */
   onAction: (action: 'camera' | 'pause') => void = () => {};
@@ -73,6 +76,7 @@ export class Input {
   private readonly buffer: Record<Special, number> = { dash: 0, nova: 0, overdrive: 0 };
   private readonly pointer = new Vector2();
   private pointerIn = false;
+  private pickT = 0;
   private buttons = 0;
   private touchId: number | null = null;
   private readonly touchFrom = new Vector2();
@@ -113,11 +117,23 @@ export class Input {
     this.buttons = 0;
     this.touchId = null;
     this.buffer.dash = this.buffer.nova = this.buffer.overdrive = 0;
+    this.chosen();
   };
 
   /** Used by the buttons on touch screens. */
   press(special: Special): void {
     this.buffer[special] = BUFFER[special];
+  }
+
+  /** Takes the power of one of the three gates, 1 to 3. */
+  choose(gate: PlayerInput['pick']): void {
+    this.state.pick = gate;
+    this.pickT = PICK_BUFFER;
+  }
+
+  /** There is nothing to choose, or the choice has been made. */
+  chosen(): void {
+    this.state.pick = 0;
   }
 
   private use(next: Device): void {
@@ -139,9 +155,11 @@ export class Input {
   }
 
   private readonly keyDown = (e: KeyboardEvent): void => {
-    if (!this.flying) return;
+    if (!this.flying || e.ctrlKey || e.metaKey || e.altKey) return;
+    const gate = gateOfKey(settings.get().keys, e.code);
+    if (gate > 0) this.choose(gate);
     const action = this.actionOf(e.code);
-    if (!action || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (!action) return;
     // Stops the page from scrolling and buttons from being clicked with the space bar.
     e.preventDefault();
     if (e.repeat) return;
@@ -216,6 +234,8 @@ export class Input {
       s[id] = this.buffer[id] > 0;
       this.buffer[id] = Math.max(0, this.buffer[id] - dt);
     }
+    this.pickT -= dt;
+    if (this.pickT <= 0) this.chosen();
     return s;
   }
 

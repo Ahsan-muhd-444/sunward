@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { ACHIEVEMENTS, FlightWatcher, type AchievementId } from '@/game/achievements';
-import { newProfile, type Profile } from '@/game/profile';
+import { newProfile, type Profile, type SectorRecord } from '@/game/profile';
 import { betterRank, RANK_BONUS, RANKS, rankRun } from '@/game/rank';
-import { award, settle } from '@/game/results';
+import { award, settle, wayOn } from '@/game/results';
 import { ICONS } from '@/content/icons';
+import { isSun, POWER_ORDER, POWERS } from '@/content/powers';
 import { SECTOR_ORDER } from '@/content/sectors';
+import { MAX_POWERS, takeCard } from '@/sim/cards';
 import type { SimEvent } from '@/sim/events';
-import type { RunStats } from '@/sim/types';
+import type { Card, PowerId, RunStats } from '@/sim/types';
 import type { World } from '@/sim/world';
 import { emptyRun, type RunOptions } from '../helpers';
 
@@ -72,6 +74,17 @@ describe('rank', () => {
   });
 });
 
+/** Somebody who has won this many levels. */
+const after = (levels: number, o: Partial<SectorRecord> = {}): Profile => ({
+  ...newProfile(),
+  sectors: Object.fromEntries(
+    SECTOR_ORDER.slice(0, levels).map((id) => [
+      id,
+      { cleared: true, rank: 'B', score: 1, time: 1, difficulty: 'pilot', ...o },
+    ]),
+  ),
+});
+
 describe('after a flight', () => {
   it('the first win pays a bonus and opens the next sector and Endless', () => {
     const p = newProfile();
@@ -93,6 +106,14 @@ describe('after a flight', () => {
     expect(p).toEqual(newProfile());
   });
 
+  it('is ranked by what the sector is like: the hardest one forgives more', () => {
+    const rough = { ...PERFECT, hullDamage: 200, deaths: 1 };
+    const [easy, hard] = (['rime', 'horizon'] as const).map(
+      (sector) => settle(after(10), flown(rough, { sector }), watcher(after(10)), true, 1000).result.rank!,
+    );
+    expect(hard!.points).toBeGreaterThan(easy!.points + 10);
+  });
+
   it('winning again pays no first bonus and unlocks nothing', () => {
     const p = newProfile();
     const once = settle(p, flown(PERFECT), watcher(p), true, 1000).profile;
@@ -109,21 +130,38 @@ describe('after a flight', () => {
     expect(profile.scores).toEqual([]);
   });
 
-  it('beating the last boss finishes the campaign exactly once', () => {
-    const p: Profile = {
-      ...newProfile(),
-      sectors: Object.fromEntries(
-        SECTOR_ORDER.slice(0, 4).map((id) => [
-          id,
-          { cleared: true, rank: 'B', score: 1, time: 1, difficulty: 'pilot' },
-        ]),
-      ),
-    };
+  it('breaking the shell opens Eclipse and the way beyond the sun, exactly once', () => {
+    const p = after(4);
     const first = settle(p, flown(PERFECT, { sector: 'corona' }), watcher(p), true, 1000);
-    expect(first.result).toMatchObject({ finale: true, unlocked: ['eclipse'] });
-    expect(first.profile.finished).toBe(true);
+    expect(first.result).toMatchObject({ finale: true, unlocked: ['wake', 'eclipse'] });
+    expect(first.profile).toMatchObject({ finished: true, starsBack: false });
     const again = settle(first.profile, flown(PERFECT, { sector: 'corona' }), watcher(first.profile), true, 2000);
+    expect(again.result).toMatchObject({ finale: false, unlocked: [] });
+  });
+
+  it('the last boss of all brings the stars back, exactly once', () => {
+    const p = { ...after(9), finished: true };
+    const first = settle(p, flown(PERFECT, { sector: 'horizon' }), watcher(p), true, 1000);
+    expect(first.result).toMatchObject({ finale: true, unlocked: [] });
+    expect(first.profile).toMatchObject({ finished: true, starsBack: true });
+    const again = settle(first.profile, flown(PERFECT, { sector: 'horizon' }), watcher(first.profile), true, 2000);
     expect(again.result.finale).toBe(false);
+    expect(settle(p, flown(PERFECT, { sector: 'horizon' }), watcher(p), false, 1000).profile.starsBack).toBe(false);
+  });
+
+  it('the way on is named after what comes next', () => {
+    const names = SECTOR_ORDER.map((sector) => wayOn(sector));
+    expect(names[4]).toBe('Beyond the sun');
+    expect(names[9]).toBe('Star chart');
+    expect(new Set(names.filter((_, i) => i !== 4 && i !== 9))).toEqual(new Set(['Next sector']));
+  });
+
+  it('nothing else in the second half ends with a film', () => {
+    for (const [i, sector] of SECTOR_ORDER.slice(5, 9).entries()) {
+      const p = { ...after(5 + i), finished: true };
+      const { result } = settle(p, flown(PERFECT, { sector }), watcher(p), true, 1000);
+      expect(result, sector).toMatchObject({ finale: false, unlocked: [SECTOR_ORDER[6 + i]] });
+    }
   });
 
   it('endless flights count waves and always make a score', () => {
@@ -181,7 +219,7 @@ describe('achievements', () => {
 
   it('six kills with one Nova', () => {
     const { w, found, f } = watch();
-    f.handle([{ t: 'nova', x: 0, z: 0 }], w);
+    f.handle([{ t: 'nova', sun: 'nova', x: 0, z: 0 }], w);
     for (let i = 0; i < 5; i++) f.handle([kill()], w);
     expect(found).toEqual([]);
     f.handle([kill()], w);
@@ -190,7 +228,7 @@ describe('achievements', () => {
 
   it('kills long after the Nova do not count', () => {
     const { w, found, f } = watch();
-    f.handle([{ t: 'nova', x: 0, z: 0 }], w);
+    f.handle([{ t: 'nova', sun: 'nova', x: 0, z: 0 }], w);
     w.time += 5;
     for (let i = 0; i < 9; i++) f.handle([kill()], w);
     expect(found).toEqual([]);
@@ -242,6 +280,86 @@ describe('achievements', () => {
     f.handle([{ t: 'dash', x: 0, z: 0, dirX: 1, dirZ: 0 }], w);
     f.cleared(w, 'rime', 'B', newProfile());
     expect(found).toEqual(['rime']);
+  });
+
+  it('an ace of aces has an S in every level, on both sides of the sun', () => {
+    const { w, found, f } = watch();
+    f.cleared(w, 'glass', 'S', after(9, { rank: 'S' }));
+    expect(found).not.toContain('allS');
+    f.cleared(w, 'horizon', 'S', { ...after(10, { rank: 'S' }), sectors: { ...after(10, { rank: 'S' }).sectors } });
+    expect(found).toContain('allS');
+  });
+
+  it('the hard way is every level on Ace or harder', () => {
+    const { w, found, f } = watch();
+    const p = after(10, { difficulty: 'ace' });
+    p.sectors.nest = { ...p.sectors.nest!, difficulty: 'pilot' };
+    f.cleared(w, 'horizon', 'B', p);
+    expect(found).not.toContain('hardWay');
+    p.sectors.nest.difficulty = 'eclipse';
+    f.cleared(w, 'horizon', 'B', p);
+    expect(found).toContain('hardWay');
+  });
+
+  const take = (w: World, card: Card): SimEvent => {
+    takeCard(w, card);
+    return { t: 'power', card, x: 0, z: 0 };
+  };
+  const power = (id: PowerId): Card => ({ kind: 'power', id, ranks: 1 });
+
+  it('a golden weapon', () => {
+    const { w, found, f } = watch();
+    f.handle([take(w, power('rack'))], w);
+    expect(found).toEqual([]);
+    f.handle([take(w, { kind: 'fusion', id: 'pulse' })], w);
+    expect(found).toEqual(['golden']);
+  });
+
+  it('all friends at once', () => {
+    const { w, found, f } = watch();
+    const friends = POWER_ORDER.filter((id) => POWERS[id].family === 'friends');
+    for (const id of friends.slice(1)) f.handle([take(w, power(id))], w);
+    expect(found).toEqual([]);
+    f.handle([take(w, power(friends[0]!))], w);
+    expect(found).toEqual(['friends']);
+  });
+
+  it('a plane without room for one more power', () => {
+    const { w, found, f } = watch();
+    const ids = POWER_ORDER.filter((id) => !isSun(id) && id !== 'moons').slice(0, MAX_POWERS);
+    for (const id of ids.slice(1)) f.handle([take(w, power(id))], w);
+    expect(found).toEqual([]);
+    f.handle([take(w, power(ids[0]!))], w);
+    expect(found).toEqual(['crowded']);
+  });
+
+  it('a hundred shots swallowed in one flight', () => {
+    const { w, found, f } = watch();
+    const eaten: SimEvent = { t: 'eaten', x: 0, z: 0 };
+    f.handle(
+      Array.from({ length: 99 }, () => eaten),
+      w,
+    );
+    expect(found).toEqual([]);
+    f.handle([eaten], w);
+    expect(found).toEqual(['swallow']);
+  });
+
+  it('a second life that wins', () => {
+    const { w, found, f } = watch();
+    f.cleared(w, 'rime', 'B', newProfile());
+    expect(found).not.toContain('heartbeat');
+    f.handle([{ t: 'rebirth', x: 0, z: 0 }], w);
+    f.cleared(w, 'rime', 'B', newProfile());
+    expect(found).toContain('heartbeat');
+  });
+
+  it('say in one short line what to do, and have room on the page', () => {
+    for (const a of ACHIEVEMENTS) {
+      expect(a.text, a.text).toMatch(/^[A-Z][^.]*$/);
+      expect(a.text.length, a.text).toBeLessThan(62);
+      expect(a.name.length, a.name).toBeLessThan(21);
+    }
   });
 
   it('the waves of Endless count only there', () => {

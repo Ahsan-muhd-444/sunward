@@ -17,15 +17,21 @@ import {
 import { lerp } from '@/core/math';
 import type { SectorId } from '@/sim/types';
 import { LOOKS, type SectorLook } from './backdrop/looks';
+import { createMarvel, type Marvel } from './backdrop/marvel';
 import { Planet } from './backdrop/planet';
 import { Sky } from './backdrop/sky';
 import { SunDisc } from './backdrop/sun';
+import { calmShared } from './calm';
+import { edgeShared, edgeWidth } from './gl/edge';
 import { hullShared } from './materials/hull';
 import { PostPipeline } from './post';
 import type { QualityDef } from './quality';
 
 const DEG = Math.PI / 180;
 const UP = new Vector3(0, 1, 0);
+const WHITE = new Color(1, 1, 1);
+/** How much brighter a planet gets while the beam of the dead star lies on it. */
+const FLASH = 2.4;
 
 /** Size of the area that receives shadows. */
 const SHADOW_HALF = 27;
@@ -49,6 +55,8 @@ export class Stage {
   look: SectorLook = LOOKS.rime;
   lookId: SectorId | null = null;
   time = 0;
+  /** 1 during a fight: everything behind it steps back. */
+  calm = 0;
 
   private readonly farCamera = new PerspectiveCamera(46, 16 / 9, 1, 4000);
   /** Everything far away. Turned so that the composition fits the camera angle. */
@@ -56,11 +64,13 @@ export class Stage {
   private readonly sky: Sky;
   private readonly sun = new SunDisc();
   private planets: Planet[] = [];
+  private marvel: Marvel | null = null;
   private quality: QualityDef;
   private readonly sunWorld = new Vector3();
   private readonly planetLight = new Vector3();
   private readonly tmp = new Vector3();
   private readonly turn = new Quaternion();
+  private readonly turnBack = new Quaternion();
   /** The window in pixels. During a flight read its size here, because asking the browser makes it measure the page. */
   width = 1280;
   height = 720;
@@ -86,7 +96,7 @@ export class Stage {
     this.post = new PostPipeline(renderer, quality);
 
     this.sky = new Sky(renderer, quality.sky);
-    this.backdrop.add(this.sky.mesh, this.sky.stars, this.sun.mesh);
+    this.backdrop.add(this.sky.mesh, this.sky.stars.mesh, this.sun.mesh);
     this.far.add(this.backdrop);
 
     const { shadow } = this.key;
@@ -129,11 +139,16 @@ export class Stage {
 
   private viewPitch = -40;
   private viewYaw = 0;
+  /** The light on the planets, without and with the beam that passes over them. */
+  private readonly planetDay = new Color();
   private readonly planetSun = new Color();
   private free = 0;
   private light = 1;
 
-  /** 0 while the shell is around the sun, 1 when it is gone. Between them it falls apart. */
+  /**
+   * 0 while the shell is around the sun, 1 when it is gone. Between them it falls apart.
+   * Behind the last level it is the light that the black hole gives back.
+   */
   get sunFree(): number {
     return this.free;
   }
@@ -142,7 +157,17 @@ export class Stage {
     if (v === this.free) return;
     this.free = v;
     for (const p of this.planets) p.burst = v;
+    if (this.marvel) this.marvel.burst = v;
     this.applyLight();
+  }
+
+  /** 1 normally. 0 is a sky without a single star, and 2 is a sky with all the stars that have come back. */
+  get starlight(): number {
+    return this.sky.starlight;
+  }
+
+  set starlight(v: number) {
+    if (v !== this.sky.starlight) this.sky.starlight = v;
   }
 
   /** 1 normally. Close to 0 it is night, even where the sun should shine. */
@@ -154,14 +179,15 @@ export class Stage {
 
   private applyLight(): void {
     const { look, light } = this;
-    const near = look.planets.some((p) => p.kind === 'sun') ? 1 + this.free * 0.25 : 1;
+    const near = this.marvel?.shines || look.planets.some((p) => p.kind === 'sun') ? 1 + this.free * 0.25 : 1;
     this.key.intensity = look.key.power * lerp(0.03, 1, light) * near;
     this.fill.intensity = look.fill.power * lerp(0.3, 1, light);
     this.scene.environmentIntensity = look.env * lerp(0.25, 1, light);
-    this.planetSun
+    this.planetDay
       .set(look.sun.color)
-      .lerp(new Color(1, 1, 1), 0.35)
+      .lerp(WHITE, 0.35)
       .multiplyScalar(lerp(0.03, 1, light));
+    this.planetSun.copy(this.planetDay);
     this.post.grade.exposure = look.grade.exposure * lerp(0.34, 1, light);
   }
 
@@ -179,12 +205,12 @@ export class Stage {
     const look = LOOKS[id];
     this.look = look;
     this.turn.setFromEuler(new Euler(viewPitch * DEG, viewYaw * DEG, 0, 'YXZ'));
+    this.turnBack.copy(this.turn).invert();
     this.backdrop.quaternion.copy(this.turn);
     this.backdrop.updateMatrixWorld(true);
     this.scene.environment = this.sky.paint(look, new Matrix4().makeRotationFromQuaternion(this.turn));
 
     this.sun.set(look.sun);
-    this.sun.mesh.visible = !look.planets.some((p) => p.kind === 'sun');
     // The light in the air is warmer than the disc itself.
     const { sunColor } = this.post.state;
     sunColor.set(look.sun.color);
@@ -201,7 +227,17 @@ export class Stage {
         this.backdrop.add(p.group);
         p.burst = this.free;
       }
+      if (this.marvel) {
+        this.backdrop.remove(this.marvel.group);
+        this.marvel.dispose();
+      }
+      this.marvel = createMarvel(look, { renderer: this.renderer, width: this.quality.planet, sky: this.sky });
+      if (this.marvel) {
+        this.backdrop.add(this.marvel.group);
+        this.marvel.burst = this.free;
+      }
     }
+    this.sun.mesh.visible = !this.marvel?.shines && !look.planets.some((p) => p.kind === 'sun');
 
     this.key.color.set(look.key.color);
     this.tmp
@@ -261,7 +297,10 @@ export class Stage {
   update(dt: number): void {
     this.time += dt;
     hullShared.uTime!.value = this.time % 1000;
+    calmShared.uCalm.value = this.calm;
+    calmShared.uDim.value = this.look.dim;
     const { camera, farCamera, post, look } = this;
+    edgeShared.uWidth.value = (edgeWidth(this.height) * 2) / camera.projectionMatrix.elements[5];
     camera.updateMatrixWorld();
     farCamera.fov = camera.fov;
     farCamera.aspect = camera.aspect;
@@ -273,7 +312,7 @@ export class Stage {
 
     this.sky.update(this.time, this.pixelHeight);
     this.sun.update(this.time, this.light);
-    this.sky.mesh.position.copy(farCamera.position).applyQuaternion(this.turn.clone().invert());
+    this.sky.mesh.position.copy(farCamera.position).applyQuaternion(this.turnBack);
     this.sunWorld.copy(this.sun.dir).applyQuaternion(this.turn).normalize();
     // Planets get their light from the side of the sun, but pulled towards the viewer.
     // With the true angle we would only see their night side.
@@ -283,13 +322,20 @@ export class Stage {
       .add(this.tmp.set(0, 0.12, 0.62))
       .normalize()
       .applyQuaternion(this.turn);
+    if (this.marvel) {
+      this.marvel.update(this.time, this.light, this.calm);
+      this.planetSun.copy(this.planetDay).multiplyScalar(1 + this.marvel.flash * FLASH);
+    }
     for (const p of this.planets) p.update(this.time, this.planetLight);
 
     // Position of the sun on screen, for the light shafts.
     const s = this.tmp.copy(this.sunWorld).multiplyScalar(1900).project(farCamera);
     const inFront = s.z < 1 && s.z > -1;
     const off = Math.max(Math.abs(s.x), Math.abs(s.y));
-    const strength = inFront ? look.sun.shafts * this.light * Math.max(0, Math.min(1, (1.9 - off) / 0.8)) : 0;
+    // No light comes out of the black hole until it gives back what it has swallowed.
+    const shine = look.marvel?.kind === 'hole' ? this.free : 1;
+    const shafts = look.sun.shafts * shine * this.light * (1 - 0.75 * this.calm);
+    const strength = inFront ? shafts * Math.max(0, Math.min(1, (1.9 - off) / 0.8)) : 0;
     post.state.sun.set(s.x * 0.5 + 0.5, s.y * 0.5 + 0.5, strength);
     post.state.time = this.time;
   }
@@ -308,6 +354,7 @@ export class Stage {
 
   dispose(): void {
     for (const p of this.planets) p.dispose();
+    this.marvel?.dispose();
     this.renderer.dispose();
   }
 }

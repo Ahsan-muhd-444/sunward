@@ -1,15 +1,31 @@
 import { clamp01 } from '@/core/math';
 import { anvil } from './bosses/anvil';
+import { echo } from './bosses/echo';
 import { eclipse } from './bosses/eclipse';
 import { harrow } from './bosses/harrow';
 import { leviathan } from './bosses/leviathan';
+import { loom } from './bosses/loom';
+import { matriarch } from './bosses/matriarch';
+import { nyx } from './bosses/nyx';
+import { pharos } from './bosses/pharos';
 import { twins } from './bosses/twins';
 import { bossRegistry, updateHp, type BossDef } from './bossKit';
 import { BOSS_INTRO_TIME } from './config';
 import type { Boss, BossId } from './types';
 import type { World } from './world';
 
-export const BOSS_DEFS: Record<BossId, BossDef> = { harrow, leviathan, anvil, twins, eclipse };
+export const BOSS_DEFS: Record<BossId, BossDef> = {
+  harrow,
+  leviathan,
+  anvil,
+  twins,
+  eclipse,
+  loom,
+  pharos,
+  matriarch,
+  echo,
+  nyx,
+};
 Object.assign(bossRegistry, BOSS_DEFS);
 
 const DYING_TIME = 3.4;

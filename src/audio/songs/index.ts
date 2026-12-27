@@ -1,4 +1,6 @@
 import type { Song, SongId } from '../synth/song';
+import { beacon, glass as glassSea, horizon, nest, wake } from './beyond';
+import { echo, loom, matriarch, nyx, pharos } from './beyondBosses';
 import { anvil, eclipse, harrow, leviathan, twins } from './bosses';
 import { bass, bell, choir, glass, lead, pad } from './instruments';
 import { cinder, corona, foundry, rime, tempest } from './sectors';
@@ -159,6 +161,16 @@ export const SONGS: Record<SongId, Song> = {
   anvil,
   twins,
   eclipse,
+  wake,
+  beacon,
+  nest,
+  glass: glassSea,
+  horizon,
+  loom,
+  pharos,
+  matriarch,
+  echo,
+  nyx,
   victory,
   defeat,
   ending,

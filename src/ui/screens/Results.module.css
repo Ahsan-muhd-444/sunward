@@ -45,6 +45,7 @@
   max-width: 44rem;
   margin-top: 0.6rem;
   font-size: 1.15rem;
+  text-wrap: balance;
 }
 
 .main {
@@ -225,6 +226,7 @@
 .salvage span {
   font-size: 0.95rem;
   line-height: 1.35;
+  text-wrap: balance;
   color: var(--dim);
 }
 
@@ -250,6 +252,26 @@
   box-shadow:
     0 0 0 0.14rem var(--sun-1),
     0 0 2.2rem rgb(255 154 61 / 0.45);
+}
+
+/* Up to four round signs in the place of a picture. */
+.signs {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  place-content: center;
+  gap: 0.35rem;
+  width: 7.4rem;
+}
+
+.signs i {
+  display: grid;
+  place-items: center;
+  width: 3.45rem;
+  height: 3.45rem;
+  border-radius: 50%;
+  background: #081a1f;
+  box-shadow: inset 0 0 0 0.13rem currentcolor;
 }
 
 .unlocks b {

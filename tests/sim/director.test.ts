@@ -143,12 +143,12 @@ describe('a boss in a sector', () => {
 describe('endless mode', () => {
   it('gets harder, sends a boss every few waves and travels on after each of them', () => {
     const w = makeRun({ mode: 'endless', sector: 'rime' });
-    const waves: { index: number; pressure: number }[] = [];
+    const waves: { index: number; heat: number }[] = [];
     const bosses: string[] = [];
     // Everything that shows up is removed after a moment, so that many waves fit into a short test.
     for (let t = 0; t < 420 && waves.length < 22; t += 0.25) {
-      for (const e of steps(w, 0.25, () => safe(w))) {
-        if (e.t === 'wave') waves.push({ index: e.index, pressure: w.pressure });
+      for (const e of steps(w, 0.25, () => ({ ...safe(w), pick: 1 }))) {
+        if (e.t === 'wave') waves.push({ index: e.index, heat: w.heat.level });
         if (e.t === 'bossWarning') bosses.push(e.boss);
       }
       w.enemies.forEach((e) => {
@@ -157,7 +157,7 @@ describe('endless mode', () => {
       if (w.boss?.state === 'fight') w.boss = null;
     }
     expect(waves.map((x) => x.index)).toEqual(Array.from({ length: 22 }, (_, i) => i + 1));
-    for (let i = 1; i < waves.length; i++) expect(waves[i]!.pressure).toBeGreaterThan(waves[i - 1]!.pressure);
+    for (let i = 1; i < waves.length; i++) expect(waves[i]!.heat).toBeGreaterThan(waves[i - 1]!.heat);
     expect(bosses).toEqual(['harrow', 'leviathan', 'anvil', 'twins']);
     expect(endlessSector(1)).toBe('rime');
     const places = new Set(Array.from({ length: 5 }, (_, i) => endlessSector(i * ENDLESS_BOSS_EVERY + 1)));

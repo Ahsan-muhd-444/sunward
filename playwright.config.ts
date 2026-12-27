@@ -24,7 +24,7 @@ export default defineConfig({
     { name: 'computer', testIgnore: '**/phone.spec.ts', use: { viewport: { width: 1280, height: 720 } } },
     {
       name: 'phone',
-      testMatch: ['**/phone.spec.ts', '**/shapes.spec.ts'],
+      testMatch: ['**/phone.spec.ts', '**/shapes.spec.ts', '**/readable.spec.ts'],
       use: { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 },
     },
   ],

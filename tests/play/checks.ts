@@ -1,3 +1,4 @@
+import { maxLevel } from '@/sim/cards';
 import { ARENA, LIMITS } from '@/sim/config';
 import type { World } from '@/sim/world';
 
@@ -10,7 +11,7 @@ export const problem = (w: World): string | null => {
     return 'the ship has a broken number';
   if (p.hull > p.stats.hull + 1e-6 || p.shield > p.stats.shield + 1e-6)
     return 'more hull or shield than the ship can have';
-  if (p.level < 1 || p.level > 5 || p.nova < 0 || p.nova > p.stats.novaMax || p.lives < 0)
+  if (p.level < 1 || p.level > maxLevel(p) || p.nova < 0 || p.nova > p.stats.novaMax || p.lives < 0)
     return `level ${p.level}, nova ${p.nova}, lives ${p.lives}`;
   if (w.score.multiplier < 1 || w.score.multiplier > 8) return `multiplier ${w.score.multiplier}`;
   // A new ship flies in from below.
@@ -28,6 +29,7 @@ export const problem = (w: World): string | null => {
     rocks: w.rocks,
     pickups: w.pickups,
     beams: w.beams,
+    fires: w.fires,
   })) {
     for (let i = 0; i < pool.count; i++) {
       const m = pool.items[i]!;
@@ -41,6 +43,9 @@ export const problem = (w: World): string | null => {
     // Whatever was destroyed in this step leaves in the next one.
     if (!(e.hp > 0) && !e.dead) return `a ${e.kind} without health is still there`;
   }
+  // A second heart that works once per flight waits forever.
+  if (![p.starT, p.stormT, p.moonA, w.hostileScale, w.hole.left, w.ray.left].every(Number.isFinite) || !(p.heartT >= 0))
+    return 'a power has a broken number';
   const b = w.boss;
   if (b) {
     if (!finite(b.x, b.y, b.z, b.hp, b.heading)) return 'the boss has a broken number';

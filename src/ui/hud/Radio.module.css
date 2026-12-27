@@ -23,13 +23,13 @@
   transition: opacity 0.25s;
 }
 
-/* The ship is behind it, see useStepBack.ts. */
+/* The ship or something dangerous is behind it, see useStepBack.ts. */
 .card[data-back] {
   opacity: 0.8;
 }
 
 .card[data-back]::after {
-  opacity: 0.4;
+  opacity: 0.15;
 }
 
 /* Not a border: together with round corners the browser would need a slow way to paint the card. */
@@ -112,6 +112,13 @@
 .text p:last-child {
   position: absolute;
   inset: 0;
+}
+
+/* On a phone the gates need this place. */
+@container (height <= 45.3rem) {
+  [data-choosing] .card {
+    opacity: 0;
+  }
 }
 
 .card[data-who='shroud']::before {

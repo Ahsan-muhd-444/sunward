@@ -1,5 +1,6 @@
 import { clamp01 } from '@/core/math';
-import type { RunStats } from '@/sim/types';
+import { SECTOR_ORDER } from '@/content/sectors';
+import type { RunStats, SectorId } from '@/sim/types';
 
 export type Rank = 'S' | 'A' | 'B' | 'C' | 'D';
 export const RANKS: readonly Rank[] = ['D', 'C', 'B', 'A', 'S'];
@@ -29,8 +30,12 @@ const LIMITS: readonly [Rank, number][] = [
   ['C', 45],
 ];
 
-/** Turns the numbers of a run into a rank. `hull` is the full hull of the ship that was flown. */
-export const rankRun = (stats: RunStats, hull: number): RankResult => {
+/**
+ * Turns the numbers of a run into a rank. `hull` is the full hull of the ship that was flown.
+ * Nobody gets through the last sectors without a scratch. So the harder a sector is, the less a hit and a lost ship cost.
+ */
+export const rankRun = (stats: RunStats, hull: number, sector: SectorId = SECTOR_ORDER[0]!): RankResult => {
+  const patience = 1 + 0.25 * Math.max(0, SECTOR_ORDER.indexOf(sector));
   const kills = stats.spawned > 0 ? stats.kills / stats.spawned : 1;
   const aim = stats.shots > 0 ? stats.hits / stats.shots : 0;
   const lost = stats.hullDamage / hull;
@@ -46,7 +51,7 @@ export const rankRun = (stats: RunStats, hull: number): RankResult => {
       id: 'hull',
       name: 'Hull damage',
       value: stats.hullDamage < 1 ? 'None' : `${Math.round(lost * 100)}%`,
-      part: clamp01(1 - lost / 1.4),
+      part: clamp01(1 - lost / (1.4 * patience)),
       max: 27,
     },
     {
@@ -59,7 +64,7 @@ export const rankRun = (stats: RunStats, hull: number): RankResult => {
     { id: 'aim', name: 'Accuracy', value: `${Math.round(aim * 100)}%`, part: clamp01(aim / 0.42), max: 10 },
     { id: 'graze', name: 'Near misses', value: String(stats.grazes), part: clamp01(stats.grazes / 22), max: 10 },
   ];
-  const points = lines.reduce((sum, l) => sum + l.part * l.max, 0) - stats.deaths * 11;
+  const points = lines.reduce((sum, l) => sum + l.part * l.max, 0) - (stats.deaths * 10) / patience;
   // A lost ship can never be a perfect run.
   const limit = LIMITS.find(([r, min]) => points >= min && !(r === 'S' && stats.deaths > 0));
   return { rank: limit?.[0] ?? 'D', points: Math.max(0, Math.round(points)), lines };
