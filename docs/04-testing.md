@@ -23,7 +23,10 @@ GitHub runs tests as well, after every change: the unit tests and the five brows
 version only goes online if all of them pass, and [everybody can see the results](https://github.com/Ahsan-muhd-444/sunward/actions).
 Those computers have no graphics card, so the processor has to draw everything. I tried that on my laptop first. All
 eight tests of the finished game passed, but most of them needed a minute or more. That is why each of the five gets
-its own computer there.
+its own computer there. The first run passed and took two minutes.
+
+When the game was online, I let a script open it at its real address, once as a computer and once as a phone. It flew
+for ten seconds in both. Steering, shots and music worked, without an error or a missing file.
 
 In the morning I also ran the browser tests in the normal Chrome 159 and in Edge 159. There were 29 of them at
 that time, and all passed in both.
