@@ -75,6 +75,27 @@ body {
   overscroll-behavior: none;
 }
 
+/* Only on an iPhone, see game/bars.ts: a page that is taller than the screen, so that a swipe can hide the bars. */
+html.tall,
+html.tall body {
+  height: auto;
+  overflow: visible;
+}
+
+html.tall body {
+  min-height: 300vh;
+}
+
+/* After the swipe no finger may move it any more. Lists inside the game still can be scrolled. */
+html.tall:not(.swipe),
+html.tall:not(.swipe) body {
+  touch-action: none;
+}
+
+html.tall * {
+  overscroll-behavior: contain;
+}
+
 #stage,
 #ghost {
   position: fixed;

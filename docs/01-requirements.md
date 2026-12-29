@@ -95,6 +95,7 @@ bothered me.
   flight then waits, and the picture comes back by itself.
 - N13. It fits into every window: a phone with a camera in its screen, an upright tablet, half of a laptop
   screen or a very wide monitor.
+- N14. On a phone the game gets the whole screen, without the bar of the browser.
 
 ## 5. Version 2: what the first players said
 

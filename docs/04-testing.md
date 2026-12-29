@@ -211,6 +211,8 @@ And these are from version 1:
   chart ran into each other. Until then I had only looked at a wide screen and at a phone.
 - On a phone the first tap on an upgrade bought it before you could read what it does. Now the first tap shows it
   and the second one buys it.
+- On my iPhone the bars of Safari covered a quarter of the game. The simulated phones have no bars, so no test could
+  see it. Now there are five tests for it, two for Android and three for an iPhone.
 - On an upright tablet the ship in the hangar stood on its own name. This one the tests missed, because they
   counted on more free space than there was. I saw it when I looked through the pictures of all windows. Now they
   use the space that is really free.
@@ -269,6 +271,7 @@ And these are from version 1:
 | N11 | Inside another website | Browser test "it runs inside a frame of another page that forbids almost everything" |
 | N12 | Graphics card is reset | Browser tests "the flight waits when the graphics card is reset" and "if the picture stays away". I also killed the graphics process of Chrome in three boss fights and at 51 different moments of the loading screen. The game came back every time |
 | N13 | Fits into every window | Browser tests "nothing is cut off, covered or on top of something else", for the menus, the flight and the films, "a gauge turns see-through while the ship is behind it" and "the hangar on a phone" |
+| N14 | The whole screen on a phone | Browser tests in `e2e/bars.spec.ts`, unit tests "full screen" and "the bars of Safari on an iPhone" |
 | P1, P2 | Everything dangerous is easy to see | Browser test "everything that hurts jumps out" in all ten sectors, "a message turns see-through while something dangerous is behind it", pictures of the old and the new version side by side |
 | P3 | Hard, and harder with every sector | Unit tests "costs an average player", "what a boss costs an average player" and "how much a ship forgives" |
 | P4 | Boss attacks | Unit tests for the attacks of every boss, "there is always a way out" |
@@ -286,8 +289,9 @@ And these are from version 1:
 
 - I only had one laptop (Ryzen 5 7535HS with its built-in graphics chip and an RTX 2050).
 - Versions 2 and 3 only ran in the small browser. It has the same engine as Chrome and Edge, but in those two I tested an
-  earlier version. The game should also run in Firefox and Safari, but nobody has tried it yet.
-- The phones were only simulated. A real phone may be slower.
+  earlier version. The game should also run in Firefox, but nobody has tried it yet.
+- I opened the game on one real phone, an iPhone. All other phones were only simulated, and a real one may be slower.
+  The swipe that hides the bars of Safari was also only tested on a simulated iPhone.
 - The autopilot is not a person. It can count how many ships a sector costs, but it cannot say whether that is fun.
   Nobody has played version 3 yet, so the next round of feedback will show if I got the difficulty right.
 - The ten new songs were measured like all the others, but I have not listened to all of them yet.

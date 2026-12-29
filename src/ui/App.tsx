@@ -11,6 +11,7 @@ import { Pause } from './overlays/Pause';
 import { Photo } from './overlays/Photo';
 import { Settings } from './overlays/Settings';
 import { Awards } from './screens/Awards';
+import { Bars } from './screens/Bars';
 import { Cover } from './screens/Cover';
 import { Ending } from './screens/Ending';
 import { Hangar } from './screens/Hangar';
@@ -69,6 +70,7 @@ export const App = () => {
       <Cover thin={rehearsing} />
       {screen === 'loading' && <Loading />}
       {lost && screen !== 'loading' && <PictureLost />}
+      <Bars />
       <Sideways />
     </div>
   );

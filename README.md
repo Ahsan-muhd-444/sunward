@@ -60,7 +60,7 @@ really hard towards the end. What I changed and why is in the [game design](docs
 | | |
 |---|---|
 | ![Title screen](docs/images/title.webp) | ![Star chart](docs/images/chart.webp) |
-| ![The first level explains the dash](docs/images/lesson.webp) | ![A letter from Noor, and a decision](docs/images/letter.webp) |
+| ![The first level explains the dash](docs/images/lesson.webp) | ![A letter from Lucy, and a decision](docs/images/letter.webp) |
 | ![A fight in the ice ring, the first sector](docs/images/ice.webp) | ![Three gates with a power each](docs/images/gates.webp) |
 | ![Leviathan, the boss of the second sector](docs/images/leviathan.webp) | ![Anvil, the boss of the third sector](docs/images/anvil.webp) |
 | ![Ash and Ember, the bosses of the fourth sector](docs/images/twins.webp) | ![Eclipse, the boss in front of the sun](docs/images/eclipse.webp) |
@@ -103,7 +103,8 @@ Every push to `main` starts a run on GitHub. It checks the code, runs all unit t
 browser tests, and then puts the new version online. If something fails, the old version stays. The steps are in
 [check.yml](.github/workflows/check.yml).
 
-If you open the link on a phone and add it to the home screen, it starts like an app. And when you send
+On an Android phone the first tap fills the whole screen. On an iPhone you swipe up once, and the bar of Safari goes
+away. If you add the game to the home screen, it starts like an app and has no bar at all. And when you send
 the link to somebody, most chats show a picture of the game with it.
 
 The game also works inside another website, like a portfolio:

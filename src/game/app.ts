@@ -4,6 +4,7 @@ import type { Checkpoint, DifficultyId, SectorId, ShipId, WeaponId } from '@/sim
 import type { AchievementId } from './achievements';
 import { EndingScene, filmAfter, type FilmId } from './ending';
 import { Engine, PhotoCamera } from './engine';
+import { fillScreen } from './fullScreen';
 import { dailyFor, dayOf, type DailyFlight } from './daily';
 import { DemoScene, HangarScene } from './menuScenes';
 import { choose, keepCheckpoint, nextSector, profile, resumeFor, skyFor, type Profile } from './profile';
@@ -177,6 +178,7 @@ export class App {
   enter(): void {
     if (!this.state.get().ready || this.state.get().screen !== 'loading') return;
     void this.engine?.sound.start();
+    fillScreen();
     this.show('title');
   }
 
@@ -328,6 +330,7 @@ export class App {
   // ---------------------------------------------------------------- flying
 
   launch(setup?: Partial<RunSetup>): void {
+    fillScreen();
     const { sector, endless } = this.state.get();
     const full: RunSetup = {
       mode: endless ? 'endless' : 'sector',
@@ -400,6 +403,7 @@ export class App {
   }
 
   resume(): void {
+    fillScreen();
     this.state.set({ overlays: [] });
     this.setFlying(true);
     this.session?.resume();

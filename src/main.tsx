@@ -6,6 +6,7 @@ import { StrictMode } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import { app } from './game/app';
+import { watchBars } from './game/bars';
 import { App } from './ui/App';
 
 const root = createRoot(document.getElementById('root')!);
@@ -16,6 +17,7 @@ flushSync(() =>
     </StrictMode>,
   ),
 );
+watchBars();
 // Building the engine blocks the page for a moment. The loading screen should be visible by then.
 requestAnimationFrame(() => setTimeout(() => void app.boot(document.getElementById('stage') as HTMLCanvasElement)));
 

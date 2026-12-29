@@ -68,7 +68,7 @@ function* two(d: Director): Script {
 /** Rocks from both ends of the world, and no ground to stand on. */
 function* three(d: Director): Script {
   d.wave(5, WAVES);
-  d.radio('horizon.noor2');
+  d.radio('horizon.lucy2');
   d.also(d.tide(18.2, { strength: 6 }));
   d.also(d.rocks(16, 2.5, { sizes: [4, 5, 4, 0.6], speed: [17, 26], drift: 4 }));
   yield 2.4;

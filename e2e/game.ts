@@ -41,6 +41,11 @@ const buildPilot = async (): Promise<string> => {
 export class Game {
   /** Errors and warnings in the console. There must be none. */
   readonly problems: string[] = [];
+  /**
+   * On a phone the first tap fills the whole screen, and Playwright cannot change the size of such a window. So the game
+   * is refused here, like in a browser that does not allow it. The tests about full screen switch this off.
+   */
+  inWindow = true;
 
   constructor(
     readonly page: Page,
@@ -72,6 +77,10 @@ export class Game {
         for (const [key, value] of Object.entries(data))
           localStorage.setItem(`sunward:${key === 'profile' ? 'profile-3' : key}`, JSON.stringify(value));
     }, saved);
+    if (this.inWindow)
+      await this.page.addInitScript(() => {
+        Element.prototype.requestFullscreen = () => Promise.reject(new TypeError('not in this test'));
+      });
     await this.page.goto(url);
     await this.loaded();
   }

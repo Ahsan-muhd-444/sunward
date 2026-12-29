@@ -125,7 +125,7 @@
   color: var(--ice);
 }
 
-.card[data-who='noor'] b {
+.card[data-who='lucy'] b {
   color: var(--sun-1);
 }
 

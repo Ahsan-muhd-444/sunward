@@ -199,7 +199,7 @@ const PICTURES: Record<SectorId, ReactNode> = {
 
 /** A picture from home. The filter makes every line a bit uneven, like wax on rough paper. */
 export const Drawing = ({ of }: { of: SectorId }) => (
-  <svg className={s.drawing} viewBox="0 0 320 230" role="img" aria-label="A crayon drawing by Noor">
+  <svg className={s.drawing} viewBox="0 0 320 230" role="img" aria-label="A crayon drawing by Lucy">
     <filter id="crayon" x="-5%" y="-5%" width="110%" height="110%">
       <feTurbulence type="fractalNoise" baseFrequency="0.05" numOctaves="2" seed="4" result="wobble" />
       <feDisplacementMap in="SourceGraphic" in2="wobble" scale="5" result="line" />

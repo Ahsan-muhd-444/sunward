@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { fullScreen, toggleFullScreen } from '@/game/fullScreen';
 import { settings } from '@/game/settings';
 import { useStore } from '@/game/store';
 import s from './Corner.module.css';
@@ -13,13 +13,7 @@ const SHRINK =
 /** Sound and full screen, always at the same place. */
 export const Corner = () => {
   const silent = useStore(settings, (x) => x.master === 0);
-  const [full, setFull] = useState(document.fullscreenElement !== null);
-
-  useEffect(() => {
-    const update = (): void => setFull(document.fullscreenElement !== null);
-    document.addEventListener('fullscreenchange', update);
-    return () => document.removeEventListener('fullscreenchange', update);
-  }, []);
+  const { on: full, allowed } = useStore(fullScreen, (x) => x);
 
   return (
     <div className={s.corner}>
@@ -34,15 +28,14 @@ export const Corner = () => {
       >
         <Icon id={silent ? 'mute' : 'sound'} size="1.35rem" />
       </button>
-      {document.fullscreenEnabled && (
+      {allowed && (
         <button
           type="button"
           aria-label={full ? 'Leave full screen' : 'Full screen'}
           title={full ? 'Leave full screen' : 'Full screen'}
           onClick={() => {
             sfx('click');
-            if (full) void document.exitFullscreen();
-            else void document.documentElement.requestFullscreen({ navigationUI: 'hide' }).catch(() => undefined);
+            toggleFullScreen();
           }}
         >
           <svg viewBox="0 0 24 24" aria-hidden="true">

@@ -166,6 +166,13 @@ the menus also stay away from the round corners and from the hole for the front 
 
 ![The hangar on an upright tablet, on the same tablet turned to its side, and on a phone](images/windows.webp)
 
+The bar of the browser takes up to a quarter of a phone that lies on its side. On Android the first tap switches to
+full screen, and most phones then turn the picture by themselves (`src/game/fullScreen.ts`). Whoever leaves it with the
+button is not asked again. Safari on an iPhone only allows full screen for videos. Its bars go away when a page is
+scrolled, so `src/game/bars.ts` makes the page taller than the screen, asks for one swipe and then holds the page where
+it is. If the bars are still there after the swipe, the game explains how to start it from the home screen, where there
+is no bar.
+
 Some pages are longer than a phone is high. `ui/common/useMore.ts` finds that out, and an arrow at the lower edge
 shows that the page goes on. You can move it with a finger, the wheel, the arrow keys or the gamepad.
 

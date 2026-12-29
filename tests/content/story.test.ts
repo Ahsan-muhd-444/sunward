@@ -10,13 +10,13 @@ describe('the story', () => {
     for (const id of SECTOR_ORDER) {
       const l = LETTERS[id];
       expect(l.found.name.length, id).toBeGreaterThan(3);
-      for (const text of [l.found.text, l.noor, l.hook]) {
+      for (const text of [l.found.text, l.lucy, l.hook]) {
         expect(text, text).toMatch(/^[A-Z]/);
         expect(text, text).toMatch(/[.?!]$/);
         expect(text, text).not.toMatch(/ {2}|\u2014/);
       }
       // Two or three lines, not a novel.
-      expect(l.noor.length, id).toBeLessThan(190);
+      expect(l.lucy.length, id).toBeLessThan(190);
       expect(l.hook.length, id).toBeLessThan(150);
     }
     expect(new Set(SECTOR_ORDER.map((id) => LETTERS[id].found.name)).size).toBe(SECTOR_ORDER.length);
@@ -43,8 +43,8 @@ describe('the story', () => {
   it('leaves Wren behind before the last level', () => {
     expect(said('wren').some((id) => id.startsWith('glass.'))).toBe(true);
     expect(said('wren').filter((id) => id.startsWith('horizon.'))).toEqual([]);
-    // Down there time is slow. Noor is older in every message.
-    expect(said('noor').filter((id) => id.startsWith('horizon.')).length).toBeGreaterThanOrEqual(3);
+    // Down there time is slow. Lucy is older in every message.
+    expect(said('lucy').filter((id) => id.startsWith('horizon.')).length).toBeGreaterThanOrEqual(3);
   });
 
   it('asks three things that nobody else can answer', () => {
@@ -64,10 +64,10 @@ describe('the story', () => {
   });
 
   it('is short enough to be read while something shoots', () => {
-    const calm = /\.(start|voice|echo|silence|noor\d|friends|truce)$|^again\./;
+    const calm = /\.(start|voice|echo|silence|lucy\d|friends|truce)$|^again\./;
     for (const [id, r] of all) expect(r.text.length, r.text).toBeLessThanOrEqual(calm.test(id) ? 100 : 72);
     // The first line of a level tells the story, so it belongs to a person at home.
-    for (const id of SECTOR_ORDER) expect(['halden', 'noor']).toContain(RADIO[`${id}.start`]!.who);
+    for (const id of SECTOR_ORDER) expect(['halden', 'lucy']).toContain(RADIO[`${id}.start`]!.who);
     expect(SECTORS.rime.stages).toHaveLength(4);
   });
 });

@@ -12,9 +12,9 @@ into the dark: past a dead star and a frozen sea to a black hole. Colours, light
 
 Nine days ago the sun went dim, because machines started to build a black shell around it. You fly alone. Three
 people talk to you. Wren is the voice in your cockpit. Halden sits in an observatory and tries to understand the machines.
-Noor is your little sister. She draws the sun before she forgets how big it is, and sends you the pictures.
+Lucy is your little sister. She draws the sun before she forgets how big it is, and sends you the pictures.
 
-After every level you find something that the boss left behind, and there is a letter from Noor. The things do not fit
+After every level you find something that the boss left behind, and there is a letter from Lucy. The things do not fit
 to an enemy. The first boss carried a lamp, still lit and packed in wool. Why would a machine that steals light do that? Each
 letter ends with a question like this, and the next level knows a bit more. What is behind it all, I do not want to give
 away here.

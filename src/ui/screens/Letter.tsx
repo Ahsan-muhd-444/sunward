@@ -34,16 +34,16 @@ const Decision = ({ id }: { id: ChoiceId }) => {
 };
 
 export const LetterPage = ({ sector }: { sector: SectorId }) => {
-  const { found, noor, hook, choice } = LETTERS[sector];
+  const { found, lucy, hook, choice } = LETTERS[sector];
   const open = useStore(profile, (p) => choice !== undefined && !p.choices[choice]);
   const again = useStore(app.state, (a) => a.result === null);
   return (
     <main className={s.screen} data-layer="" aria-label="Letter">
       <figure className={s.sheet}>
         <Drawing of={sector} />
-        <figcaption>{noor}</figcaption>
+        <figcaption>{lucy}</figcaption>
         <span>
-          Noor, {BRIEFINGS[sector].delay === 'Nobody knows' ? 'no date' : `sent ${BRIEFINGS[sector].delay} ago`}
+          Lucy, {BRIEFINGS[sector].delay === 'Nobody knows' ? 'no date' : `sent ${BRIEFINGS[sector].delay} ago`}
         </span>
       </figure>
       <div className={s.side}>

@@ -3,10 +3,10 @@ import type { SectorId } from '@/sim/types';
 /**
  * The story in short. The sun goes dark, and somebody very polite is carrying its light away. The pilot is a cadet who
  * never finished flight school. Wren is the instructor program on board, Halden watches from an observatory with two
- * chairs, and Noor, twelve years old, is the pilot's sister at home. Every boss leaves something behind, and the ten
+ * chairs, and Lucy, twelve years old, is the pilot's sister at home. Every boss leaves something behind, and the ten
  * things together say what all of it was for.
  */
-export type Speaker = 'wren' | 'halden' | 'noor' | 'ash' | 'shroud';
+export type Speaker = 'wren' | 'halden' | 'lucy' | 'ash' | 'shroud';
 
 export interface SpeakerDef {
   name: string;
@@ -16,7 +16,7 @@ export interface SpeakerDef {
 export const SPEAKERS: Record<Speaker, SpeakerDef> = {
   wren: { name: 'Wren', role: 'On board' },
   halden: { name: 'Halden', role: 'Observatory' },
-  noor: { name: 'Noor', role: 'Home' },
+  lucy: { name: 'Lucy', role: 'Home' },
   ash: { name: 'Ash', role: 'On your left wing' },
   shroud: { name: 'Unknown signal', role: 'No source' },
 };
@@ -28,7 +28,7 @@ export interface RadioText {
 
 const wren = (text: string): RadioText => ({ who: 'wren', text });
 const halden = (text: string): RadioText => ({ who: 'halden', text });
-const noor = (text: string): RadioText => ({ who: 'noor', text });
+const lucy = (text: string): RadioText => ({ who: 'lucy', text });
 const shroud = (text: string): RadioText => ({ who: 'shroud', text });
 
 /** Everything said over the radio during a flight. The keys are used by the sector scripts. */
@@ -61,7 +61,7 @@ export const RADIO: Record<string, RadioText> = {
   'cinder.walls': wren('Walls of slag. Every one of them has a gap.'),
   'cinder.elites': wren('Orange plating. Tougher, and worth more.'),
 
-  'corona.start': noor('Can you see me waving? I know you cannot. I am waving anyway.'),
+  'corona.start': lucy('Can you see me waving? I know you cannot. I am waving anyway.'),
   'corona.light': wren('The light sweeps across. Hide behind a plate.'),
   'corona.guns': wren('The shell has guns. Stay between the lines.'),
   'corona.last': wren('One more push. I can see the gap.'),
@@ -86,7 +86,7 @@ export const RADIO: Record<string, RadioText> = {
   'nest.deep': wren('It is not a hive. It has little beds.'),
   'nest.voice': shroud('PLEASE BE QUIET IN HERE. THEY WERE MADE TO KEEP HER COMPANY.'),
 
-  'glass.start': noor('I turned thirteen. There was cake. I ate your piece, it was going bad.'),
+  'glass.start': lucy('I turned thirteen. There was cake. I ate your piece, it was going bad.'),
   'glass.mirrors': wren('Glass on both sides. Every shot comes back once.'),
   'glass.elites': wren('Only orange ones. It has picked them for you.'),
   'glass.echo': shroud('THERE WAS CAKE. I ATE YOUR PIECE. IS THIS HOW YOU TALK TO SOMEBODY YOU MISS?'),
@@ -94,9 +94,9 @@ export const RADIO: Record<string, RadioText> = {
   'horizon.start': halden('Time runs slowly where you are going. Every minute for you is months for us.'),
   'horizon.friends': { who: 'ash', text: 'Ash and Ember, on your wings. You came back for us once.' },
   'horizon.truce': halden('The small ones are not shooting. They know who left their beds alone.'),
-  'horizon.tide': noor('I am fourteen. Halden lets me clean the big lens.'),
-  'horizon.noor2': noor('Seventeen now. I found our house from orbit. The light is on.'),
-  'horizon.last': noor('I am twenty. I still draw the sun. I am better at it now.'),
+  'horizon.tide': lucy('I am fourteen. Halden lets me clean the big lens.'),
+  'horizon.lucy2': lucy('Seventeen now. I found our house from orbit. The light is on.'),
+  'horizon.last': lucy('I am twenty. I still draw the sun. I am better at it now.'),
   'horizon.voice': shroud('SHE ONLY SAID: LEAVE THE LIGHT ON. SO WE DID.'),
 
   'endless.start': wren('No plan this time. Stay in the light as long as you can.'),
@@ -105,7 +105,7 @@ export const RADIO: Record<string, RadioText> = {
   'again.one': wren('Again. I saved what we learned. You bring the hands.'),
   'again.two': wren('My last cadet needed nine tries for this one. I never told them.'),
   'again.three': wren('Halden is pretending not to watch. The kettle has been on for an hour.'),
-  'again.four': wren('Noor asked how it is going. I said: closer.'),
+  'again.four': wren('Lucy asked how it is going. I said: closer.'),
 };
 
 export interface Briefing {
@@ -260,7 +260,7 @@ export const CHOICES: Record<ChoiceId, ChoiceDef> = {
 /** What a boss leaves behind, and what arrives from home. It comes once, after the first win. */
 export interface Letter {
   found: { name: string; text: string };
-  noor: string;
+  lucy: string;
   /** Halden wonders about something. The next level knows more. */
   hook: string;
   choice?: ChoiceId;
@@ -269,7 +269,7 @@ export interface Letter {
 export const LETTERS: Record<SectorId, Letter> = {
   rime: {
     found: { name: 'A lamp in wool', text: 'It was inside Harrow, still lit, and packed so that it would not break.' },
-    noor: 'I drew the sun today before I forget how big it is. Halden says that is a good reason. Is it bigger than this?',
+    lucy: 'I drew the sun today before I forget how big it is. Halden says that is a good reason. Is it bigger than this?',
     hook: 'A machine that attacks us, and it packs a lamp in wool. Who does that?',
   },
   tempest: {
@@ -277,7 +277,7 @@ export const LETTERS: Record<SectorId, Letter> = {
       name: 'A jar of daylight',
       text: 'Leviathan did not eat it. It carried it in its mouth, like a cat carries a kitten.',
     },
-    noor: 'We wear coats in school now. I told everybody that the bright dot is you. Nobody believed me until it moved.',
+    lucy: 'We wear coats in school now. I told everybody that the bright dot is you. Nobody believed me until it moved.',
     hook: 'So they do not burn our light. They collect it. For whom?',
   },
   foundry: {
@@ -285,12 +285,12 @@ export const LETTERS: Record<SectorId, Letter> = {
       name: 'A blueprint',
       text: 'The plates are not armour. The whole shell is one lantern, and the drawing has a handle.',
     },
-    noor: 'The street lights are on all day. Mum says goodnight at lunch. I am keeping one sunflower alive with a torch.',
+    lucy: 'The street lights are on all day. Mum says goodnight at lunch. I am keeping one sunflower alive with a torch.',
     hook: 'A handle, Sunward. How big is the hand?',
   },
   cinder: {
     found: { name: 'Two logbooks', text: 'The last page is the same in both: it asked us so politely.' },
-    noor: 'It snowed today, and it is August. I put one snowball in the freezer for you. Then I noticed that I could have left it outside.',
+    lucy: 'It snowed today, and it is August. I put one snowball in the freezer for you. Then I noticed that I could have left it outside.',
     hook: 'They asked my students, and my students said yes. What did they tell them?',
     choice: 'twins',
   },
@@ -299,7 +299,7 @@ export const LETTERS: Record<SectorId, Letter> = {
       name: 'A label',
       text: 'It was on the inside of the shell, where nobody could read it: HANDLE WITH CARE.',
     },
-    noor: 'IT IS MORNING! Everybody ran out in pyjamas, even Halden. I made you a medal. It is made of a jam lid.',
+    lucy: 'IT IS MORNING! Everybody ran out in pyjamas, even Halden. I made you a medal. It is made of a jam lid.',
     hook: 'Enjoy the morning. And then look at the pieces of the shell. Why are they all flying the same way?',
   },
   wake: {
@@ -307,7 +307,7 @@ export const LETTERS: Record<SectorId, Letter> = {
       name: 'A spool of light',
       text: 'There is a length on it, in a very old script. It reaches past every star we know.',
     },
-    noor: 'It got a bit darker again. Only a bit. I noticed first, because I draw it every day.',
+    lucy: 'It got a bit darker again. Only a bit. I noticed first, because I draw it every day.',
     hook: 'Somebody measured that thread to reach one place exactly. What is at the end?',
   },
   beacon: {
@@ -315,7 +315,7 @@ export const LETTERS: Record<SectorId, Letter> = {
       name: 'A recording',
       text: 'Two words, every four seconds, for longer than there have been people: COME HOME.',
     },
-    noor: 'Your letters take so long that I answer the old ones twice. Halden got a second chair. He says it is for nobody.',
+    lucy: 'Your letters take so long that I answer the old ones twice. Halden got a second chair. He says it is for nobody.',
     hook: 'A lighthouse is for somebody who is out late. Who never came home?',
   },
   nest: {
@@ -323,7 +323,7 @@ export const LETTERS: Record<SectorId, Letter> = {
       name: 'A mobile',
       text: 'Tiny Mites on strings, turning over a bed. The bed is empty, and it is the size of yours.',
     },
-    noor: 'Do the small ones have a mother? I asked Halden. He went quiet and made tea, and then he forgot to drink it.',
+    lucy: 'Do the small ones have a mother? I asked Halden. He went quiet and made tea, and then he forgot to drink it.',
     hook: 'This was never a hive. It is a nursery. Where is the child?',
     choice: 'nest',
   },
@@ -332,7 +332,7 @@ export const LETTERS: Record<SectorId, Letter> = {
       name: 'A mask',
       text: 'It has your face. Something was practising how to look like somebody who comes back.',
     },
-    noor: 'Wren wrote to me. She stays behind at the edge so that you can find the way out. I told her she has to come too.',
+    lucy: 'Wren wrote to me. She stays behind at the edge so that you can find the way out. I told her she has to come too.',
     hook: 'One place left. If all that light is a night lamp, somebody in there is afraid of the dark.',
   },
   horizon: {
@@ -340,7 +340,7 @@ export const LETTERS: Record<SectorId, Letter> = {
       name: 'A room',
       text: 'A bed, a shelf, a lamp with all the light there ever was, and a child, asleep. Her people are gone since before our sun. For her it has been twenty minutes. Nobody told the machines to stop.',
     },
-    noor: 'I do not know how old I am when you read this. The window is open. I mean it. It is freezing in here.',
+    lucy: 'I do not know how old I am when you read this. The window is open. I mean it. It is freezing in here.',
     hook: 'They kept a promise for too long. Now somebody has to end it kindly.',
     choice: 'lamp',
   },
@@ -374,7 +374,7 @@ export const ENDING: readonly EndingPart[] = [
   { id: 'station', text: 'Then the windows of the stations, one by one.', bars: 2 },
   {
     id: 'observatory',
-    text: 'Halden left the observatory door open all day. Noor drew on the good paper.',
+    text: 'Halden left the observatory door open all day. Lucy drew on the good paper.',
     bars: 2.5,
   },
   {
@@ -391,7 +391,7 @@ export const SECOND_ENDING: readonly EndingPart[] = [
   { id: 'beacon', text: 'The Beacon stopped calling and began to shine.', bars: 2 },
   { id: 'glass', text: 'The Glass Sea caught the light and passed it on.', bars: 2 },
   { id: 'nest', text: 'In the Nest, the small ones went to sleep.', bars: 1.5 },
-  { id: 'night', text: 'Noor was twenty-four. She sat in the second chair and counted stars out loud.', bars: 2.5 },
+  { id: 'night', text: 'Lucy was twenty-four. She sat in the second chair and counted stars out loud.', bars: 2.5 },
   { id: 'landing', text: 'One of them was moving. She stopped counting.', bars: 8 },
 ];
 
@@ -402,7 +402,7 @@ export const LAMP_ENDING: readonly EndingPart[] = [
   { id: 'beacon', text: 'The Beacon had called for her all that time. She waved back.', bars: 2 },
   { id: 'glass', text: 'The Glass Sea showed two faces in one window.', bars: 2 },
   { id: 'nest', text: 'In the Nest, the small ones knew her at once.', bars: 1.5 },
-  { id: 'night', text: 'Noor was forty-one. There were three chairs now, and one of them was very small.', bars: 2.5 },
+  { id: 'night', text: 'Lucy was forty-one. There were three chairs now, and one of them was very small.', bars: 2.5 },
   { id: 'landing', text: '"You are late," she said, and kept the window open.', bars: 8 },
 ];
 
