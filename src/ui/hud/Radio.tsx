@@ -10,6 +10,8 @@ import { useStepBack } from './useStepBack';
 const SPEED = 46;
 
 const Card = ({ card }: { card: RadioCard }) => {
+  /** On a low phone there is no room for a lesson or a name card and the radio at the same time. */
+  const still = useStore(hud, (h) => h.lesson !== null || h.meeting !== null);
   const line = useRef<HTMLParagraphElement>(null);
   const box = useStepBack<HTMLElement>({ plate: true });
   const state = useRef({ time: 0, shown: 0 });
@@ -25,7 +27,14 @@ const Card = ({ card }: { card: RadioCard }) => {
   });
   const who = SPEAKERS[card.who];
   return (
-    <aside ref={box} className={s.card} data-who={card.who} data-talking="">
+    <aside
+      ref={box}
+      className={s.card}
+      data-later={still ? '' : undefined}
+      data-who={card.who}
+      data-keep=""
+      data-talking=""
+    >
       <header>
         <b>{who.name}</b>
         <span>{who.role}</span>

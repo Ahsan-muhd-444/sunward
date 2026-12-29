@@ -22,7 +22,11 @@ test('a flight with one finger', async ({ game, page }) => {
 
   await expect(game.button('Dash')).toBeVisible();
   await expect(game.button('Nova')).toBeVisible();
-  await game.button('Pause').tap();
+  // A thumb in a hurry stays on the button. The browser takes that for a long press and sends no click.
+  const { x, y, width, height } = (await game.button('Pause').boundingBox())!;
+  await touch('touchStart', x + width / 2, y + height / 2);
+  await page.waitForTimeout(900);
+  await touch('touchEnd');
   await expect(game.heading('Paused')).toBeVisible();
   await game.button(/^Resume/).tap();
   await expect(game.heading('Paused')).toBeHidden();

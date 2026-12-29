@@ -157,17 +157,23 @@
 
 .foes {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(11.5rem, 1fr));
-  gap: 1.6rem 1.6rem;
+  grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
+  gap: 1.1rem 1.6rem;
 }
 
-.foes img {
-  display: block;
-  width: 9.6rem;
-  height: 6.4rem;
-  object-fit: contain;
-  object-position: 0 100%;
-  margin-bottom: 0.5rem;
+.foes li {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+}
+
+.foes .face {
+  width: 4.6rem;
+}
+
+.foes + p {
+  margin-top: 1.4rem;
+  color: var(--dim);
 }
 
 @container (width <= 90rem) {

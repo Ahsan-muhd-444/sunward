@@ -56,7 +56,7 @@ describe('the same flight again', () => {
 
 describe('a lost flight', () => {
   it('ends after the last ship, once, and then nothing moves any more', () => {
-    const w = makeRun({ difficulty: 'eclipse', lives: 1, sector: 'corona' });
+    const w = makeRun({ difficulty: 'hard', lives: 1, sector: 'corona' });
     const events: SimEvent[] = [];
     for (let t = 0; t < 240 && !w.finished; t += 1) events.push(...steps(w, 1, idleInput()));
     expect(w.phase).toBe('over');
@@ -150,16 +150,16 @@ describe('the flight behind the title', () => {
 
 describe('a cat on the keyboard', () => {
   it.each([
-    ['rime', 'cadet', 1],
-    ['tempest', 'pilot', 2],
-    ['foundry', 'ace', 3],
-    ['cinder', 'eclipse', 4],
-    ['corona', 'pilot', 5],
-    ['wake', 'cadet', 6],
-    ['beacon', 'pilot', 7],
-    ['nest', 'ace', 8],
-    ['glass', 'eclipse', 9],
-    ['horizon', 'pilot', 10],
+    ['rime', 'easy', 1],
+    ['tempest', 'medium', 2],
+    ['foundry', 'hard', 3],
+    ['cinder', 'hard', 4],
+    ['corona', 'medium', 5],
+    ['wake', 'easy', 6],
+    ['beacon', 'medium', 7],
+    ['nest', 'hard', 8],
+    ['glass', 'hard', 9],
+    ['horizon', 'medium', 10],
   ] as [SectorId, DifficultyId, number][])('cannot break %s on %s', (sector, difficulty, seed) => {
     const rng = new Rng(seed * 991);
     const w = makeRun({ sector, difficulty, seed, lives: 200 });

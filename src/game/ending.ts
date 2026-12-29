@@ -2,7 +2,7 @@ import { Group } from 'three';
 import type { PlayOptions } from '@/audio/player';
 import type { SfxId } from '@/audio/sfx/recipes';
 import { buildStats } from '@/content/ships';
-import { ENDING, SECOND_ENDING, type EndingPart } from '@/content/story';
+import { ENDING, LAMP_ENDING, SECOND_ENDING, type EndingPart } from '@/content/story';
 import { clamp01, easeInOutCubic, lerp } from '@/core/math';
 import { createPose, type Pose } from '@/render/cameraRig';
 import type { SkySetup } from '@/render/gameView';
@@ -13,22 +13,32 @@ import type { SectorId, ShipId, WeaponId } from '@/sim/types';
 import { World } from '@/sim/world';
 import { Star, Yard } from './filmProps';
 import { BAR, CREDITS_AT, PICTURES, type Picture } from './films';
-import type { Profile } from './profile';
+import type { Choices, Profile } from './profile';
 import { NO_EVENTS, type GameScene, type Lamp } from './scene';
 import { Store } from './store';
 
 /** The shell around the sun breaks, or the stars come back. */
-export type FilmId = 'sun' | 'stars';
+export type FilmId = 'sun' | 'stars' | 'lamp';
 
-export const FILMS: Record<FilmId, readonly EndingPart[]> = { sun: ENDING, stars: SECOND_ENDING };
+export const FILMS: Record<FilmId, readonly EndingPart[]> = {
+  sun: ENDING,
+  stars: SECOND_ENDING,
+  lamp: LAMP_ENDING,
+};
 
 /** The film that is shown when this sector is cleared for the first time. */
-export const filmAfter = (sector: SectorId): FilmId => (sector === 'horizon' ? 'stars' : 'sun');
+export const filmAfter = (sector: SectorId, choices: Choices): FilmId => {
+  if (sector !== 'horizon') return 'sun';
+  return choices.lamp === 'carry' ? 'lamp' : 'stars';
+};
 
 /** The film that can be watched again at this place of the star chart. */
-export const filmToWatch = (p: Pick<Profile, 'finished' | 'starsBack'>, sector: SectorId): FilmId | null => {
+export const filmToWatch = (
+  p: Pick<Profile, 'finished' | 'starsBack' | 'choices'>,
+  sector: SectorId,
+): FilmId | null => {
   if (sector === 'corona' && p.finished) return 'sun';
-  return sector === 'horizon' && p.starsBack ? 'stars' : null;
+  return sector === 'horizon' && p.starsBack ? filmAfter(sector, p.choices) : null;
 };
 
 /** What the film shows on top of the picture. */
@@ -86,10 +96,10 @@ export class EndingScene implements GameScene {
       seed: 5,
       mode: 'demo',
       sector: this.sector,
-      difficulty: 'cadet',
+      difficulty: 'easy',
       stats: buildStats(ship, {}, weapon),
     });
-    if (film === 'stars') startBoss(this.world, 'nyx');
+    if (film !== 'sun') startBoss(this.world, 'nyx');
     this.world.setPhase('fight');
     this.props.add(this.station.group, this.observatory, this.yard.group, this.star.mesh);
     ending.set({ film, line: '', credits: false });

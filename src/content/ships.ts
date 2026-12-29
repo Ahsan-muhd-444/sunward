@@ -195,7 +195,7 @@ export const UPGRADES: Record<UpgradeId, UpgradeDef> = {
     text: 'Stronger Nova blasts, and room for more of them.',
     max: 5,
     baseCost: 150,
-    effect: (l) => `${pct(l * 0.15)} blast, carry ${2 + Math.floor((l + 1) / 2)}`,
+    effect: (l) => `${pct(l * 0.15)} blast, carry ${3 + Math.floor((l + 1) / 2)}`,
   },
   overdrive: {
     id: 'overdrive',
@@ -268,8 +268,9 @@ export const buildStats = (ship: ShipId, levels: UpgradeLevels, weapon?: WeaponI
     fireRate: base.fireRate * (1 + 0.06 * lv('rate')),
     missileDamage: 1 + 0.18 * lv('missiles'),
     magnet: 5.2 * (1 + 0.3 * lv('magnet')),
-    novaMax: 2 + Math.floor((lv('nova') + 1) / 2),
-    novaStart: 1 + Math.floor(lv('nova') / 3),
+    novaMax: 3 + Math.floor((lv('nova') + 1) / 2),
+    // Everybody starts with two, so that nobody has to save them for later.
+    novaStart: 2 + Math.floor(lv('nova') / 3),
     novaDamage: 1 + 0.15 * lv('nova'),
     overdriveTime: 5 + 0.7 * lv('overdrive'),
     overdriveGain: 1 + 0.08 * lv('overdrive'),

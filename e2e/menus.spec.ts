@@ -15,16 +15,16 @@ test('every screen can be reached with the keyboard alone', async ({ game, page 
     for (const key of keys) await page.keyboard.press(key);
   };
 
-  // Down the menu: Continue, Hangar, Records, How to fly, Settings.
+  // Down the menu: Continue, Flight of the day, Hangar, Records, How to fly, Settings.
   await expect(game.button(/^Continue/)).toBeFocused();
-  await press('ArrowDown', 'ArrowDown');
+  await press('ArrowDown', 'ArrowDown', 'ArrowDown');
   await expect(game.button(/^Records/)).toBeFocused();
   await press('Enter');
   await expect(game.heading('Best flights')).toBeVisible();
   await press('Escape');
 
   await expect(game.button(/^Continue/)).toBeFocused();
-  await press('ArrowDown', 'ArrowDown', 'ArrowDown', 'Enter');
+  await press('ArrowDown', 'ArrowDown', 'ArrowDown', 'ArrowDown', 'Enter');
   await expect(game.heading('How to fly')).toBeVisible();
   await press('Escape');
   // A window gives the focus back to where it came from.

@@ -1,4 +1,5 @@
 import { lerp } from '@/core/math';
+import { ENEMIES } from '@/content/enemies';
 import { STEP } from '@/sim/config';
 import type { SimEvent } from '@/sim/events';
 
@@ -22,6 +23,11 @@ const SLOW: Partial<Record<SimEvent['t'], Slow>> = {
   bossDown: { to: 0.15, hold: 0.5, back: 0.8 },
   bossGone: { to: 0.22, hold: 0.55, back: 1.1 },
 };
+
+/** Two or three pictures of nothing, when a ship breaks that took some work. */
+const HEAVY: Slow = { to: 0.15, hold: 0.035, back: 0.1 };
+const isHeavy = (e: SimEvent): boolean => e.t === 'kill' && (e.elite || ENEMIES[e.enemy].hp >= HEAVY_HP);
+const HEAVY_HP = 400;
 
 /**
  * Turns uneven frame times into even simulation steps.
@@ -57,7 +63,7 @@ export class Clock {
 
   handle(events: readonly SimEvent[]): void {
     for (const e of events) {
-      const next = SLOW[e.t];
+      const next = SLOW[e.t] ?? (isHeavy(e) ? HEAVY : undefined);
       // A weaker effect never cuts a stronger one short.
       if (!next || (this.slow && this.slowT < this.slow.hold && this.slow.hold > next.hold)) continue;
       this.slow = next;

@@ -43,7 +43,9 @@ export const Awards = () => {
   const taken = useStore(hud, (h) => h.radio !== null || h.bossEntrance);
   const touch = useStore(device, (d) => d.current === 'touch') && screen === 'run';
   // There it shares its place with the radio and the name of the boss, and lets them go first.
-  const on = id !== undefined && !covered && !(touch && (taken || paused));
+  // Whoever has to choose or to learn something needs the whole picture.
+  const busy = useStore(hud, (h) => h.offer !== null || h.lesson !== null) && screen === 'run';
+  const on = id !== undefined && !covered && !busy && !(touch && (taken || paused));
   const heard = useRef<AchievementId>(undefined);
 
   useEffect(() => {

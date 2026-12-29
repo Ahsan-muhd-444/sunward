@@ -5,7 +5,7 @@ How I tested the game, what came out, and how every requirement from
 
 ## Results
 
-I ran everything for version 2 on 28 December 2026.
+I ran everything for version 3 on 29 December 2026.
 
 | | Result |
 |---|---|
@@ -56,25 +56,29 @@ help. A new ship has to be safe for a moment. The shield comes back after a whil
 
 ### An autopilot that plays everything
 
-It flies all ten sectors on three difficulties, from the first wave to the boss. Ten times per second of
+It flies all ten sectors in all three modes, from the first wave to the boss. Ten times per second of
 flight the test looks for things that must never happen: broken numbers, a ship outside the arena, an enemy
 without health that is still there. It also plays Endless for a quarter of an hour. Another test presses
 random keys, like a cat on the keyboard.
 
-### Is it hard enough?
+### Is it fair, and is it hard enough?
 
-The first version was too easy, and no test told me. They only checked that every sector can be won. Now there are four
-pilots. The average one sees everything 0.3 seconds late, and its hands are not exact. The good one and the expert
-are quicker, and only the last one is perfect.
+Version 1 was too easy, version 2 was unfair, and no test told me either time. Now there are five pilots. The beginner sees
+everything late and never uses the dash, a Nova or the Overdrive. The average one sees things 0.3 seconds late, and its
+hands are not exact. The good one and the expert are quicker, and only the last one is perfect.
 
-The tests let the average pilot fly every sector six times and count the ships it loses. In the first sector it has to be
-between 2.2 and 4.8, and it goes up from sector to sector until it is more than ten in the last one. If a change makes a
-sector easier by accident, that test fails. I also sent this pilot through the old version. It did not lose a single
-ship there, in any sector.
+The tests let the average pilot fly every sector six times on Medium and count the ships it loses. In the first sector it
+may lose one at most, and it goes up from sector to sector until it is between 3.2 and 7 in the last one. So a change
+that makes a sector easier or harder by accident gets noticed. The expert must get through with only a few lost ships.
+On Easy the beginner has to win every sector, every time.
 
-The other half is fairness. A second test sends the expert, who must get through with only a few lost ships. A third one
-takes the slowest ship and looks for a way out of the beams of every boss, without using the dash. And no single hit may
-destroy a ship that still has its full shield.
+To see how unfair version 2 was, I sent the beginner through its first level. It lost all 16 flights. With 15% of all
+hits, there had been less than 0.6 seconds between the warning and the hit, and that is too short for a person. In version 3 it
+wins 11 of 12 flights there, and on Easy I counted one such hit out of 50.
+
+Other tests look at single rules: how many enemies may attack at once, how long a shot has to be in the air, and that the slowest
+ship always finds a way out of the beams of every boss, without using the dash. No single hit may destroy a ship that
+still has its full shield.
 
 ### Can you see what is dangerous?
 
@@ -113,6 +117,8 @@ then `npm run preview`, the other ones with `node` need `npm run dev` in another
 | `node tools/sight.ts` | How well every enemy and every rock stands out |
 | `node tools/visits.ts` | Every moment in which the picture stops when somebody opens the game for the first time |
 | `npx vitest run -c tools/balance.config.ts tools/ladder.ts` | How many ships each pilot loses in each sector, and in which wave |
+| `npx vitest run -c tools/balance.config.ts tools/tries.ts` | How many tries a pilot needs for each sector, with checkpoints |
+| `npx vitest run -c tools/balance.config.ts tools/fair.ts` | How much time there was between a warning and a hit |
 | `npx vitest run -c tools/balance.config.ts tools/bosses.ts` | Which attack of a boss does the damage |
 | `npx vitest run -c tools/balance.config.ts tools/endless.ts` | How far one gets in Endless |
 | `npx vitest run -c tools/listen.config.ts` | Loudness of every song and sound |
@@ -127,7 +133,9 @@ stayed on the screen.
 
 This is the last wave of the last sector and the arrival of its boss, flown by the autopilot at 1920 × 1080. I did the
 same in all ten sectors with the RTX 2050, and in six of them with the graphics chip that is built into the processor.
-Together that makes 32,635 pictures, and none of them was late.
+Together that makes 32,635 pictures, and none of them was late. These numbers are from version 2. The new hulls cost a bit
+more to draw, so I flew the last wave and the boss of level 3 and the first level again with the built-in chip. Both ran at 60
+pictures per second, and the longest gap was one missed picture in level 3.
 
 | | Built-in graphics | RTX 2050 |
 |---|---|---|
@@ -138,6 +146,8 @@ Together that makes 32,635 pictures, and none of them was late.
 | Later visits | 6 seconds | 4 seconds |
 
 The loading screen takes about a second longer than in version 1, because there is twice as much to prepare.
+Version 3 adds less than a second to that. I opened both versions by turns on the same computer: 5.7 seconds on average
+against 4.9 for version 2, after the first visit.
 
 My own screen shows 144 pictures per second, which leaves only 7 milliseconds for each. The RTX 2050 still fits into
 that, but the built-in chip does not at full size. On such a screen the game first makes the 3D picture a bit smaller,
@@ -148,7 +158,19 @@ Version 1 ran at 143 to 144 on both chips. I have not measured version 2 in the 
 
 I would not have noticed most of these by playing a few rounds.
 
-These came up while I worked on version 2:
+These came up while I worked on version 3:
+
+- After a loss, a flight that went on from a checkpoint showed "Wave 0" for a moment.
+- The card of a new achievement could cover the three gates, so you had to choose without seeing the choice. Now it
+  waits.
+- If you were still holding the fire key when you lost, it pressed "Try again" before you could read anything.
+- With the medals and the letters, the star chart did not fit into small windows any more. Half of the chart was covered on a
+  phone. It took four rounds with the layout test until all 15 windows and seven phones were fine.
+- The name card of a new enemy could land on your own ship. The layout test only saw it in one run out of three, because it
+  depends on where the ship is. Now the card looks for a place that covers neither the enemy nor the ship, the radio, the gauges or the touch buttons.
+- The third level had become too easy for the average pilot. It got four more groups of enemies.
+
+These are from version 2:
 
 - The Mirror and the Second heart remove all shots around the ship. They did it while the game was still going through the
   list of these shots, so the list changed in the middle of the work. Now both wait until the game is done with it.
@@ -216,7 +238,7 @@ And these are from version 1:
 | B7 | Lives, extra lives | Unit tests "losing a ship" and "give an extra ship at fixed scores, once each" |
 | B8, B9, G8 | Pickups, powers | Unit tests "collecting", "weapon crates" and "drops", and one for each of the 21 powers |
 | B10, V1 to V4 | 3D models, explosions, sky, light, three cameras | Screenshots of every sector, enemy and boss. The browser test "the picture is really drawn" reads pixels from the screen |
-| B11, G2, G11 | Four difficulties, Endless | Autopilot on three difficulties, unit tests "get harder one by one" and "endless mode" |
+| B11, G2, G11 | Three modes, Endless | Autopilot in all modes, unit tests "goes up with every level" and "endless mode" |
 | B12, G1 | Ten sectors | The autopilot plays each of them from the first wave to the boss |
 | U3 | Smooth | Measured, see above |
 | U4, V5 | Music and sound | Every song and sound is calculated in a test and checked for silence, clicks and too much volume. Unit test "gets fuller when the fight gets wilder" |
@@ -237,10 +259,10 @@ And these are from version 1:
 | E2 | Same seed, same flight | Unit test "is identical down to the last digit with the same seed" |
 | E3 | Nothing downloaded | The only pictures in the code folder are photos of the game's own models, made by `tools/portraits.ts` |
 | N1 | Two films | The same browser tests as U8, unit test "starts the ending softly and gets louder with the light" |
-| N2 | First flight lesson | Unit test "explains one thing at a time and waits until it is done" |
+| N2, R3 | The first level teaches | Browser test "the first flight teaches", unit tests in `tests/sim/teach.test.ts` |
 | N3 | Walls, mines on a string, barrages | Unit tests "walls of rock", "mines on a string" and "barrages" |
 | N5 | Awards, photo mode | Unit tests "achievements", browser test "photo mode freezes the scene and saves a picture" |
-| N6 | A lost flight shows how far you got | Browser test "a lost flight shows how far it went, and the next try is one key away" |
+| N6 | A lost flight shows how far you got | Browser test "a lost flight says what it was, and the next try is one key away" |
 | N7 | The picture size adapts | Unit tests "FramePacer" |
 | N8 | Nothing stutters the first time | Browser test "no shader is built after the loading screen", measured with `tools/visits.ts` |
 | N10 | Old browsers | Browser test "an old browser without extra threads still has all sounds and music" |
@@ -253,12 +275,19 @@ And these are from version 1:
 | P5 | Five new sectors | The same tests as for the old ones, and one for the special rule of each |
 | P6 | Powers and gates | Unit tests "powers", "gates" and "the power road", browser test "swap a power" in the hangar |
 
+| R1 | Fair attacks | Unit tests in `tests/sim/fair.test.ts` |
+| R2 | Three modes | Autopilot in each of them, beginner on Easy |
+| R4 | Dash, Nova and Overdrive are useful | Unit tests in `tests/sim/useful.test.ts` |
+| R5 | Checkpoints, reason of a loss | Unit tests in `tests/sim/checkpoint.test.ts`, browser test "who loses behind a checkpoint" |
+| R6 | Story, medals, flight of the day | Unit tests "letters", "medals" and "daily", browser tests for both endings and the flight of the day |
+| R7 | More real ships | Pictures of every ship before and after, and the speed measured again |
+
 ## What was not tested
 
 - I only had one laptop (Ryzen 5 7535HS with its built-in graphics chip and an RTX 2050).
-- Version 2 only ran in the small browser. It has the same engine as Chrome and Edge, but in those two I tested an
+- Versions 2 and 3 only ran in the small browser. It has the same engine as Chrome and Edge, but in those two I tested an
   earlier version. The game should also run in Firefox and Safari, but nobody has tried it yet.
 - The phones were only simulated. A real phone may be slower.
 - The autopilot is not a person. It can count how many ships a sector costs, but it cannot say whether that is fun.
-  Nobody has played version 2 yet, so the next round of feedback will show if I got the difficulty right.
+  Nobody has played version 3 yet, so the next round of feedback will show if I got the difficulty right.
 - The ten new songs were measured like all the others, but I have not listened to all of them yet.

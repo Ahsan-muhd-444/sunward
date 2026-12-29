@@ -170,7 +170,7 @@ export const sights = (page: Page, things: Thing[]): Promise<Sight[]> =>
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const { openBrowser } = await import('./browser.ts');
-  const { allSectors, openGame } = await import('./pilot.ts');
+  const { allSectors, openGame, seasoned } = await import('./pilot.ts');
   const [, , only = 'all', screens = 'computer,phone', folder] = process.argv;
   const SIZES: Record<string, { width: number; height: number; scale: number }> = {
     computer: { width: 1600, height: 900, scale: 1 },
@@ -186,7 +186,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
       const { screen, sector } = job;
       const page = await openGame(browser, {
         ...SIZES[screen]!,
-        store: { profile: { lesson: true }, settings: { quality: 'high' } },
+        store: { profile: seasoned, settings: { quality: 'high' } },
       });
       await page.evaluate(`window.sunward.launch({ mode: 'sector', sector: '${sector}', seed: 7 })`);
       await page.waitForTimeout(1500);

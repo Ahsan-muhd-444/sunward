@@ -141,7 +141,7 @@ const boss = (id: BossId, cell: Cell): Object3D => {
       seed: 5,
       mode: 'sector',
       sector: 'rime',
-      difficulty: 'pilot',
+      difficulty: 'medium',
       stats: buildStats('kestrel', {}),
     });
     startBoss(w, id);
@@ -189,7 +189,7 @@ const prepare = (
     seed: o.seed ?? 3,
     mode: o.mode ?? 'sector',
     sector: o.sector ?? 'rime',
-    difficulty: 'pilot',
+    difficulty: 'medium',
     stats,
   });
   if (o.drones) {

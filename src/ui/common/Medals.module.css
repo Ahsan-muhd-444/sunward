@@ -1,0 +1,44 @@
+.medals {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 1.4rem;
+  margin-top: 0.8rem;
+  color: var(--dim);
+}
+
+.medals li {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.medals svg {
+  flex: none;
+  width: 1.5rem;
+  height: 1.5rem;
+  fill: rgb(6 20 24 / 0.6);
+  stroke: rgb(163 191 186 / 0.6);
+  stroke-width: 1.2;
+}
+
+.medals li[data-on] {
+  color: var(--bone);
+}
+
+.medals li[data-on] svg {
+  fill: var(--sun-1);
+  stroke: var(--sun-2);
+}
+
+/* Small windows show only the three suns. A screen reader still says the words. */
+@container (height <= 45.3rem) or ((width <= 84rem) and (height <= 72rem)) {
+  .medals {
+    flex-wrap: nowrap;
+    gap: 0.5rem;
+    margin-top: 0.4rem;
+  }
+
+  .medals span {
+    display: none;
+  }
+}

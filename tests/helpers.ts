@@ -7,12 +7,16 @@ import type { SimEvent } from '@/sim/events';
 import { createRun } from '@/sim/run';
 import type {
   Card,
+  Checkpoint,
   DifficultyId,
   Enemy,
   GameMode,
+  LessonId,
   PlayerInput,
   SectorId,
   ShipId,
+  ThreatId,
+  TwistId,
   Unlocked,
   WeaponId,
 } from '@/sim/types';
@@ -31,6 +35,17 @@ export interface RunOptions {
   /** Powers from earlier levels. */
   cards?: readonly Card[];
   open?: Unlocked;
+  lessons?: readonly LessonId[];
+  /** Everything, if this is left out. */
+  known?: readonly ThreatId[];
+  from?: Checkpoint;
+  /** Flights lost before this one. */
+  tries?: number;
+  /** What was decided earlier, see RunConfig. */
+  lent?: boolean;
+  friends?: boolean;
+  truce?: boolean;
+  twist?: TwistId;
 }
 
 /**
@@ -56,10 +71,18 @@ export const makeRun = (o: RunOptions = {}): World => {
     seed: o.seed ?? 1,
     mode: o.mode ?? 'sector',
     sector: o.sector ?? 'rime',
-    difficulty: o.difficulty ?? 'pilot',
+    difficulty: o.difficulty ?? 'medium',
     stats,
     ...(o.cards && { cards: o.cards }),
     ...(o.open && { open: o.open }),
+    ...(o.lessons && { lessons: o.lessons }),
+    ...(o.known && { known: o.known }),
+    ...(o.from && { from: o.from }),
+    ...(o.tries && { tries: o.tries }),
+    ...(o.lent && { lent: true }),
+    ...(o.friends && { friends: true }),
+    ...(o.truce && { truce: true }),
+    ...(o.twist && { twist: o.twist }),
   });
 };
 
@@ -139,8 +162,60 @@ export class Human extends Bot {
   }
 }
 
+/** So many moving things can a person follow with the eyes at the same time. */
+const ATTENTION = 4;
+
+/**
+ * Somebody who has never played a game like this. Sees everything half a second late, looks only at the few things
+ * that arrive next, and flies with the arrow keys alone. The first levels have to be fair to this pilot.
+ */
+export class Beginner extends Human {
+  constructor() {
+    super(0.35, 0.45);
+    // One thing after the other: the next decision comes when the last one has reached the fingers.
+    this.pace = Math.round(0.46 / STEP);
+  }
+
+  override think(w: World): PlayerInput {
+    const input = super.think(this.look(w));
+    input.dash = input.nova = input.overdrive = false;
+    return input;
+  }
+
+  /** The same world, but only with what this pilot has noticed. */
+  private look(w: World): World {
+    const { player: p } = w;
+    const all: { id: number; at: number }[] = [];
+    const note = (it: { id: number; x: number; z: number; r: number }): void => {
+      if (it.z < -56) return;
+      all.push({ id: it.id, at: Math.hypot(it.x - p.x, it.z - p.z) - it.r });
+    };
+    w.hostile.forEach(note);
+    w.rocks.forEach(note);
+    w.enemies.forEach((e) => Math.abs(e.y) < 3 && note(e));
+    if (all.length <= ATTENTION) return w;
+    const seen = new Set(
+      all
+        .sort((a, b) => a.at - b.at)
+        .slice(0, ATTENTION)
+        .map((it) => it.id),
+    );
+    const only = <T extends { id: number }>(pool: { count: number; items: readonly T[] }): unknown => {
+      const items = pool.items.slice(0, pool.count).filter((it) => seen.has(it.id));
+      return { items, count: items.length, forEach: (fn: (it: T) => void) => items.forEach(fn) };
+    };
+    return Object.create(w, {
+      hostile: { value: only(w.hostile) },
+      rocks: { value: only(w.rocks) },
+      // The one it shoots at is always in its mind.
+      enemies: { value: w.enemies },
+    }) as World;
+  }
+}
+
 /** The pilots that measure the game. */
 export const PILOTS = {
+  beginner: () => new Beginner(),
   average: () => new Human(),
   /** Somebody who has played shooters before. */
   good: () => new Human(0.75, 0.16),

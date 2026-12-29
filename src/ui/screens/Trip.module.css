@@ -1,7 +1,5 @@
 .trip {
-  flex: 1;
-  min-width: 0;
-  max-width: 62rem;
+  width: 100%;
 }
 
 .way {
@@ -56,6 +54,21 @@
   stroke-width: 12;
 }
 
+/* The next try starts in this ring. */
+.back {
+  fill: none;
+  stroke: var(--mint);
+  stroke-width: 4;
+}
+
+.from {
+  position: absolute;
+  transform: translate(-50%, 1.5rem);
+  font-size: 1rem;
+  color: var(--mint);
+  white-space: nowrap;
+}
+
 .ship {
   position: absolute;
   width: 17%;
@@ -97,6 +110,21 @@
     rgb(90 50 54 / 0.6);
 }
 
+/* How far the best try had brought it down. */
+.boss i[data-best]::after {
+  content: '';
+  position: absolute;
+  bottom: -0.3rem;
+  left: calc(8% + var(--best) * 84%);
+  width: 0.16rem;
+  height: 1rem;
+  background: var(--bone);
+}
+
+.boss i[data-before] {
+  opacity: 0.55;
+}
+
 .best {
   position: absolute;
   transform: translate(-50%, 1.1rem);
@@ -120,12 +148,6 @@
   line-height: 1.25;
 }
 
-@container (width <= 84rem) and (height > 66rem) {
-  .trip {
-    flex: 0 0 100%;
-  }
-}
-
 @container (width <= 84rem) and (45.3rem < height <= 66rem) {
   .numbers {
     gap: 1.6rem;
@@ -134,8 +156,8 @@
 }
 
 @container (height <= 45.3rem) {
-  .trip {
-    max-width: 30rem;
+  .from {
+    font-size: var(--small);
   }
 
   .numbers {

@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
+import { DIFFICULTIES, DIFFICULTY_ORDER } from '@/content/enemies';
 import { ENDLESS_BOSS_EVERY, endlessSector } from '@/content/sectors';
 import type { Script } from '@/core/script';
 import { idleInput } from '@/sim/bot';
 import { Director } from '@/sim/director';
 import type { SimEvent } from '@/sim/events';
+import type { DifficultyId } from '@/sim/types';
 import type { World } from '@/sim/world';
 import { emptyRun, makeRun, steps } from '../helpers';
 
@@ -62,7 +64,7 @@ describe('groups', () => {
   });
 
   it('rocks arrive in the promised number, more of them on higher difficulties', () => {
-    const count = (difficulty: 'cadet' | 'eclipse'): number => {
+    const count = (difficulty: DifficultyId): number => {
       let n = 0;
       const { w } = direct((d) => d.rocks(8, 2), 0, { difficulty });
       const { spawnRock } = w;
@@ -73,8 +75,7 @@ describe('groups', () => {
       steps(w, 14, () => safe(w));
       return n;
     };
-    expect(count('cadet')).toBe(Math.round(16 * 0.8));
-    expect(count('eclipse')).toBe(Math.round(16 * 1.3));
+    for (const id of DIFFICULTY_ORDER) expect(count(id)).toBe(Math.round(16 * DIFFICULTIES[id].rocks));
   });
 });
 

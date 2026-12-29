@@ -23,15 +23,40 @@ function* demo(d: Director): Script {
   }
 }
 
+/** Wren has something new to say in every try. */
+const AGAIN: readonly ((d: Director) => void)[] = [
+  (d) => d.radio('again.one'),
+  (d) => d.radio('again.two'),
+  (d) => d.radio('again.three'),
+  (d) => d.radio('again.four'),
+];
+
 /** Creates a world and starts the script for its mode. */
 export const createRun = (config: RunConfig): World => {
   const w = new World(config);
   const d = new Director(w);
   function* main(): Script {
+    // Whoever tries again has heard the first line of the level before.
+    const { tries = 0, sector } = config;
+    if (tries > 0 && sector !== 'horizon') {
+      AGAIN[(tries - 1) % AGAIN.length]!(d);
+      w.greeted = true;
+    }
     if (config.mode === 'endless') yield* endless(d);
     else if (config.mode === 'demo') yield* demo(d);
     else {
-      yield* SECTORS[config.sector].script(d);
+      const { stages, boss } = SECTORS[config.sector];
+      const first = config.from?.stage ?? 0;
+      for (let i = first; i < stages.length; i++) {
+        // Whoever goes on at a gate has already been through it.
+        if (i > first) {
+          yield* d.gates();
+          w.save(i);
+        }
+        yield* stages[i]!(d);
+      }
+      w.save(stages.length);
+      yield* d.boss(boss, first === stages.length);
       w.setPhase('outro');
     }
   }

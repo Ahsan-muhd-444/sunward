@@ -3,13 +3,25 @@ import { PICKUP_NAMES } from '@/content/pickups';
 import { FAMILY_COLORS, readCard, readWeapon } from '@/content/powers';
 import { SECTORS } from '@/content/sectors';
 import { RADIO, type Speaker } from '@/content/story';
+import { THREATS } from '@/content/threats';
 import { WEAPONS } from '@/content/weapons';
 import { clamp01, damp } from '@/core/math';
 import { isGolden, maxLevel, ownedPowers, planeKey, rankOf } from '@/sim/cards';
 import { CHAIN } from '@/sim/config';
 import type { SimEvent } from '@/sim/events';
 import { GATE_X } from '@/sim/gates';
-import type { BossId, Card, PickupId, Player, PowerId, SectorId, SunId, WeaponId } from '@/sim/types';
+import type {
+  BossId,
+  Card,
+  LessonId,
+  PickupId,
+  Player,
+  PowerId,
+  SectorId,
+  SunId,
+  ThreatId,
+  WeaponId,
+} from '@/sim/types';
 import type { World } from '@/sim/world';
 import { Store } from './store';
 
@@ -37,6 +49,8 @@ export interface BossCard {
   id: BossId;
   name: string;
   title: string;
+  /** How it can be beaten. Empty for somebody who has done it before. */
+  answer: string;
   phase: number;
   phases: number;
 }
@@ -64,6 +78,22 @@ export interface OwnPower {
   rank: number;
 }
 
+/** What the flight school asks for right now. */
+export interface LessonCard {
+  id: LessonId;
+  /** The enemy waits until it is done. */
+  still: boolean;
+  done: boolean;
+  /** It takes long, so some help may be welcome. */
+  late: boolean;
+}
+
+/** Somebody the pilot has never met. `who` is the id of the enemy, or zero. */
+export interface NameCard {
+  id: ThreatId;
+  who: number;
+}
+
 /** Things that change now and then. React reads these. */
 export interface HudState {
   /** The bars and numbers are visible. */
@@ -72,8 +102,7 @@ export interface HudState {
   film: boolean;
   endless: boolean;
   weapon: WeaponId;
-  /** The weapon has melted together with a power. */
-  /** Its weapon has melted with a power, so it can reach one more level. */
+  /** The weapon has melted with a power, so it can reach one more level. */
   fused: boolean;
   /** And that is where it is now. */
   golden: boolean;
@@ -103,6 +132,8 @@ export interface HudState {
   radio: RadioCard | null;
   banner: Banner | null;
   notes: readonly Note[];
+  lesson: LessonCard | null;
+  meeting: NameCard | null;
 }
 
 export const NOTHING: HudState = {
@@ -136,6 +167,8 @@ export const NOTHING: HudState = {
   radio: null,
   banner: null,
   notes: [],
+  lesson: null,
+  meeting: null,
 };
 
 export const hud = new Store<HudState>(NOTHING);
@@ -185,6 +218,8 @@ const PICKUP_ICONS: Record<Exclude<PickupId, 'salvage' | 'weapon'>, IconId> = {
 };
 
 const NOTE_TIME = 2.6;
+/** After so many seconds a lesson shows some help. */
+const LATE = 8;
 const BANNER_TIME = 2.6;
 /** The cards stay this long after the choice. */
 const TAKEN_TIME = 0.55;
@@ -270,6 +305,12 @@ export class HudFeed {
         case 'power':
           this.power(e.card, e.x, w.player);
           break;
+        case 'checkpoint':
+          this.banner('Checkpoint', 'If you lose now, you can go on from here');
+          break;
+        case 'lifeline':
+          this.note('nova', 'Saved by a Nova', e.left > 0 ? `${e.left} left` : 'That was the last one', 'gold');
+          break;
         case 'extraLife':
           this.note('life', 'Extra ship', 'Score reward', 'gold');
           break;
@@ -333,8 +374,20 @@ export class HudFeed {
     hud.set({ notes: this.notes });
   }
 
+  /** The lesson and the name card that are up. Both are new objects only when something about them has changed. */
+  private teach(w: World): void {
+    const { lesson, meeting } = hud.get();
+    const now = w.lesson;
+    const late = now !== null && !now.done && w.time - now.since > LATE;
+    if (!now) hud.set({ lesson: null });
+    else if (lesson?.id !== now.id || lesson.done !== now.done || lesson.late !== late)
+      hud.set({ lesson: { id: now.id, still: now.still, done: now.done, late } });
+    if (meeting?.id !== w.meeting?.id) hud.set({ meeting: w.meeting && { id: w.meeting.id, who: w.meeting.who } });
+  }
+
   update(w: World, dt: number): void {
     this.sync(w, dt);
+    this.teach(w);
     this.updateRadio(dt);
     if (this.bannerT > 0) {
       this.bannerT -= dt;
@@ -407,7 +460,13 @@ export class HudFeed {
     });
     if (b && before.boss?.id !== b.kind && b.state !== 'dying') {
       hud.set({
-        boss: { id: b.kind, ...BOSS_CARDS[b.kind], phase: 1, phases: BOSS_PHASES[b.kind] },
+        boss: {
+          id: b.kind,
+          ...BOSS_CARDS[b.kind],
+          answer: w.known.has(b.kind) ? '' : THREATS[b.kind].answer,
+          phase: 1,
+          phases: BOSS_PHASES[b.kind],
+        },
         bossEntrance: true,
       });
       live.bossHp = live.bossTrail = 1;

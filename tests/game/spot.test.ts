@@ -1,8 +1,9 @@
 import { PerspectiveCamera, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
-import { covers, dangerBehind, findShip, type Box } from '@/game/spot';
+import { covers, dangerBehind, findShip, findThreat, placeNote, type Box } from '@/game/spot';
 import { CameraRig, type CameraMode } from '@/render/cameraRig';
 import { shipModel } from '@/render/models/playerShips';
+import type { ThreatId } from '@/sim/types';
 import type { World } from '@/sim/world';
 import { emptyRun } from '../helpers';
 
@@ -130,5 +131,112 @@ describe('danger behind a message', () => {
         w.spawnPickup('salvage', x, z);
       }),
     ).toBe(false);
+  });
+});
+
+describe('who a name card is about', () => {
+  const camera = cameraAt(0, 0);
+  const mark = { x: 0, y: 0, r: 0 };
+  const look = (w: World, id: ThreatId, who = 0): boolean => findThreat(mark, w, { id, who }, camera, WIDTH, HEIGHT);
+  const onScreen = (x: number, z: number): { x: number; y: number } => {
+    const p = new Vector3(x, 0, z).project(camera);
+    return { x: ((p.x + 1) / 2) * WIDTH, y: ((1 - p.y) / 2) * HEIGHT };
+  };
+  const at = (x: number, z: number): void => {
+    const { x: px, y: py } = onScreen(x, z);
+    expect(mark.x).toBeCloseTo(px, 0);
+    expect(mark.y).toBeCloseTo(py, 0);
+    expect(mark.r).toBeGreaterThan(4);
+  };
+
+  it('is the ship that has just come', () => {
+    const w = emptyRun();
+    w.spawnEnemy('hornet', 9, -20);
+    const e = w.spawnEnemy('hornet', -6, -30)!;
+    expect(look(w, 'hornet', e.id)).toBe(true);
+    at(-6, -30);
+  });
+
+  it('or the closest of the rocks, shots or beams of that kind', () => {
+    const w = emptyRun();
+    w.source = 'comet';
+    w.spawnRock(2, 12, -40, 0, 0);
+    w.spawnRock(2, -8, -20, 0, 0);
+    w.source = 'rock';
+    w.spawnRock(2, 1, -8, 0, 0);
+    expect(look(w, 'comet')).toBe(true);
+    at(-8, -20);
+    w.spawnBeam({ x: 10, z: -90, heading: Math.PI, width: 2, warm: 1, live: 1, by: 'barrage' });
+    expect(look(w, 'barrage')).toBe(true);
+    // The part of the beam that is next to the ship.
+    at(10, w.player.z);
+  });
+
+  it('or nobody', () => {
+    const w = emptyRun();
+    expect(look(w, 'stream')).toBe(false);
+    expect(look(w, 'mite', 12345)).toBe(false);
+  });
+});
+
+describe('where the card goes', () => {
+  const big = { width: 300, height: 90 };
+  const place = (x: number, y: number, r: number, room: Box, ...taken: Box[]): Box => {
+    const card = room.bottom - room.top < 250 ? { width: 240, height: 70 } : big;
+    const spot = { left: 0, top: 0 };
+    placeNote(spot, { x, y, r }, card, 16, room, taken);
+    return part(spot.left, spot.top, card.width, card.height);
+  };
+  it.each([
+    [1280, 720],
+    [844, 390],
+    [600, 900],
+    [420, 860],
+  ])('in a window of %i x %i it stays inside and never covers who it is about', (width, height) => {
+    const room = { left: 16, top: 60, right: width - 16, bottom: height - 40 };
+    for (let x = 0; x <= width; x += width / 8)
+      for (let y = 60; y <= height * 0.7; y += height / 12) {
+        const box = place(x, y, 28, room);
+        const where = `${x}, ${y}`;
+        expect(box.left, where).toBeGreaterThanOrEqual(room.left);
+        expect(box.right, where).toBeLessThanOrEqual(room.right);
+        expect(box.top, where).toBeGreaterThanOrEqual(room.top);
+        expect(box.bottom, where).toBeLessThanOrEqual(room.bottom);
+        const inside = x + 28 > box.left && x - 28 < box.right && y + 28 > box.top && y - 28 < box.bottom;
+        expect(inside, where).toBe(false);
+      }
+  });
+
+  it.each([
+    [1280, 720],
+    [1280, 585],
+    [600, 900],
+  ])('in a window of %i x %i it covers neither the enemy nor the ship, wherever they are', (width, height) => {
+    const room = { left: 16, top: 60, right: width - 16, bottom: height - 100 };
+    for (let x = 40; x < width; x += width / 7)
+      for (let y = 60; y <= height * 0.6; y += height / 9)
+        for (let sx = 60; sx < width; sx += width / 9)
+          for (let sy = height * 0.4; sy < height - 40; sy += height / 9) {
+            const ship = { left: sx - 45, right: sx + 45, top: sy - 60, bottom: sy + 30 };
+            const box = place(x, y, 28, room, ship);
+            const where = `enemy ${x}, ${y}, ship ${sx}, ${sy}`;
+            expect(covers(box, ship), where).toBe(false);
+            expect(covers(box, part(x - 28, y - 28, 56, 56)), where).toBe(false);
+            expect(box.top, where).toBeGreaterThanOrEqual(room.top);
+            expect(box.bottom, where).toBeLessThanOrEqual(room.bottom);
+          }
+  });
+
+  it('on a low phone it leaves the ship and a message on the radio free as well', () => {
+    const room = { left: 16, top: 50, right: 796, bottom: 260 };
+    const radio = { left: 16, top: 130, right: 250, bottom: 200 };
+    for (let x = 60; x < 812; x += 60)
+      for (let sx = 330; sx < 560; sx += 40) {
+        const ship = { left: sx - 25, right: sx + 25, top: 200, bottom: 260 };
+        const box = place(x, 80, 20, room, ship, radio);
+        const where = `enemy ${x}, ship ${sx}`;
+        expect(covers(box, ship), where).toBe(false);
+        expect(covers(box, radio), where).toBe(false);
+      }
   });
 });

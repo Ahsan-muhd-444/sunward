@@ -25,7 +25,7 @@ const clear = (o: Partial<SectorRecord> = {}): SectorRecord => ({
   rank: 'B',
   score: 1000,
   time: 200,
-  difficulty: 'pilot',
+  difficulty: 'medium',
   ...o,
 });
 const entry = (score: number, at = 0): ScoreEntry => ({
@@ -35,7 +35,7 @@ const entry = (score: number, at = 0): ScoreEntry => ({
   wave: 0,
   rank: 'B',
   ship: 'kestrel',
-  difficulty: 'pilot',
+  difficulty: 'medium',
   at,
 });
 
@@ -48,14 +48,14 @@ describe('reading a saved game', () => {
       owned: ['kestrel', 'mistral'],
       weapons: { kestrel: 'lance', mistral: 'pulse', bastion: 'lance' },
       upgrades: { hull: 3, nova: 5 },
-      difficulty: 'ace',
+      difficulty: 'hard',
       sectors: { rime: clear({ rank: 'S' }), tempest: clear({ cleared: false, rank: 'D' }) },
       endlessWave: 12,
       endlessScore: 99_000,
       scores: [entry(5000, 3), entry(4000, 2)],
       achievements: { rime: 17, photo: 20 },
       totals: { ...newProfile().totals, kills: 321, time: 4000 },
-      lesson: true,
+      learned: ['move', 'fire'],
       finished: true,
       starsBack: true,
     };
@@ -85,7 +85,7 @@ describe('reading a saved game', () => {
     });
     expect(p.salvage).toBe(0);
     expect(p.upgrades).toEqual({ hull: 5, damage: 2 });
-    expect(p.sectors).toEqual({ rime: { cleared: true, rank: 'D', score: 0, time: 0, difficulty: 'pilot' } });
+    expect(p.sectors).toEqual({ rime: { cleared: true, rank: 'D', score: 0, time: 0, difficulty: 'medium' } });
     expect(p.totals).toMatchObject({ kills: 0, runs: 4 });
     expect(p.achievements).toEqual({ rime: 5 });
   });
@@ -98,9 +98,25 @@ describe('reading a saved game', () => {
     });
   });
 
-  it('keeps the hardest difficulty locked until the campaign is finished', () => {
-    expect(readProfile({ difficulty: 'eclipse' }).difficulty).toBe('pilot');
-    expect(readProfile({ difficulty: 'eclipse', finished: true }).difficulty).toBe('eclipse');
+  it('Hard is open from the first flight on', () => {
+    expect(readProfile({ difficulty: 'hard' }).difficulty).toBe('hard');
+  });
+
+  // Versions 1 and 2 had four difficulties with other names.
+  it.each([
+    ['cadet', 'easy'],
+    ['pilot', 'medium'],
+    ['ace', 'hard'],
+    ['eclipse', 'hard'],
+  ])('knows what %s was called: %s', (before, now) => {
+    const p = readProfile({
+      difficulty: before,
+      sectors: { rime: { cleared: true, rank: 'A', score: 5, time: 9, difficulty: before } },
+      scores: [{ ...entry(5000), difficulty: before }],
+    });
+    expect(p.difficulty).toBe(now);
+    expect(p.sectors.rime!.difficulty).toBe(now);
+    expect(p.scores[0]!.difficulty).toBe(now);
   });
 
   it('a save from before the second half keeps everything and goes on behind the sun', () => {
@@ -108,7 +124,7 @@ describe('reading a saved game', () => {
       ...newProfile(),
       finished: true,
       salvage: 900,
-      difficulty: 'eclipse' as const,
+      difficulty: 'hard' as const,
       sectors: Object.fromEntries(SECTOR_ORDER.slice(0, 5).map((id) => [id, clear()])),
       achievements: { corona: 4 },
     };
@@ -201,8 +217,8 @@ describe('records', () => {
   });
 
   it('a lost flight never takes anything away', () => {
-    const won = clear({ rank: 'A', score: 5000, time: 180, difficulty: 'ace' });
-    const lost = clear({ cleared: false, rank: 'D', score: 900, time: 20, difficulty: 'eclipse' });
+    const won = clear({ rank: 'A', score: 5000, time: 180, difficulty: 'hard' });
+    const lost = clear({ cleared: false, rank: 'D', score: 900, time: 20, difficulty: 'hard' });
     expect(mergeSector(won, lost)).toEqual(won);
     // But its score counts.
     expect(mergeSector(won, { ...lost, score: 8000 }).score).toBe(8000);
@@ -241,10 +257,10 @@ describe('saving in the browser', () => {
       setItem: (k: string, v: string) => void data.set(k, v),
     };
     const first = await withStorage(storage);
-    first.profile.set({ salvage: 777, lesson: true });
+    first.profile.set({ salvage: 777, learned: ['move'] });
     vi.resetModules();
     const second = await withStorage(storage);
-    expect(second.profile.get()).toMatchObject({ salvage: 777, lesson: true });
+    expect(second.profile.get()).toMatchObject({ salvage: 777, learned: ['move'] });
     expect([...data.keys()]).toEqual(['sunward:profile']);
   });
 

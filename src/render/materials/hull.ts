@@ -58,9 +58,9 @@ float h2(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * .1031); p3 += dot(p3, p3.yzx + 
 /**
  * Panel lines. Every cell of a coarse grid is cut into smaller plates at random positions, the way
  * real aircraft skins look. The pattern is the same left and right.
- * x: groove, y: random value per plate.
+ * x: groove, y: random value per plate, z: how close the edge of the plate is, w: rivets along the edge.
  */
-vec2 plates(vec3 p, vec3 n) {
+vec4 plates(vec3 p, vec3 n) {
   vec3 an = abs(n);
   p.x = abs(p.x);
   vec2 uv = an.y >= an.x && an.y >= an.z ? p.xz : (an.x > an.z ? p.zy : p.xy);
@@ -87,7 +87,12 @@ vec2 plates(vec3 p, vec3 n) {
   float width = .015 / uPanelScale;
   float line = 1. - smoothstep(width * .4, width + aa * .7, e);
   line *= clamp(width * 2.2 / max(aa, 1e-5), 0., 1.);
-  return vec2(line, h2(org * 13.7 + 3.7));
+  // One rivet every little way along the edge. Too far away to see, they fade instead of flickering.
+  float pitch = .085 / uPanelScale, dot2 = .011 / uPanelScale;
+  vec2 along = d.x < d.y ? vec2(d.x, f.y / scale) : vec2(d.y, f.x / scale);
+  float rivet = length(vec2(along.x - .04 / uPanelScale, (fract(along.y / pitch) - .5) * pitch));
+  rivet = (1. - smoothstep(dot2 * .6, dot2 + aa * .5, rivet)) * clamp(dot2 * 1.6 / max(aa, 1e-5) - .5, 0., 1.);
+  return vec4(line, h2(org * 13.7 + 3.7), 1. - smoothstep(0., .11 / uPanelScale, e), rivet);
 }
 vec3 bump(vec3 view, vec3 n, float height, float face) {
   vec3 sx = dFdx(view), sy = dFdy(view);
@@ -101,13 +106,19 @@ vec3 bump(vec3 view, vec3 n, float height, float face) {
 
 const COLOR = /* glsl */ `
 #include <color_fragment>
-vec2 plate = plates(vObj, vObjN);
+vec4 plate = plates(vObj, vObjN);
 float panel = vMat.w * (1. - step(.001, vMat.z));
 float grime = vfbm(vObj * 2.3 * uPanelScale);
 // Long streaks left by the air stream.
 float streak = vnoise(vec3(vObj.x * 9., vObj.y * 9., vObj.z * .9) * uPanelScale * .4);
-diffuseColor.rgb *= 1. + (plate.y - .5) * .13 * panel;
-diffuseColor.rgb *= 1. - plate.x * .4 * panel;
+diffuseColor.rgb *= 1. + (plate.y - .5) * .2 * panel;
+diffuseColor.rgb *= 1. - plate.x * .55 * panel;
+diffuseColor.rgb *= 1. - plate.w * .3 * panel;
+// Dirt collects at the joints, and the paint wears off there first: bare metal shines through in small chips.
+float fine = vnoise(vObj * vec3(17., 17., 11.) * uPanelScale);
+diffuseColor.rgb *= 1. - plate.z * smoothstep(.35, .75, grime) * .3 * panel;
+float chip = smoothstep(.77, .82, fine * .46 + grime * .62 + plate.z * .17) * panel * (1. - vMat.x);
+diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.46, .47, .48), chip * .85);
 diffuseColor.rgb *= mix(1., .74 + grime * .42 + streak * .16, panel * .8);
 // Damage: soot spreads over the hull and embers glow in the cracks.
 float soot = smoothstep(.62 - vFx.y * .5, .8 - vFx.y * .35, vfbm(vObj * 1.6 + 4.)) * step(.01, vFx.y);
@@ -118,14 +129,14 @@ diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1., .055, .0) * (.85 + .5 * grime)
 `;
 
 const ROUGHNESS = /* glsl */ `
-float roughnessFactor = clamp(vMat.y + (plate.y - .5) * .16 * panel + plate.x * .15 * panel + (grime - .45) * .3 * panel + soot * .4, .06, 1.);
+float roughnessFactor = clamp(vMat.y + (plate.y - .5) * .16 * panel + plate.x * .15 * panel + (grime - .45) * .42 * panel - chip * .22 + soot * .4, .06, 1.);
 `;
 const METALNESS = /* glsl */ `
-float metalnessFactor = clamp(vMat.x - soot * .5, 0., 1.);
+float metalnessFactor = clamp(vMat.x + chip * .8 - soot * .5, 0., 1.);
 `;
 const NORMAL = /* glsl */ `
 #include <normal_fragment_maps>
-if (panel > .01) normal = bump(-vViewPosition, normal, -plate.x * .003 * panel / uPanelScale, faceDirection);
+if (panel > .01) normal = bump(-vViewPosition, normal, (plate.w * .0016 - plate.x * .003 - chip * .0009) * panel / uPanelScale, faceDirection);
 `;
 const EMISSIVE = /* glsl */ `
 #include <emissivemap_fragment>

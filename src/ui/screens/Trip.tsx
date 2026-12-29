@@ -33,6 +33,8 @@ export const Trip = ({ r }: { r: RunResult }) => {
   const at = (wave: number): number => (wave - 1) / (endless ? waves - 1 : waves);
   const met = r.bossLeft !== null && !endless;
   const here = met ? 0.9 : at(Math.max(1, r.wave));
+  // Between the last wave before it and the first one after it.
+  const back = r.checkpoint === null ? null : at((def.gates[r.checkpoint - 1] ?? waves) + 0.5);
   return (
     <section className={s.trip}>
       <div className={s.way}>
@@ -61,17 +63,28 @@ export const Trip = ({ r }: { r: RunResult }) => {
               />
             );
           })}
+          {back !== null && <circle cx={point(back)[0]} cy={point(back)[1]} r={13} className={s.back} />}
         </svg>
-        {endless ? (
-          r.bestWave > 0 && (
-            <span className={s.best} style={place(at(Math.min(waves, r.bestWave)))}>
-              Best {r.bestWave}
-            </span>
-          )
-        ) : (
+        {back !== null && (
+          <span className={s.from} style={place(back)}>
+            You go on here
+          </span>
+        )}
+        {r.bestWave > r.wave && (
+          <span className={s.best} style={place(at(Math.min(waves, r.bestWave)))}>
+            Best {r.bestWave}
+          </span>
+        )}
+        {!endless && (
           <figure className={s.boss} data-met={met ? '' : undefined}>
             <Portrait name={`bosses/${def.boss}`} />
-            {r.bossLeft !== null && <i style={{ '--left': r.bossLeft } as CSSProperties} />}
+            {(r.bossLeft ?? r.bestLeft) !== null && (
+              <i
+                style={{ '--left': r.bossLeft ?? r.bestLeft, '--best': r.bestLeft } as CSSProperties}
+                data-best={r.bossLeft !== null && r.bestLeft !== null ? '' : undefined}
+                data-before={r.bossLeft === null ? '' : undefined}
+              />
+            )}
           </figure>
         )}
         <span className={s.ship} style={place(met ? 0.74 : here)}>

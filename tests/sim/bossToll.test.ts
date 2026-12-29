@@ -4,20 +4,21 @@ import { startBoss } from '@/sim/boss';
 import { emptyRun, PILOTS, playWithBot, usualPlane } from '../helpers';
 
 /**
- * How many ships an average player loses against each boss, with the plane of that sector. The first number is the
- * least, the second one the most. Every boss costs more than the one before it, and none of them is a wall.
+ * How many ships an average player loses against each boss on Medium, with the plane of that sector and three ships
+ * to spare. The first number is the least, the second one the most. The first bosses let everybody through, and the
+ * last one costs more ships than anybody has at the first try.
  */
 const TOLL: readonly (readonly [least: number, most: number])[] = [
-  [1.2, 3.6],
-  [1.6, 4.4],
-  [2, 5],
-  [2.4, 6],
-  [2.8, 7],
-  [3.2, 7.6],
-  [3.6, 8.4],
-  [4.2, 9.4],
-  [4.8, 10.5],
-  [5.6, 13],
+  [0.1, 1.8],
+  [0.2, 2],
+  [0.3, 2.2],
+  [0.7, 2.6],
+  [0.9, 3],
+  [1, 3.2],
+  [1.6, 4],
+  [1.7, 4.2],
+  [2.1, 4.8],
+  [4, 8.5],
 ];
 const FIGHTS = 8;
 

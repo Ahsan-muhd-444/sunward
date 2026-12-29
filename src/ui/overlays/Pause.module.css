@@ -60,11 +60,33 @@
   }
 
   .head {
-    top: 8%;
+    top: 5%;
   }
 
   .menu {
-    top: 27%;
+    top: 20%;
+  }
+
+  .facts {
+    top: 14rem;
+    bottom: auto;
+    right: 2rem;
+    flex-direction: column;
+    gap: 1.2rem;
+    text-align: right;
+  }
+}
+
+/* Next to the last entry there is no room for the numbers. */
+@container (width <= 64rem) and (45.3rem < height <= 62rem) {
+  .facts {
+    bottom: 1.4rem;
+    right: 2rem;
+    gap: 2.2rem;
+  }
+
+  .menu {
+    top: 33%;
   }
 }
 
@@ -86,5 +108,11 @@
   .facts {
     bottom: max(1.6rem, var(--safe-bottom));
     right: max(2rem, calc(var(--safe-right) + 0.7rem));
+  }
+}
+
+@container (height <= 30.8rem) {
+  .menu[data-many] {
+    top: 27%;
   }
 }

@@ -1,6 +1,6 @@
 import type { Script } from '@/core/script';
 import type { Director } from '@/sim/director';
-import type { BossId, EnemyId, SectorId } from '@/sim/types';
+import type { BossId, EnemyId, SectorId, ThreatId } from '@/sim/types';
 
 export interface SectorDef {
   id: SectorId;
@@ -14,9 +14,16 @@ export interface SectorDef {
   bossTitle: string;
   /** New enemies shown in the briefing. */
   threats: EnemyId[];
+  /** What comes for the first time in the campaign. Each of them comes alone first, with a name card. */
+  fresh: readonly ThreatId[];
   waves: number;
-  script: (d: Director) => Script;
+  /** The waves behind which the three gates stand. */
+  gates: readonly [number, number, number];
+  /** The way to the boss. A gate stands between two stages, and a lost flight can go on at one of them. */
+  stages: readonly Stage[];
 }
+
+export type Stage = (d: Director) => Script;
 
 /** Columns of a barrage. The second set burns where the first one was safe. */
 export const LANES_A = [-18, -10, -2, 6, 14];

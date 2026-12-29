@@ -178,9 +178,7 @@ describe.each(BOSSES)('%s', (id) => {
   });
 
   it('is tougher on higher difficulties', () => {
-    const hp = (['cadet', 'pilot', 'ace', 'eclipse'] as DifficultyId[]).map(
-      (difficulty) => fight(id, { difficulty }).b.maxHp,
-    );
+    const hp = (['easy', 'medium', 'hard'] as DifficultyId[]).map((difficulty) => fight(id, { difficulty }).b.maxHp);
     expect(hp).toEqual([...hp].sort((x, y) => x - y));
   });
 

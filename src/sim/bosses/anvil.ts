@@ -33,7 +33,7 @@ const placeRing = (b: Boss): void => {
 };
 
 /** The emitters take turns and fire at the ship. Without emitters the core does it. */
-const guns = (w: World, b: Boss, time: number, pause = 0.8): Script =>
+const guns = (w: World, b: Boss, time: number, pause = 1.05): Script =>
   snipe(
     w,
     b,
@@ -82,23 +82,24 @@ function* pulse(w: World, b: Boss, count: number): Script {
   let gapAt = w.aim(b.x, b.z);
   for (let i = 0; i < count; i++) {
     gapAt += w.rng.sign() * w.rng.range(0.15, 0.4);
-    ring(w, b.x, b.z, 34, 11 + i * 0.8, i * 0.11, { gap: 0.44, gapAt });
+    ring(w, b.x, b.z, 30, 11 + i * 0.6, i * 0.11, { gap: 0.52, gapAt, dmg: FIRE.light });
     // The hole is no place to stay.
     single(w, b.x, b.z + 3, w.aim(b.x, b.z, (i % 2) * 0.25), 16.5, { kind: 'heavy', dmg: FIRE.heavy, r: 0.7 });
-    yield rest(w, 0.52);
+    yield rest(w, 0.6);
   }
 }
 
 /** The press closes in from both sides while the core fires down the lane. */
 function* clamp(w: World, b: Boss, time: number, shots: number): Script {
   const h = new Hazards(w, w.bossScript);
-  h.also(h.press(time, { lane: 11 }));
+  h.also(h.press(time, { lane: 13 }));
   yield rest(w, 1);
-  const rounds = Math.floor((time + 0.4) / 0.54);
+  const pause = rest(w, 0.62);
+  const rounds = Math.floor((time + 0.4) / pause);
   for (let i = 0; i < rounds; i++) {
     if (i % 2 === 0) single(w, b.x, b.z + 3, w.aim(b.x, b.z, 0.1), 15, { kind: 'heavy', dmg: FIRE.heavy, r: 0.7 });
-    else fan(w, b.x, b.z + 3, w.aim(b.x, b.z), shots, 0.22 * shots, 15.5);
-    yield 0.54;
+    else fan(w, b.x, b.z + 3, w.aim(b.x, b.z), shots, 0.22 * shots, 15.5, { dmg: FIRE.light });
+    yield pause;
   }
 }
 
@@ -119,7 +120,7 @@ function* forge(w: World, b: Boss, blows: number): Script {
     const at = w.aim(core.x, core.z, i % 3 === 2 ? 0.3 : 0.08);
     single(w, core.x, core.z + 2, at, 19, { kind: 'heavy', dmg: FIRE.heavy, r: 0.7 });
     for (const side of [-1, 1]) single(w, core.x, core.z + 2, at + side * 0.17, 16, { kind: 'shard' });
-    yield rest(w, 0.36);
+    yield rest(w, 0.46);
   }
 }
 
@@ -169,8 +170,8 @@ export const anvil: BossDef = {
 
   create(w, b) {
     b.r = 10;
-    addPart(w, b, 'core', 0, 0, 3.2, 4800, { state: 'armored' });
-    for (let i = 0; i < 4; i++) addPart(w, b, `emitter${i}`, 0, 0, 1.55, 640);
+    addPart(w, b, 'core', 0, 0, 3.2, 4300, { state: 'armored' });
+    for (let i = 0; i < 4; i++) addPart(w, b, `emitter${i}`, 0, 0, 1.55, 580);
     for (let i = 4; i < 6; i++) addPart(w, b, `emitter${i}`, 0, 0, 1.55, 380, { state: 'hidden', vital: false });
     b.vars = { spinRate: 0.4, dir: 1, still: 0 };
   },
@@ -214,7 +215,7 @@ export const anvil: BossDef = {
     yield 0.4;
     yield* deck(w, () => b.phase === 1, [
       function* () {
-        h.also(guns(w, b, 2.8, 0.95));
+        h.also(guns(w, b, 2.8, 1.3));
         yield* spokes(w, b, 2.8);
       },
       () => belts(w, b, 5),

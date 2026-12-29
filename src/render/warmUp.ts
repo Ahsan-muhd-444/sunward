@@ -16,7 +16,7 @@ import { places } from './models/places';
 import type { GameView } from './gameView';
 import type { Stage } from './stage';
 
-const SHOTS: readonly HostileShot[] = ['orb', 'needle', 'heavy', 'shard', 'seeker'];
+const SHOTS: readonly HostileShot[] = ['orb', 'needle', 'heavy', 'shard', 'seeker', 'veil'];
 const PICKUPS: readonly PickupId[] = [
   'power',
   'weapon',
@@ -67,7 +67,7 @@ function* showEverything(stage: Stage, view: GameView): Generator<number, void> 
     seed: 1,
     mode: 'demo',
     sector: 'rime',
-    difficulty: 'pilot',
+    difficulty: 'medium',
     stats: buildStats('kestrel', {}, 'lance'),
   });
   const input = idleInput();
@@ -90,7 +90,7 @@ function* showEverything(stage: Stage, view: GameView): Generator<number, void> 
   ENEMY_ORDER.forEach((kind: EnemyId, i) => {
     w.spawnEnemy(kind, -16 + (i % 9) * 4, i < 9 ? -14 : -21, { elite: i % 2 === 0, shield: 40, shieldMax: 40 });
   });
-  SHOTS.forEach((kind, i) => w.shootHostile(kind, -16 + i * 8, -20, Math.PI, 1));
+  SHOTS.forEach((kind, i) => w.shootHostile(kind, -16 + i * 6, -20, Math.PI, 1));
   for (let size = 0; size < 4; size++) {
     for (let k = 0; k < 6; k++) w.spawnRock(size as RockSize, -17 + k * 7, -24 + size * 3, 0, 0, k === 0);
   }

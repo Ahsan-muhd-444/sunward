@@ -88,7 +88,7 @@ describe('kill chain', () => {
 
 describe('points', () => {
   it('higher difficulties pay more', () => {
-    const points = (['cadet', 'pilot', 'ace', 'eclipse'] as const).map((difficulty) => {
+    const points = (['easy', 'medium', 'hard'] as const).map((difficulty) => {
       const w = emptyRun({ difficulty });
       return w.score.kill(w, 100);
     });

@@ -122,7 +122,8 @@
 @container (width <= 60rem) {
   .loadout {
     left: 7.2rem;
-    top: calc(27% + 23.6rem);
+    /* Every entry of the menu needs 3.5 rem. */
+    top: calc(20% + 2.6rem + var(--rows, 6) * 3.5rem);
     width: auto;
   }
 

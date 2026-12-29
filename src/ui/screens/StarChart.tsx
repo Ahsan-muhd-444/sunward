@@ -4,12 +4,16 @@ import { SECTOR_ORDER, SECTORS } from '@/content/sectors';
 import { BRIEFINGS } from '@/content/story';
 import { app } from '@/game/app';
 import { filmToWatch } from '@/game/ending';
-import { endlessOpen, profile, sectorOpen, type Profile } from '@/game/profile';
+import { letterToRead } from '@/game/letters';
+import { endlessOpen, profile, resumeFor, sectorOpen, type Profile } from '@/game/profile';
+import { checkpointName } from '@/game/resultTexts';
+import type { RunSetup } from '@/game/runSetup';
 import { useStore } from '@/game/store';
 import type { SectorId } from '@/sim/types';
 import { Button } from '../common/Button';
 import { Choice } from '../common/controls';
 import { clock, thousands } from '../common/format';
+import { Medals } from '../common/Medals';
 import { Portrait } from '../common/Portrait';
 import { sfx } from '../common/sfx';
 import { TopBar } from '../common/TopBar';
@@ -69,11 +73,12 @@ const Briefing = ({ p, sector, endless }: { p: Profile; sector: SectorId; endles
   }
   return (
     <>
-      <section className={s.story} key={sector} data-film={film ?? undefined}>
+      <section className={s.story} key={sector}>
         <h2>{def.name}</h2>
         <div className={s.where}>
           {def.place}
           <Danger level={def.index} />
+          {open && <span className={s.light}>Sunlight at home {BRIEFINGS[sector].light}%</span>}
         </div>
         {open ? (
           BRIEFINGS[sector].lines.map((line) => <p key={line}>{line}</p>)
@@ -83,9 +88,15 @@ const Briefing = ({ p, sector, endless }: { p: Profile; sector: SectorId; endles
             <p>Clear {gate} to open the way.</p>
           </>
         )}
-        {film && (
-          <div className={s.film}>
-            <Button onPick={() => app.openEnding(film)}>Watch the ending again</Button>
+        {open && (
+          <div className={s.won}>
+            <Medals sector={sector} won={p.medals[sector]?.[p.difficulty] ?? 0} />
+            {(film || letterToRead(p, sector)) && (
+              <div className={s.film}>
+                <Button onPick={() => app.openLetter(sector)}>Read the letter</Button>
+                {film && <Button onPick={() => app.openEnding(film)}>Watch the ending again</Button>}
+              </div>
+            )}
           </div>
         )}
       </section>
@@ -117,17 +128,21 @@ export const StarChart = () => {
   const endless = useStore(app.state, (a) => a.endless);
   const open = endless ? endlessOpen(p) : sectorOpen(p, sector);
   const record = endless ? undefined : p.sectors[sector];
+  const from = endless ? null : resumeFor(p, sector);
+  /** The first level is also the flight school. Whoever has left it can go back. */
+  const school = !endless && sector === 'rime' && p.learned.length > 0;
   const launched = useRef(false);
-  const launch = (): void => {
+  const launch = (setup?: Partial<RunSetup>): void => {
     if (launched.current || !open) return;
     launched.current = true;
     sfx('start');
-    app.launch();
+    app.launch(setup);
   };
+  const go = (): void => launch({ again: true });
 
   return (
     <main className={s.screen} data-layer="" aria-label="Star chart">
-      <ChartSky p={p} sector={sector} endless={endless} onLaunch={launch} />
+      <ChartSky p={p} sector={sector} endless={endless} onLaunch={go} />
       <TopBar title={endless || chartOf(sector) === 'sun' ? 'Around the sun' : 'Beyond the sun'}>
         <Button icon="drone" onPick={() => app.openHangar()}>
           Hangar
@@ -140,11 +155,7 @@ export const StarChart = () => {
             bare
             name="Difficulty"
             value={p.difficulty}
-            options={DIFFICULTY_ORDER.map((id) => ({
-              id,
-              label: DIFFICULTIES[id].name,
-              locked: id === 'eclipse' && !p.finished,
-            }))}
+            options={DIFFICULTY_ORDER.map((id) => ({ id, label: DIFFICULTIES[id].name }))}
             onChange={(difficulty) => profile.set({ difficulty })}
           />
           <p className={s.hint}>{DIFFICULTIES[p.difficulty].text}</p>
@@ -153,9 +164,23 @@ export const StarChart = () => {
               Best flight {thousands(record.score)} in {clock(record.time)}
             </p>
           )}
-          <Button tone="go" big sound={null} disabled={!open} onPick={launch}>
-            {open ? 'Launch' : 'Locked'}
+          <Button tone="go" big sound={null} disabled={!open} onPick={go}>
+            {from ? `Go on from ${checkpointName(sector, from.stage)}` : open ? 'Launch' : 'Locked'}
           </Button>
+          {(from || school) && (
+            <div className={s.other}>
+              {from && (
+                <Button sound={null} onPick={() => launch()}>
+                  From the start
+                </Button>
+              )}
+              {school && (
+                <Button sound={null} onPick={() => launch({ school: true })}>
+                  Flight school
+                </Button>
+              )}
+            </div>
+          )}
         </section>
       </div>
     </main>

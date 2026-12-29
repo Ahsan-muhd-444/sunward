@@ -27,11 +27,11 @@ again.
 | Folder | What is inside |
 |---|---|
 | `src/core` | Small helpers: maths, random numbers, object pools, scripts that can wait |
-| `src/content` | Data: ships, weapons, powers, enemies, flight paths, sectors, story texts, icons |
+| `src/content` | Data: ships, weapons, powers, enemies, modes, flight paths, sectors, lessons, story texts, icons |
 | `src/sim` | The rules: player, powers, enemies, shots, collisions, bosses, score. No graphics, no DOM |
 | `src/game` | Glue: the main loop, input, saves, settings, records, awards, the two films |
 | `src/render` | The 3D picture: models, skies, effects, camera, picture size control |
-| `src/audio` | The synthesizer, the 24 songs and the recipes for the 70 sounds |
+| `src/audio` | The synthesizer, the 24 songs and the recipes for the 71 sounds |
 | `src/ui` | Menus and flight display in React |
 | `src/lab` | A page for looking at one model or effect alone (`lab.html`) |
 | `tests`, `e2e` | Unit tests and browser tests |
@@ -65,6 +65,25 @@ sector has heat 1, the last one heat 10, and in Endless it climbs a little with 
 fire rate of everything hostile come from there. So when I want the whole game to be harder, I change a few numbers in one
 file and not ten scripts.
 
+The three modes are one more table, `DIFFICULTIES` in `src/content/enemies.ts`. It says how many enemies may attack at the
+same time, how long a warning stays, how long a shot has to be in the air at least, and where the checkpoints are. No level
+asks which mode it is in.
+
+## Lessons, name cards and checkpoints
+
+Level 1 is a script like all the others. `d.teach('dash')` stops the enemies, shows the key and goes on when the player has
+done it. When a kind of enemy appears for the first time, `World.meet` stops the fight and the display puts a card next to
+it. What somebody has already learned is in the save, so nobody has to read the same thing twice.
+
+At a checkpoint the rules put everything that matters into one small object: the wave, the plane, the score and the shots
+fired. A lost flight starts again from that object. It is saved as well, so you can close the browser and go on
+tomorrow.
+
+## The flight of the day
+
+There is no server. The date is the seed, so everybody gets the same level and the same rocks on the same day.
+`src/game/daily.ts` picks a level that the player has already won and one of five rules from `src/content/twists.ts`.
+
 ## How the powers work
 
 `src/content/powers.ts` has the names and texts of the 21 powers, and `src/sim/powers.ts` says what they do. When a wave is
@@ -80,7 +99,7 @@ a second time, without anything getting mixed up.
 
 The models are put together in code from cross-sections and simple shapes (`render/models`).
 `render/kit.ts` merges a whole ship into one mesh, and `render/materials/hull.ts` paints panel lines and
-dirt on it. When a ship gets hit, the same material shows soot and glowing cracks.
+dirt on it, rivets along the edges and small chips where the paint has come off. When a ship gets hit, the same material shows soot and glowing cracks.
 
 Skies and planets are noise, which means random numbers that are smoothed until they look like clouds or
 rock. The game paints them once into a texture while it loads, so even a very detailed sky costs almost
@@ -191,5 +210,7 @@ goes on.
 | change how strong a ship, weapon or enemy is | `ships.ts`, `weapons.ts` and `enemies.ts` in `src/content` |
 | write a new wave or a sector | `src/content/sectors/` |
 | add an enemy | `src/sim/types.ts` (its name), `src/content/enemies.ts` (its values), `src/sim/enemies.ts` (what it does), `src/render/models/enemyShips.ts` (how it looks) |
-| change the story | `src/content/story.ts` |
+| change the story or a letter | `src/content/story.ts` |
+| make a mode easier or harder | `DIFFICULTIES` in `src/content/enemies.ts` |
+| change what level 1 teaches | `src/content/lessons.ts` and `src/content/sectors/school.ts` |
 | write a song | `src/audio/songs` |

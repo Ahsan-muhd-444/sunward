@@ -61,7 +61,7 @@ test('the whole way from the loading screen into a flight with a gamepad', async
   await expect(game.button(/^Continue/)).toBeFocused();
 
   await pad.tap('down');
-  await expect(game.button(/^Hangar/)).toBeFocused();
+  await expect(game.button(/^Flight of the day/)).toBeFocused();
   await pad.tap('up');
   await pad.tap('a');
   await expect(game.button('Launch')).toBeVisible();

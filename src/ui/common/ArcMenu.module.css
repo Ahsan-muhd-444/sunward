@@ -103,4 +103,17 @@
   .label {
     font-size: 2rem;
   }
+
+  .menu[data-many] {
+    --step: 4.5deg;
+    height: calc(var(--n) * 2.35rem);
+  }
+
+  .menu[data-many] .item {
+    padding-block: 0.1rem;
+  }
+
+  .menu[data-many] .label {
+    font-size: 1.75rem;
+  }
 }

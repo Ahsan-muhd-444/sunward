@@ -22,7 +22,7 @@ const FRIENDLY: Record<FriendlyShot, number> = {
   slug: 6,
   splinter: 7,
 };
-const HOSTILE: Record<HostileShot, number> = { orb: 0, heavy: 1, shard: 2, needle: 3, seeker: 4 };
+const HOSTILE: Record<HostileShot, number> = { orb: 0, heavy: 1, shard: 2, needle: 3, seeker: 4, veil: 5 };
 
 /**
  * The colour rule of the game: mint belongs to the player, crimson with a white core is danger.
@@ -30,7 +30,7 @@ const HOSTILE: Record<HostileShot, number> = { orb: 0, heavy: 1, shard: 2, needl
  */
 const DANGER = /* glsl */ `
 varying vec2 vQ;
-varying vec4 vI; // kind, age, seed, unused
+varying vec4 vI; // kind, age, seed
 uniform float uTime, uClear;
 uniform vec3 uDanger, uHot;
 ${FAST_NOISE}
@@ -54,6 +54,13 @@ void main() {
     vec2 q = vec2(vQ.x * 2.2, max(abs(vQ.y) - .52, 0.) * 2.6);
     r = length(q);
     r *= 1. + .3 * smoothstep(0., 1., -vQ.y);
+  } else if (kind == 5) {
+    // Veil: a curtain of light. The hem hurts, one line without a gap. What hangs from it only glows
+    float hem = vQ.y - .13 * sin(vQ.x * .8 + uTime * 4.) - .06 * sin(vQ.x * 2.3 - uTime * 7.);
+    r = abs(hem) * 2.4;
+    float folds = vnoise(vec3(vQ.x * .9 + uTime * .5, uTime * .9, vQ.y * .1)) * .6
+                + vnoise(vec3(vQ.x * 3.4 - uTime * 1.2, uTime * 1.6, 3.)) * .4;
+    tail = step(0., hem) * exp(-hem * .55) * smoothstep(.22, .8, folds) * smoothstep(4.6, 2.2, hem);
   } else {
     r = length(vQ) * 2.1;
   }
@@ -100,7 +107,17 @@ void main() {
   vI = vec4(q1.x, q1.z, q1.w, 0.);
   float grow = mix(.35, 1., smoothstep(0., .09, q1.z));
   float r = q1.y * grow;
-  if (q1.x > 3.5) {
+  if (q1.x > 4.5) {
+    // One link ends where the next one begins. The two at the ends of the wall reach out of the picture, so nobody
+    // looks for a way around them
+    float x = q0.x + position.x * .755;
+    if (abs(q0.x) > 20.5 && position.x * q0.x > 0.) x += sign(q0.x) * 50.;
+    // The hem lies in the plane of the fight. The rest leans back and hangs above it
+    float up = (position.y * .5 + .5) * 6. - 1.2;
+    vQ = vec2(x, up);
+    vec3 p = vec3(x, q0.y + up * .45, q0.z - up * .9);
+    gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.);
+  } else if (q1.x > 3.5) {
     vec3 dir = vec3(-sin(q0.w), 0., -cos(q0.w));
     gl_Position = axial(q0.xyz, dir, position.xy, r * 2.5, r * 5., r * 2.6);
   } else if (q1.x > 2.5) {

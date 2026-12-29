@@ -90,6 +90,31 @@ export const damageRock = (
   if (rock.hp <= 0) breakRock(w, rock);
 };
 
+/** A rock that breaks this close to the ship goes up in dust. Nobody can dodge what flies off right in front of them. */
+const DUST = 13;
+
+/** The shot splits the rock, so the pieces fly off to both sides, and never faster than one can follow. */
+const split = (w: World, rock: Rock): void => {
+  const { pieces } = ROCKS[rock.size]!;
+  const { player: p, rng } = w;
+  const room = Math.hypot(rock.x - p.x, rock.z - p.z);
+  if (!pieces || room - rock.r < DUST) return;
+  const along = Math.sign(rock.vz) || 1;
+  for (let i = 0; i < pieces.count; i++) {
+    const side = i % 2 === 0 ? 1 : -1;
+    // Big pieces need more room than small ones to clear the way of the ship.
+    const out = side * (6.5 + pieces.size * 2.2 + rng.range(0, 3));
+    const v = Math.min(Math.abs(rock.vz) * rng.range(0.55, 0.8), (room - rock.r) * 0.75);
+    w.spawnRock(
+      pieces.size,
+      rock.x + side * rock.r * 0.5,
+      rock.z + rng.range(-0.3, 0.3) * rock.r,
+      rock.vx * 0.5 + out,
+      along * Math.max(3, v),
+    );
+  }
+};
+
 export const breakRock = (w: World, rock: Rock): void => {
   rock.hp = 0;
   const def = ROCKS[rock.size]!;
@@ -106,21 +131,7 @@ export const breakRock = (w: World, rock: Rock): void => {
     rich: rock.rich,
     score,
   });
-  if (def.pieces) {
-    const { size, count } = def.pieces;
-    const start = w.rng.range(0, Math.PI * 2);
-    for (let i = 0; i < count; i++) {
-      const a = start + (i / count) * Math.PI * 2 + w.rng.range(-0.4, 0.4);
-      const v = w.rng.range(3, 7);
-      w.spawnRock(
-        size,
-        rock.x + Math.cos(a) * rock.r * 0.5,
-        rock.z + Math.sin(a) * rock.r * 0.5,
-        rock.vx * 0.6 + Math.cos(a) * v,
-        rock.vz < 0 ? Math.min(-3, rock.vz * 0.85 + Math.sin(a) * v) : Math.max(3, rock.vz * 0.85 + Math.sin(a) * v),
-      );
-    }
-  }
+  split(w, rock);
   if (def.salvage > 0) w.loot.salvage(rock.x, rock.z, rock.rich ? 9 : def.salvage);
   w.loot.roll(rock.x, rock.z, 0.015 + rock.size * 0.02, rock.rich);
 };

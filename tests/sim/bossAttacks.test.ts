@@ -106,17 +106,20 @@ describe.each(LIST)('%s', (id, sector) => {
 
   it.each(phases)('gives nobody a rest in phase %i', (phase) => {
     for (const seed of [1, 2]) {
-      expect(longestBreak(fight(id, phase, { seed }), 40), `seed ${seed}`).toBeLessThan(1.7);
+      expect(longestBreak(fight(id, phase, { seed }), 40), `seed ${seed}`).toBeLessThan(1.9);
     }
   });
 
   it.each(phases)('really means the ship in phase %i', (phase) => {
     const mean = [1, 2, 3].reduce((sum, seed) => sum + aimedPerSecond(fight(id, phase, { seed }), 30) / 3, 0);
-    expect(mean).toBeGreaterThan(sector.index <= 5 ? 1.25 : 2);
+    expect(mean).toBeGreaterThan(sector.index <= 5 ? 1.1 : 1.8);
   });
 
   it.each(phases)('whoever sits still in phase %i loses the ship within seconds', (phase) => {
-    const times = [-12, 0, 12].flatMap((x) => [1, 2].map((seed) => survives(fight(id, phase, { seed }), x)));
+    // On Hard, where no Nova saves a ship that does nothing.
+    const times = [-12, 0, 12].flatMap((x) =>
+      [1, 2].map((seed) => survives(fight(id, phase, { seed, difficulty: 'hard' }), x)),
+    );
     const mean = times.reduce((a, b) => a + b, 0) / times.length;
     expect(mean, times.map((t) => t.toFixed(1)).join(' ')).toBeLessThan(11 - sector.index * 0.5);
   });

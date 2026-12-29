@@ -98,7 +98,7 @@ describe('the pilots that measure the game', () => {
 
   it.each([
     ['average', 0.7],
-    ['good', 0.3],
+    ['good', 0.35],
     ['expert', 0.1],
     ['perfect', 0.05],
   ] as const)('%s follows the gap between threads that wander', (who, most) => {
@@ -110,5 +110,30 @@ describe('the pilots that measure the game', () => {
       count += fly(w, who, 10, w.rng.range(-14, 14)).filter((e) => e.t === 'shieldHit').length;
     }
     expect(count / flights).toBeLessThanOrEqual(most);
+  });
+});
+
+describe('a wall without a gap', () => {
+  const hitsOf = (pilot: () => Bot): number => {
+    let hits = 0;
+    for (let seed = 1; seed <= 6; seed++) {
+      const w = emptyRun({ seed });
+      w.player.nova = 0;
+      w.script.start(new Hazards(w).veil(1), 'main');
+      const mind = pilot();
+      const events = steps(w, 7, () => mind.think(w));
+      hits += events.filter((e) => e.t === 'shieldHit').length;
+    }
+    return hits;
+  };
+
+  it('is something that a trained pilot dashes through', () => {
+    expect(hitsOf(PILOTS.perfect)).toBe(0);
+    expect(hitsOf(PILOTS.good)).toBeLessThanOrEqual(1);
+    expect(hitsOf(PILOTS.average)).toBeLessThanOrEqual(2);
+  });
+
+  it('hurts a pilot who does not know the dash', () => {
+    expect(hitsOf(PILOTS.beginner)).toBe(6);
   });
 });

@@ -16,6 +16,7 @@ import { Credits } from '../screens/Ending';
 import { Hangar } from '../screens/Hangar';
 import { RoadPage } from '../screens/PowerRoad';
 import { Records } from '../screens/Records';
+import { LetterPage } from '../screens/Letter';
 import { ResultPage } from '../screens/Results';
 import { StarChart } from '../screens/StarChart';
 import { Title } from '../screens/Title';
@@ -45,6 +46,7 @@ const ON: Partial<HudState> = {
   // So short that the call also ends.
   radio: { key: -1, who: 'halden', text: 'Hi.' },
   banner: { key: -1, title: 'Sunward', text: 'Test' },
+  lesson: { id: 'dash', still: true, done: false, late: false },
   notes: [
     { key: -1, icon: 'power', title: 'Power', text: 'Level 3', tone: 'gold' },
     { key: -2, icon: 'shield', title: 'Shield', text: '', tone: 'mint' },
@@ -52,11 +54,20 @@ const ON: Partial<HudState> = {
   ],
 };
 const OFF = { ...ON, shown: false };
+/** The first minute of the first flight, and somebody who comes for the first time. */
+const FIRST_LESSON: Partial<HudState> = {
+  ...ON,
+  warning: false,
+  lesson: { id: 'move', still: true, done: false, late: false },
+};
+const LATE_LESSON: Partial<HudState> = { ...FIRST_LESSON, lesson: { id: 'move', still: true, done: true, late: true } };
+const SMALL_LESSON: Partial<HudState> = { ...ON, lesson: { id: 'shield', still: false, done: false, late: false } };
+const MEETING: Partial<HudState> = { ...ON, lesson: null, meeting: { id: 'hornet', who: 0 } };
 
 const LOST: RunResult = {
   mode: 'sector',
   sector: 'rime',
-  difficulty: 'pilot',
+  difficulty: 'medium',
   ship: 'kestrel',
   weapon: 'pulse',
   cleared: false,
@@ -68,7 +79,18 @@ const LOST: RunResult = {
   chain: 3,
   grazes: 9,
   bossLeft: 0.4,
-  bestWave: 0,
+  bestWave: 8,
+  bestLeft: 0.6,
+  killer: 'rock',
+  hits: [
+    ['rock', 1],
+    ['mite', 2],
+    ['harrow', 3],
+  ],
+  checkpoint: 4,
+  ships: 4,
+  reserve: 1,
+  easier: 'easy',
   rank: null,
   salvage: 20,
   bonus: 0,
@@ -78,6 +100,8 @@ const LOST: RunResult = {
   unlocked: [],
   opened: null,
   finale: false,
+  daily: false,
+  medals: 3,
 };
 const LINES = ['kills', 'hull', 'aim', 'chain', 'lives'].map((id) => ({
   id,
@@ -100,12 +124,13 @@ const ECLIPSE: Partial<HudState> = {
   ...ON,
   film: true,
   bossEntrance: true,
-  boss: { id: 'eclipse', ...BOSS_CARDS.eclipse, phase: 1, phases: 4 },
+  boss: { id: 'eclipse', ...BOSS_CARDS.eclipse, answer: 'Test.', phase: 1, phases: 4 },
 };
 /** The gates: first all three, then one of them is taken. */
 const GATES: Partial<HudState> = {
   ...ON,
   warning: false,
+  lesson: { id: 'gates', still: true, done: false, late: false },
   offer: {
     key: -1,
     cards: [
@@ -123,7 +148,10 @@ const TAKEN: Partial<HudState> = {
   level: 6,
   offer: { ...GATES.offer!, taken: 1 },
 };
-const HARROW: Partial<HudState> = { ...ON, boss: { id: 'harrow', ...BOSS_CARDS.harrow, phase: 1, phases: 3 } };
+const HARROW: Partial<HudState> = {
+  ...ON,
+  boss: { id: 'harrow', ...BOSS_CARDS.harrow, answer: '', phase: 1, phases: 3 },
+};
 
 /** Several screens on top of each other. They all let some light through, so the browser has to draw every one. */
 const FIRST = (
@@ -146,13 +174,14 @@ const SECOND = (
 /** Somebody who has cleared the first level. */
 const ON_THE_WAY: Profile = {
   ...newProfile(),
-  sectors: { rime: { cleared: true, rank: 'A', score: 1, time: 1, difficulty: 'pilot' } },
+  sectors: { rime: { cleared: true, rank: 'A', score: 1, time: 1, difficulty: 'medium' } },
 };
 const THIRD = (
   <>
     <Hangar />
-    <ResultPage r={{ ...LOST, bossLeft: null }} />
+    <ResultPage r={{ ...LOST, wave: 4, bossLeft: null, checkpoint: 2, easier: null, reserve: 0 }} />
     <Credits />
+    <LetterPage sector="cinder" />
   </>
 );
 const FOURTH = (
@@ -185,6 +214,11 @@ const SCENES: readonly Scene[] = [
   { hud: OFF },
   { hud: ON },
   { hud: ON, still: true },
+  { hud: FIRST_LESSON },
+  { hud: LATE_LESSON, still: true },
+  { hud: SMALL_LESSON },
+  { hud: MEETING },
+  { hud: MEETING, still: true },
   { hud: GATES },
   { hud: GATES, still: true },
   { hud: TAKEN },

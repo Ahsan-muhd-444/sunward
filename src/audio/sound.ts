@@ -264,6 +264,25 @@ export class Sound {
         case 'reflex':
           player.play('reflex');
           break;
+        case 'lifeline':
+          player.play('rebirth');
+          player.duck(0.25, 1.6);
+          break;
+        case 'meet':
+          player.play('meet');
+          player.duck(0.5, 1.4);
+          break;
+        case 'lesson':
+          this.bell('chime', 2, 0.8);
+          break;
+        case 'lessonDone':
+          // Not for somebody who has let the time run out.
+          if (e.alone) this.rise(3, 0);
+          break;
+        case 'checkpoint':
+          player.play('wave');
+          this.rise(4, 0);
+          break;
         case 'overdrive':
           player.play(e.on ? 'overdriveOn' : 'overdriveOff');
           break;

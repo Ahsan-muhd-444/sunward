@@ -211,6 +211,10 @@ export const ROCKS: readonly RockDef[] = [
   { r: 4, hp: 300, score: 260, contact: 135, salvage: 4, pieces: { size: 2, count: 2 } },
 ];
 
+/**
+ * Three modes with the same story and the same ending. They differ in how much one has to do at the same time and how
+ * well, never in whether an attack can be seen coming.
+ */
 export interface DifficultyDef {
   id: DifficultyId;
   name: string;
@@ -218,66 +222,104 @@ export interface DifficultyDef {
   hp: number;
   damage: number;
   shotSpeed: number;
+  /** How often the enemy attacks. */
   fireRate: number;
   rocks: number;
+  /** Size of the groups. */
+  crowd: number;
+  /** So many ships may attack at the same time in the first sector. The others have to wait for their turn. */
+  attackers: number;
+  /** How much of what makes the later sectors harder counts in this mode. */
+  climb: number;
+  /** How long a warning stays before the attack comes. */
+  warn: number;
+  /** A shot is on its way for at least so many seconds. Nobody fires from closer than that. */
+  flight: number;
+  /** Seconds in which nothing can hurt the ship after a hit. */
+  mercy: number;
+  /** Enemies learn their bigger volleys this many sectors earlier. */
+  early: number;
+  /** So often in one flight a Nova that is still on board saves the ship when it would be lost. */
+  lifelines: number;
+  /** Where a lost flight goes on: 1 to 3 is after a gate, 4 right before the boss. */
+  saves: readonly number[];
+  /** Every lost try sends one more ship along, up to this many. */
+  reserves: number;
   drops: number;
   score: number;
   salvage: number;
 }
 
 export const DIFFICULTIES: Record<DifficultyId, DifficultyDef> = {
-  cadet: {
-    id: 'cadet',
-    name: 'Cadet',
-    text: 'Fewer shots, softer hits. For your first flight.',
+  easy: {
+    id: 'easy',
+    name: 'Easy',
+    text: 'Fewer attackers, longer warnings, softer hits.',
     hp: 0.8,
-    damage: 0.6,
-    shotSpeed: 0.84,
+    damage: 0.75,
+    shotSpeed: 0.76,
     fireRate: 0.72,
-    rocks: 0.8,
-    drops: 1.35,
-    score: 0.8,
+    rocks: 0.65,
+    crowd: 0.7,
+    attackers: 2,
+    climb: 0.95,
+    early: -2,
+    warn: 1.4,
+    flight: 1.3,
+    mercy: 2.2,
+    lifelines: Infinity,
+    saves: [1, 2, 3, 4],
+    reserves: 3,
+    drops: 1.4,
+    score: 0.7,
     salvage: 0.9,
   },
-  pilot: {
-    id: 'pilot',
-    name: 'Pilot',
-    text: 'The way the game is meant to be played.',
+  medium: {
+    id: 'medium',
+    name: 'Medium',
+    text: 'Starts friendly. The last levels will beat you a few times.',
     hp: 1,
     damage: 1,
     shotSpeed: 1,
     fireRate: 1,
     rocks: 1,
+    crowd: 1,
+    attackers: 3,
+    climb: 1,
+    early: 0,
+    warn: 1,
+    flight: 1,
+    mercy: 1.6,
+    lifelines: 1,
+    saves: [2, 4],
+    reserves: 3,
     drops: 1,
     score: 1,
     salvage: 1,
   },
-  ace: {
-    id: 'ace',
-    name: 'Ace',
-    text: 'Faster shots and tougher ships. You need the dash.',
+  hard: {
+    id: 'hard',
+    name: 'Hard',
+    text: 'Fast and crowded, and no Nova saves you here.',
     hp: 1.15,
-    damage: 1.42,
-    shotSpeed: 1.1,
-    fireRate: 1.1,
-    rocks: 1.1,
-    drops: 0.9,
-    score: 1.4,
-    salvage: 1.25,
-  },
-  eclipse: {
-    id: 'eclipse',
-    name: 'Eclipse',
-    text: 'No mercy. Opens when the sun is free.',
-    hp: 1.3,
-    damage: 1.75,
-    shotSpeed: 1.2,
-    fireRate: 1.3,
-    rocks: 1.3,
-    drops: 0.8,
-    score: 2,
-    salvage: 1.6,
+    damage: 1.28,
+    shotSpeed: 1.15,
+    fireRate: 1.25,
+    rocks: 1.25,
+    crowd: 1.3,
+    attackers: 6,
+    climb: 0.8,
+    early: 1,
+    warn: 0.8,
+    flight: 0.7,
+    mercy: 1,
+    lifelines: 0,
+    saves: [4],
+    reserves: 0,
+    drops: 0.85,
+    score: 1.6,
+    salvage: 1.3,
   },
 };
 
-export const DIFFICULTY_ORDER: readonly DifficultyId[] = ['cadet', 'pilot', 'ace', 'eclipse'];
+export const DIFFICULTY_ORDER: readonly DifficultyId[] = ['easy', 'medium', 'hard'];

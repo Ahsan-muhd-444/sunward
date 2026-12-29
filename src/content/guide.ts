@@ -1,25 +1,8 @@
-import type { EnemyId, PickupId } from '@/sim/types';
+import type { PickupId } from '@/sim/types';
 import type { IconId } from './icons';
 import type { PowerFamily } from './powers';
 
-/** Short advice for the "How to fly" page. */
-export const ENEMY_TIPS: Record<EnemyId, string> = {
-  mite: 'Weak alone, so it never comes alone.',
-  dart: 'Glows, then rushes at you. Step aside.',
-  hornet: 'Keeps its distance and aims.',
-  weaver: 'Fires in fans. Fly through the gaps.',
-  sower: 'Drops mines behind it. Get it early.',
-  needle: 'First a thin red line, then the beam.',
-  bulwark: 'Shielded. Missiles or a Nova crack it.',
-  brood: 'Carries Mites. Take it down first.',
-  hound: 'Its shots follow you. Never stop moving.',
-  lash: 'Two ships, one beam. Shoot one of them.',
-  prism: 'Three beams that turn. Fly ahead of them.',
-  hydra: 'Break it and three Darts come out.',
-  pod: 'Shoot it before it opens.',
-  mine: 'Goes off when you come close.',
-};
-
+/** Short advice for the "How to fly" page. What each enemy does stands in threats.ts. */
 export const PICKUP_TIPS: readonly { id: PickupId; icon: IconId; name: string; text: string }[] = [
   { id: 'power', icon: 'power', name: 'Power', text: 'Raises your weapon by one level, up to 5.' },
   { id: 'weapon', icon: 'pulse', name: 'Weapon', text: 'The weapon inside keeps changing. Your level stays.' },
@@ -49,8 +32,10 @@ export const GATE_TIPS: readonly string[] = [
 ];
 
 export const FLIGHT_TIPS: readonly string[] = [
-  'Nothing can hit you during a dash.',
-  'Shots that just miss you charge Overdrive.',
+  'Nothing can hit you during a dash. Every shot you dash through charges Overdrive.',
+  'Shots that just miss you charge it too. While it runs, all points count double.',
+  'A Nova turns shots into salvage. One on board also saves the ship from the last hit: always on Easy, once per flight on Medium.',
+  'The shield comes back when nothing hits you for a few seconds. The hull does not.',
   'Keep destroying things to hold your multiplier. A hit on the hull lowers it.',
-  'The shield comes back when you are not hit for a few seconds.',
+  'The game saves your flight at some of the gates and in front of the boss. If you lose, you can go on from there.',
 ];

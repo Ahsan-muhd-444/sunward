@@ -1,5 +1,7 @@
 /** Shared by the tools that take pictures: opens the game and lets the autopilot fly to an interesting place. */
 import type { Browser, Page } from 'playwright';
+import { LESSON_ORDER } from '../src/content/lessons.ts';
+import { THREAT_ORDER } from '../src/content/threats.ts';
 
 export interface GameWindow {
   width: number;
@@ -17,11 +19,14 @@ const cleared = (rank: string, score: number, time: number) => ({
   rank,
   score,
   time,
-  difficulty: 'pilot',
+  difficulty: 'medium',
 });
+/** Nobody has to be introduced any more, and nothing is taught. For pictures and measurements. */
+export const seasoned = { learned: LESSON_ORDER, met: THREAT_ORDER };
+
 /** The save of somebody who has won seven sectors and bought a few things. The plane has the powers of these sectors. */
 export const veteran = {
-  lesson: true,
+  ...seasoned,
   totals: { runs: 9 },
   salvage: 1240,
   owned: ['kestrel', 'mistral', 'bastion'],

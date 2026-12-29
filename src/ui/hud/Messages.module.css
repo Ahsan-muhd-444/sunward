@@ -62,6 +62,13 @@
   }
 }
 
+/* In a small window the name card of somebody new needs this place. */
+@container (width <= 84rem) or (height <= 45.3rem) {
+  .notes[data-later] {
+    visibility: hidden;
+  }
+}
+
 /* In a small window a new achievement needs the place above the newest one. */
 @container (width <= 84rem) or (height <= 45.3rem) {
   .notes[data-few] li:nth-last-child(n + 2) {
@@ -242,9 +249,14 @@
   animation-delay: 0.8s;
 }
 
-.entrance .wipe:last-child,
-.entrance .wipe:last-child > div {
+.entrance .wipe:nth-child(2),
+.entrance .wipe:nth-child(2) > div {
   animation-delay: 1.05s;
+}
+
+.entrance .wipe:nth-child(3),
+.entrance .wipe:nth-child(3) > div {
+  animation-delay: 1.5s;
 }
 
 @keyframes leave {
@@ -269,10 +281,17 @@
   color: transparent;
 }
 
-.entrance span {
+.entrance span,
+.entrance em {
   padding-left: 0.2em;
   font-size: 1.7em;
   text-shadow: 0 0 0.6em var(--ink-0);
+}
+
+/* The way to beat it, in the colour of everything that helps. */
+.entrance em {
+  font-style: normal;
+  color: var(--mint);
 }
 
 .warning {
@@ -338,22 +357,32 @@
   position: absolute;
   left: 50%;
   bottom: 2.4%;
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  align-items: center;
-  align-content: flex-start;
+  display: grid;
+  justify-items: center;
   gap: 0.35em;
   width: max-content;
-  /* Between the gauges. A key with a long name may need a second line, and that goes below the first one. */
+  /* Between the gauges. */
   max-width: calc(100cqw - 23 * var(--em));
-  height: 1.5em;
   font-size: 1.5em;
-  white-space: nowrap;
+  text-align: center;
   text-shadow: 0 0 0.5em var(--ink-0);
   transform: translateX(-50%);
   transition: opacity 0.25s;
   animation: hint 0.4s var(--out);
+}
+
+.hint p {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 0.2em 0.35em;
+  line-height: 1.3;
+}
+
+/* What it is good for. */
+.hint p + p {
+  font-size: 0.76em;
 }
 
 /* The ship is behind it, see useStepBack.ts. Weak, so that a hint that is done still disappears. */
@@ -362,11 +391,11 @@
 }
 
 /* Moons and wingmen fly past down here, and they are as bright as the letters. So the words get a dark plate. */
-.hint > span {
+.hint span {
   position: relative;
 }
 
-.hint > span::before {
+.hint span::before {
   content: '';
   position: absolute;
   inset: 0;
@@ -377,7 +406,7 @@
   transition: opacity 0.25s;
 }
 
-.hint[data-back] > span::before {
+.hint[data-back] span::before {
   opacity: 0;
 }
 
@@ -435,5 +464,22 @@
 @container (width <= 64em) and (6/5 <= aspect-ratio < 3/2) {
   .hint {
     bottom: calc(18cqh - 1.5em);
+  }
+}
+
+/* Two lines do not fit below the ship there. They stand where the other lessons are. */
+@container ((width <= 64em) and (aspect-ratio < 3/2)) or (height <= 45.3rem) {
+  .hint[data-tell] {
+    top: 19%;
+    bottom: auto;
+    max-width: 82cqw;
+  }
+}
+
+@container (height <= 30.8em) {
+  .hint[data-tell] {
+    top: 17%;
+    max-width: 52cqw;
+    font-size: 1.25em;
   }
 }

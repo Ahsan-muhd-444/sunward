@@ -2,7 +2,7 @@ import { Vector3, type PerspectiveCamera } from 'three';
 import { clamp } from '@/core/math';
 import type { Pool } from '@/core/pool';
 import { GATE_LEAN, GATE_R, GATE_X } from '@/sim/gates';
-import type { Beam, BossPart, Mover } from '@/sim/types';
+import type { Beam, BossPart, Mover, ThreatId } from '@/sim/types';
 import type { World } from '@/sim/world';
 
 /** From the middle to the wing tips of the widest ship and to the end of its engines, in units of the world. */
@@ -180,4 +180,111 @@ export const placeCards = (
     spot.left = x + (i - 1) * step - card.width / 2;
     spot.top = Math.max(room.top, y);
   });
+};
+
+/** A thing in the window: its middle and its radius, in pixels. */
+export interface Mark {
+  x: number;
+  y: number;
+  r: number;
+}
+
+const thing = { x: 0, y: 0, z: 0, r: 0 };
+
+/** Finds the enemy with this id, or else the closest rock, shot or beam of a kind, and writes it into `thing`. */
+const findThing = (w: World, id: ThreatId, who: number): boolean => {
+  let best = Infinity;
+  const { player: p } = w;
+  const take = (x: number, y: number, z: number, r: number): void => {
+    const d = Math.hypot(x - p.x, z - p.z);
+    if (d >= best) return;
+    best = d;
+    thing.x = x;
+    thing.y = y;
+    thing.z = z;
+    thing.r = r;
+  };
+  if (who > 0) w.enemies.forEach((e) => e.id === who && take(e.x, e.y, e.z, e.r));
+  else {
+    for (const pool of [w.rocks, w.hostile]) pool.forEach((it) => it.by === id && take(it.x, it.y, it.z, it.r));
+    w.beams.forEach((b) => {
+      if (b.by !== id) return;
+      const dx = -Math.sin(b.heading);
+      const dz = -Math.cos(b.heading);
+      const along = clamp((p.x - b.x) * dx + (p.z - b.z) * dz, 0, b.len);
+      take(b.x + dx * along, 0, b.z + dz * along, Math.max(1, b.width / 2));
+    });
+  }
+  return best < Infinity;
+};
+
+/** Finds in the window who a name card is about. False if there is nobody to point at. */
+export const findThreat = (
+  mark: Mark,
+  w: World,
+  { id, who }: { id: ThreatId; who: number },
+  camera: PerspectiveCamera,
+  width: number,
+  height: number,
+): boolean => {
+  if (!findThing(w, id, who)) return false;
+  const { x, y, z, r } = thing;
+  point.set(x, y, z).project(camera);
+  if (point.z > 1) return false;
+  const middle = point.x;
+  mark.x = ((middle + 1) / 2) * width;
+  mark.y = ((1 - point.y) / 2) * height;
+  // The ring is as wide as the thing itself, with some air around it, and never too small to see.
+  mark.r = Math.max(height * 0.022, (Math.abs(point.set(x + r, y, z).project(camera).x - middle) / 2) * width * 1.5);
+  return true;
+};
+
+const note: Box = { left: 0, top: 0, right: 0, bottom: 0 };
+const target: Box = { left: 0, top: 0, right: 0, bottom: 0 };
+
+/**
+ * Puts a card next to a mark, on the side that has more room, or below or above it in a narrow window. It never covers
+ * the mark, and it keeps off everything in `taken`, like the ship, as long as there is a place for that.
+ */
+export const placeNote = (
+  spot: { left: number; top: number },
+  mark: Mark,
+  card: { width: number; height: number },
+  gap: number,
+  room: Box,
+  taken: readonly Box[],
+): void => {
+  const { width, height } = card;
+  const air = mark.r + gap / 2;
+  target.left = mark.x - air;
+  target.right = mark.x + air;
+  target.top = mark.y - air;
+  target.bottom = mark.y + air;
+  const away = mark.r + gap * 2.5;
+  const sides = [mark.x + away, mark.x - away - width];
+  if (room.right - mark.x <= mark.x - room.left) sides.reverse();
+  const heights = [mark.y - height / 2, mark.y + away, mark.y - away - height, room.top, room.bottom - height];
+  for (const b of taken) {
+    heights.push(b.top - gap - height, b.bottom + gap);
+    sides.push(b.right + gap, b.left - gap - width);
+  }
+  // In a window without any room it stands where it is at least inside.
+  spot.left = clamp(sides[0]!, room.left, room.right - width);
+  spot.top = clamp(heights[0]!, room.top, room.bottom - height);
+  let best = Infinity;
+  for (const y of heights)
+    for (const x of sides) {
+      note.left = clamp(x, room.left, room.right - width);
+      note.top = clamp(y, room.top, room.bottom - height);
+      note.right = note.left + width;
+      note.bottom = note.top + height;
+      if (covers(note, target)) continue;
+      let hidden = 0;
+      for (const b of taken) if (covers(note, b)) hidden++;
+      if (hidden >= best) continue;
+      best = hidden;
+      spot.left = note.left;
+      spot.top = note.top;
+      if (best === 0) return;
+    }
 };

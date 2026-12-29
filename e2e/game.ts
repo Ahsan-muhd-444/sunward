@@ -180,6 +180,8 @@ export class Game {
         w.step(bot.think(w));
         if (i % 64 === 0) w.drainEvents();
       }
+      // Nobody has listened on the way, so the last checkpoint is written down here.
+      if (w.checkpoint) window.sunward.session!['hooks'].saved(w.checkpoint);
     });
   }
 
@@ -224,11 +226,10 @@ export const HALFWAY: Partial<Profile> = {
   owned: ['kestrel', 'mistral'],
   upgrades: { hull: 2, shield: 3, damage: 2, thrusters: 2 },
   sectors: {
-    rime: { cleared: true, rank: 'A', score: 150_000, time: 170, difficulty: 'pilot' },
-    tempest: { cleared: true, rank: 'B', score: 171_000, time: 177, difficulty: 'pilot' },
+    rime: { cleared: true, rank: 'A', score: 150_000, time: 170, difficulty: 'medium' },
+    tempest: { cleared: true, rank: 'B', score: 171_000, time: 177, difficulty: 'medium' },
   },
   totals: { runs: 6, kills: 612, mines: 24, rocks: 211, bosses: 2, deaths: 9, grazes: 102, salvage: 3240, time: 2420 },
-  lesson: true,
 };
 
 /** One sector left until the sun is free. */
@@ -237,8 +238,8 @@ export const NEARLY_DONE: Partial<Profile> = {
   upgrades: { hull: 5, shield: 5, damage: 5, thrusters: 4 },
   sectors: {
     ...HALFWAY.sectors,
-    foundry: { cleared: true, rank: 'B', score: 192_000, time: 184, difficulty: 'pilot' },
-    cinder: { cleared: true, rank: 'A', score: 213_000, time: 191, difficulty: 'pilot' },
+    foundry: { cleared: true, rank: 'B', score: 192_000, time: 184, difficulty: 'medium' },
+    cinder: { cleared: true, rank: 'A', score: 213_000, time: 191, difficulty: 'medium' },
   },
 };
 
@@ -248,10 +249,10 @@ export const AT_THE_HOLE: Partial<Profile> = {
   finished: true,
   sectors: {
     ...NEARLY_DONE.sectors,
-    corona: { cleared: true, rank: 'S', score: 288_000, time: 224, difficulty: 'pilot' },
-    wake: { cleared: true, rank: 'B', score: 301_000, time: 251, difficulty: 'pilot' },
-    beacon: { cleared: true, rank: 'C', score: 322_000, time: 262, difficulty: 'pilot' },
-    nest: { cleared: true, rank: 'A', score: 407_000, time: 271, difficulty: 'pilot' },
-    glass: { cleared: true, rank: 'B', score: 448_000, time: 284, difficulty: 'pilot' },
+    corona: { cleared: true, rank: 'S', score: 288_000, time: 224, difficulty: 'medium' },
+    wake: { cleared: true, rank: 'B', score: 301_000, time: 251, difficulty: 'medium' },
+    beacon: { cleared: true, rank: 'C', score: 322_000, time: 262, difficulty: 'medium' },
+    nest: { cleared: true, rank: 'A', score: 407_000, time: 271, difficulty: 'medium' },
+    glass: { cleared: true, rank: 'B', score: 448_000, time: 284, difficulty: 'medium' },
   },
 };

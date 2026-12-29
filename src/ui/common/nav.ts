@@ -93,6 +93,9 @@ export const connectNavigation = (): (() => void) => {
     } else if (e.key === 'Escape') {
       e.preventDefault();
       if (!e.repeat) app.back();
+    } else if (e.repeat && (e.key === ' ' || e.key === 'Enter')) {
+      // Whoever still holds the fire key when a flight ends does not want to press the button that comes up.
+      e.preventDefault();
     }
   };
   addEventListener('keydown', onKey);

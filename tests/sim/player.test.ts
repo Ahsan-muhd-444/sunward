@@ -13,6 +13,8 @@ const names = (events: SimEvent[]): string[] => events.map((e) => e.t);
 
 /** Hits the ship as soon as it can be hurt again. */
 const hurt = (w: World, amount: number): void => {
+  // No Nova on board, it would save the ship. See fair.test.ts.
+  w.player.nova = 0;
   w.player.invuln = 0;
   damagePlayer(w, amount, 0, 1);
 };
@@ -144,14 +146,6 @@ describe('shield and hull', () => {
     expect(names(w.drainEvents())).toEqual(expect.arrayContaining(['shieldHit', 'shieldDown', 'hullHit']));
   });
 
-  it('one mistake is one hit', () => {
-    const w = emptyRun();
-    damagePlayer(w, 5, 0, 1);
-    expect(damagePlayer(w, 5, 0, 1)).toBe(false);
-    steps(w, 0.6);
-    expect(damagePlayer(w, 5, 0, 1)).toBe(true);
-  });
-
   it('the shield comes back after a while, the hull does not', () => {
     const w = emptyRun();
     w.player.shield = 5;
@@ -166,14 +160,14 @@ describe('shield and hull', () => {
   });
 
   it('difficulty changes how much a hit hurts', () => {
-    const loss = (['cadet', 'pilot', 'ace', 'eclipse'] as const).map((difficulty) => {
+    const loss = (['easy', 'medium', 'hard'] as const).map((difficulty) => {
       const w = emptyRun({ difficulty });
       hurt(w, 20);
       return w.player.stats.shield - w.player.shield;
     });
     expect(loss).toEqual([...loss].sort((a, b) => a - b));
     expect(loss[0]).toBeLessThan(20);
-    expect(loss[3]).toBeGreaterThan(30);
+    expect(loss[2]).toBeGreaterThan(25);
   });
 });
 

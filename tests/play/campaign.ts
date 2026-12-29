@@ -16,33 +16,32 @@ const NEW_RULE: Partial<Record<SectorId, Rule>> = {
 };
 
 /**
- * How many ships an average player loses on the way through each sector, boss included, with the plane of that time.
- * The first number is the least, the second one the most. This is the staircase of the whole game.
+ * How many ships an average player loses on the way through each sector on Medium, boss included, with the plane of
+ * that time. The first number is the least, the second one the most. This is the staircase of the whole game: the
+ * first levels let everybody through, and the last one costs more than the three ships one starts with.
  */
 export const TOLL: Record<SectorId, readonly [least: number, most: number]> = {
-  rime: [2.2, 4.8],
-  tempest: [3.2, 6.4],
-  foundry: [4, 7.8],
-  cinder: [4.8, 9],
-  corona: [5.4, 10],
-  wake: [6, 11.2],
-  beacon: [6.6, 12.2],
-  nest: [7.4, 13.4],
-  glass: [9, 16.4],
-  horizon: [10.4, 18.8],
+  rime: [0, 1],
+  tempest: [0.1, 1.7],
+  foundry: [0.2, 1.8],
+  cinder: [0.7, 2.6],
+  corona: [0.8, 2.8],
+  wake: [1, 3.2],
+  beacon: [1.1, 3.4],
+  nest: [1.3, 3.8],
+  glass: [2, 4.8],
+  horizon: [3.2, 7],
 };
 const FLIGHTS = 6;
 
-const shipsLost = (sector: SectorId, pilot: PilotId): number => {
-  let lost = 0;
-  for (let seed = 1; seed <= FLIGHTS; seed++) {
-    const w = makeRun({ ...usualPlane(sector), seed, lives: 99 });
+const shipsLost = (sector: SectorId, pilot: PilotId, difficulty: DifficultyId = 'medium'): number[] =>
+  Array.from({ length: FLIGHTS }, (_, i) => {
+    const w = makeRun({ ...usualPlane(sector), seed: i + 1, lives: 99, difficulty });
     playWithBot(w, 700, PILOTS[pilot]());
-    expect(w.phase, `flight ${seed} has no end`).toBe('complete');
-    lost += w.stats.deaths;
-  }
-  return lost / FLIGHTS;
-};
+    expect(w.phase, `flight ${i + 1} has no end`).toBe('complete');
+    return w.stats.deaths;
+  });
+const mean = (list: number[]): number => list.reduce((a, b) => a + b, 0) / list.length;
 
 /**
  * The autopilot plays a whole sector. Each sector has a file of its own, so that all of them
@@ -55,20 +54,25 @@ export const campaign = (sector: SectorId): void => {
     const [least, most] = TOLL[sector];
 
     it(`costs an average player between ${least} and ${most} ships`, () => {
-      const lost = shipsLost(sector, 'average');
+      const lost = mean(shipsLost(sector, 'average'));
       expect(lost).toBeGreaterThanOrEqual(least);
       expect(lost).toBeLessThanOrEqual(most);
     });
 
     it('can be learned: who has practised loses only a few', () => {
-      expect(shipsLost(sector, 'expert')).toBeLessThan(0.4 + least * 0.4);
+      expect(mean(shipsLost(sector, 'expert'))).toBeLessThan(0.5 + least * 0.4);
+    });
+
+    // Three ships to spare. This beginner reacts late and never touches the dash, a Nova or the Overdrive.
+    it('lets a beginner through on Easy, every single time', () => {
+      for (const lost of shipsLost(sector, 'beginner', 'easy')) expect(lost).toBeLessThanOrEqual(3);
     });
   });
 
   describe.each([
-    { difficulty: 'cadet' as DifficultyId, seed: 11 },
-    { difficulty: 'pilot' as DifficultyId, seed: 12 },
-    { difficulty: 'eclipse' as DifficultyId, seed: 13 },
+    { difficulty: 'easy' as DifficultyId, seed: 11 },
+    { difficulty: 'medium' as DifficultyId, seed: 12 },
+    { difficulty: 'hard' as DifficultyId, seed: 13 },
   ])(`${def.name}, $difficulty`, ({ difficulty, seed }) => {
     let n = 0;
     let found: string | null = null;
@@ -90,8 +94,8 @@ export const campaign = (sector: SectorId): void => {
       expect(r.world.phase).toBe('complete');
       expect(times('sectorClear')).toBe(1);
       expect(times('gameOver')).toBe(0);
-      // Even the hardest setting has to be possible for somebody who never makes a mistake.
-      expect(r.world.stats.deaths).toBeLessThan(difficulty === 'eclipse' ? 10 : 4);
+      // Even Hard has to be possible for somebody who never makes a mistake.
+      expect(r.world.stats.deaths).toBeLessThan(difficulty === 'hard' ? 6 : 3);
     });
 
     it('takes as long as a coffee, not as a meal', () => {

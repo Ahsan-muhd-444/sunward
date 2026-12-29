@@ -217,9 +217,19 @@ describe('sounds', () => {
     ['the mirror', { t: 'mirror', x: 0, z: 0, r: 5 }],
     ['the second heart', { t: 'rebirth', x: 0, z: 0 }],
     ['the reflex', { t: 'reflex' }],
+    ['somebody new', { t: 'meet', id: 'hornet' }],
+    ['a new lesson', { t: 'lesson', id: 'dash' }],
+    ['a lesson that is done', { t: 'lessonDone', id: 'dash', alone: true }],
+    ['a checkpoint', { t: 'checkpoint', stage: 2 }],
+    ['the Nova that saves the ship', { t: 'lifeline', x: 0, z: 0, left: 1 }],
   ])('one hears %s', (_name, e) => {
     s.setScene('flight', 'rime');
     expect(heard(e).length).toBeGreaterThan(0);
+  });
+
+  it('a lesson that nobody solved ends without applause', () => {
+    s.setScene('flight', 'rime');
+    expect(heard({ t: 'lessonDone', id: 'dash', alone: false })).toEqual([]);
   });
 
   it('the walls of glass are heard when they come up, and every shot that comes back from them', () => {

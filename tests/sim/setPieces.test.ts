@@ -19,7 +19,7 @@ const play = (script: (d: Director) => Script, o: RunOptions = {}): World => {
 };
 const hurt = (events: readonly SimEvent[]): boolean =>
   events.some((e) => e.t === 'shieldHit' || e.t === 'hullHit' || e.t === 'playerDeath');
-const DIFFICULTIES: DifficultyId[] = ['cadet', 'pilot', 'ace', 'eclipse'];
+const DIFFICULTIES: DifficultyId[] = ['easy', 'medium', 'hard'];
 
 describe('walls of rock', () => {
   it.each(
@@ -85,7 +85,7 @@ describe('mines on a string', () => {
     w.player.invuln = 1;
     return w;
   };
-  const rise = (script: (d: Director) => Script, difficulty: DifficultyId = 'pilot'): World => {
+  const rise = (script: (d: Director) => Script, difficulty: DifficultyId = 'medium'): World => {
     const w = play(script, { difficulty });
     w.player.z = w.player.pz = 6;
     steps(w, 3, () => (still(w), idleInput()));
@@ -203,7 +203,7 @@ describe('barrages', () => {
 
   it('leave enough time to get from any place to the next lane', () => {
     // The slowest ship, starting on a line, without a dash.
-    const w = play((d) => d.barrage(COLUMNS), { ship: 'bastion', difficulty: 'eclipse' });
+    const w = play((d) => d.barrage(COLUMNS), { ship: 'bastion', difficulty: 'hard' });
     w.player.x = w.player.px = 6;
     const events = steps(w, 3, (world) => ({ ...idleInput(), moveX: world.player.x < 9.6 ? 1 : 0 }));
     expect(hurt(events)).toBe(false);
@@ -216,7 +216,7 @@ const towards = (w: World, x: number): ReturnType<typeof idleInput> => {
   return { ...idleInput(), moveX: Math.abs(d) < 0.3 ? 0 : Math.sign(d) };
 };
 /** The worst case: the slowest ship in the hottest sector on the highest difficulty. */
-const WORST: RunOptions = { ship: 'bastion', difficulty: 'eclipse', sector: SECTOR_ORDER.at(-1)! };
+const WORST: RunOptions = { ship: 'bastion', difficulty: 'hard', sector: SECTOR_ORDER.at(-1)! };
 
 describe('comets', () => {
   it('a thin line shows each one before it comes, and the line itself never burns', () => {
@@ -237,7 +237,7 @@ describe('comets', () => {
     for (const difficulty of DIFFICULTIES) {
       const w = play((d) => d.comets(1), { difficulty });
       expect(hurt(steps(w, 1)), difficulty).toBe(false);
-      expect(hurt(steps(w, 2)), difficulty).toBe(true);
+      expect(hurt(steps(w, 3)), difficulty).toBe(true);
     }
   });
 
@@ -250,6 +250,24 @@ describe('comets', () => {
 });
 
 describe('cross traffic', () => {
+  it('never flies into the picture right next to the ship', () => {
+    for (const x of [-16, 16]) {
+      const w = play((d) => d.traffic(6, 3));
+      const seen = new Set<number>();
+      for (let t = 0; t < 7; t += 0.1) {
+        steps(w, 0.1, () => {
+          Object.assign(w.player, { x, invuln: 1 });
+          return idleInput();
+        });
+        w.rocks.forEach((r) => {
+          if (r.by === 'traffic' && !seen.has(r.id)) expect(Math.sign(r.vx)).toBe(Math.sign(x));
+          seen.add(r.id);
+        });
+      }
+      expect(seen.size).toBeGreaterThan(5);
+    }
+  });
+
   it('comes from both sides', () => {
     const w = play((d) => d.traffic(6, 3));
     const sides = new Set<number>();
@@ -282,7 +300,7 @@ describe('bolts', () => {
   });
 
   it.each(SHIP_ORDER)('a %s that watches the lines and keeps moving gets away from nearly all of them', (ship) => {
-    for (const difficulty of ['pilot', 'eclipse'] as const) {
+    for (const difficulty of ['medium', 'hard'] as const) {
       let hits = 0;
       let bolts = 0;
       for (let x = -16; x <= 16; x += 2) {
@@ -393,7 +411,7 @@ describe('rocks that fall upwards', () => {
     const w = play((d) => d.fallers(6));
     const seen = new Map<number, number>();
     let lines = 0;
-    steps(w, 9, (x) => {
+    steps(w, 11, (x) => {
       x.player.invuln = 1;
       x.player.x = Math.sin(x.time) * 9;
       lines = Math.max(lines, x.beams.count);

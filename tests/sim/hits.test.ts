@@ -13,12 +13,14 @@ import { emptyRun, steps, usualPlane, type RunOptions } from '../helpers';
  */
 const hitsUntilLost = (hit: (w: World) => void, o: RunOptions = {}): number => {
   const w = emptyRun(o);
+  // Without the Nova that would save it.
+  w.player.nova = 0;
   let hits = 0;
-  while (w.player.alive && hits < 40) {
+  while (w.stats.deaths === 0 && hits < 40) {
     hit(w);
     hits++;
     // Longer than the moment in which the ship is safe, and shorter than the shield needs to recharge.
-    steps(w, 0.6);
+    steps(w, w.difficulty.mercy + 0.1);
   }
   return hits;
 };
@@ -52,7 +54,7 @@ const byShot =
   (w: World): void =>
     void damagePlayer(w, fireOf(kind), 0, 1);
 
-describe('a new Kestrel on Pilot is lost after', () => {
+describe('a new Kestrel on Medium is lost after', () => {
   it.each([
     [4, 'small', 0],
     [3, 'medium', 1],
@@ -75,17 +77,17 @@ describe('a new Kestrel on Pilot is lost after', () => {
 });
 
 describe('the difficulty decides how much a ship forgives', () => {
-  it('and every step from Cadet to Eclipse forgives less', () => {
+  it('and no step from Easy to Hard forgives more than the one before', () => {
     const until = (hurt: (w: World) => void): number[] =>
-      (['cadet', 'pilot', 'ace', 'eclipse'] as const).map((difficulty) => hitsUntilLost(hurt, { difficulty }));
-    expect(until(byShot('weaver'))).toEqual([8, 5, 4, 3]);
-    expect(until(intoRock(0))).toEqual([7, 4, 3, 3]);
+      (['easy', 'medium', 'hard'] as const).map((difficulty) => hitsUntilLost(hurt, { difficulty }));
+    expect(until(byShot('weaver'))).toEqual([7, 5, 4]);
+    expect(until(intoRock(0))).toEqual([6, 4, 4]);
   });
 
   it('a later sector forgives no more than the first one, even with every upgrade on board', () => {
     const hits = SECTOR_ORDER.map((sector) => hitsUntilLost(byShot('mite'), usualPlane(sector)));
     for (const [i, n] of hits.entries()) {
-      expect(n, SECTOR_ORDER[i]).toBeLessThanOrEqual(5);
+      expect(n, SECTOR_ORDER[i]).toBeLessThanOrEqual(6);
       expect(n, SECTOR_ORDER[i]).toBeGreaterThanOrEqual(3);
     }
     expect(hits.at(-1)).toBeLessThanOrEqual(hits[0]!);
@@ -93,7 +95,7 @@ describe('the difficulty decides how much a ship forgives', () => {
 
   it('nothing takes a full ship with a single hit', () => {
     for (const ship of SHIP_ORDER)
-      expect(hitsUntilLost(intoRock(3), { ship, difficulty: 'eclipse' }), ship).toBeGreaterThan(1);
+      expect(hitsUntilLost(intoRock(3), { ship, difficulty: 'hard' }), ship).toBeGreaterThan(1);
   });
 
   it('full armour makes a ship last much longer', () => {

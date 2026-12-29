@@ -85,6 +85,14 @@ export const ENEMY_SIZE: Record<EnemyId, number> = {
 export const farSize = (z: number): number => 1 + 0.2 * clamp01((-10 - z) / 24);
 
 export const INTRO_TIME = 3.2;
+/** The same for somebody who tries again. */
+export const RETRY_TIME = 1.2;
+/** A boss that has been seen before does not take its time. */
+export const RETRY_BOSS_TIME = 2.2;
+/** Seconds in which a name card can be read. */
+export const MEETING_TIME = 2.8;
+/** From here on everybody can see an enemy. */
+export const IN_VIEW = { x: 20, y: 3, z: -48 };
 export const BOSS_INTRO_TIME = 4.6;
 export const OUTRO_TIME = 6.4;
 export const RESPAWN_TIME = 1.7;

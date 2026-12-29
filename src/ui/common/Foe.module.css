@@ -1,0 +1,19 @@
+.foe {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 4rem;
+  aspect-ratio: 1;
+}
+
+.foe img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.foe svg {
+  width: 72%;
+  height: 72%;
+  fill: #ff5a66;
+}

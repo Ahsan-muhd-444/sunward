@@ -17,12 +17,19 @@ const Pips = ({ on, of }: { on: number; of: number }) => (
 );
 
 /** Everything the plane carries, with one line for each thing about what it does. */
-export const Loadout = ({ p }: { p: Pick<Player, 'weapon' | 'level' | 'fused' | 'powers'> }) => {
+export const Loadout = ({
+  p,
+  rows = 6,
+}: {
+  p: Pick<Player, 'weapon' | 'level' | 'fused' | 'powers'>;
+  /** How many entries the menu above it has. */
+  rows?: number;
+}) => {
   const powers = ownedPowers(p);
   const golden = isGolden(p);
   const weapon = readWeapon(p.weapon, golden);
   return (
-    <section className={s.loadout} aria-label="Your plane">
+    <section className={s.loadout} style={{ '--rows': rows } as CSSProperties} aria-label="Your plane">
       <div className={s.weapon} data-golden={golden ? '' : undefined}>
         <Icon id={p.weapon} size="2.4rem" />
         <div>

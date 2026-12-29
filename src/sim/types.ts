@@ -51,7 +51,7 @@ export interface Unlocked {
   weapons: readonly WeaponId[];
 }
 export type ShipId = 'kestrel' | 'mistral' | 'bastion';
-export type DifficultyId = 'cadet' | 'pilot' | 'ace' | 'eclipse';
+export type DifficultyId = 'easy' | 'medium' | 'hard';
 export type SectorId =
   | 'rime'
   | 'tempest'
@@ -84,7 +84,8 @@ export type EnemyId =
 export type PickupId =
   'power' | 'weapon' | 'shield' | 'repair' | 'missile' | 'drone' | 'nova' | 'life' | 'star' | 'salvage';
 export type FriendlyShot = 'bolt' | 'pellet' | 'missile' | 'drone' | 'flame' | 'disc' | 'swarm' | 'slug' | 'splinter';
-export type HostileShot = 'orb' | 'needle' | 'heavy' | 'shard' | 'seeker';
+/** A veil is one link of a wall of light. */
+export type HostileShot = 'orb' | 'needle' | 'heavy' | 'shard' | 'seeker' | 'veil';
 export type RockSize = 0 | 1 | 2 | 3;
 export type GameMode = 'sector' | 'endless' | 'demo';
 
@@ -104,6 +105,8 @@ export interface Mover {
 }
 
 export interface Shot extends Mover {
+  /** Who fired it, if the enemy did. */
+  by: ThreatId;
   kind: FriendlyShot | HostileShot;
   dmg: number;
   life: number;
@@ -143,6 +146,11 @@ export interface Enemy extends Mover, Ailments {
   flash: number;
   /** 0..1 glow that warns about an attack. */
   charge: number;
+  /** Seconds until the attack comes that it glows for, and how many there were at the start. */
+  warnT: number;
+  warnMax: number;
+  /** Above 0 while it is this ship's turn to attack. */
+  turnT: number;
   path: FlightPath | null;
   dist: number;
   speed: number;
@@ -177,6 +185,7 @@ export interface Ailments {
 }
 
 export interface Rock extends Mover {
+  by: ThreatId;
   size: RockSize;
   hp: number;
   maxHp: number;
@@ -201,9 +210,12 @@ export interface Pickup extends Mover {
   value: number;
   life: number;
   pulled: boolean;
+  /** Waits where it is until somebody comes. */
+  stays: boolean;
 }
 
 export interface Beam extends Mover {
+  by: ThreatId;
   heading: number;
   pheading: number;
   len: number;
@@ -338,6 +350,8 @@ export interface Player extends Mover {
   lives: number;
   sinceHit: number;
   invuln: number;
+  /** Seconds in which a dash breaks everything it touches. */
+  dashSafe: number;
   dashT: number;
   dashCd: number;
   dashX: number;
@@ -413,12 +427,71 @@ export interface RunStats {
   bossTime: number;
 }
 
+/** One thing that the first level teaches. */
+export type LessonId = 'move' | 'fire' | 'pickup' | 'dash' | 'shield' | 'nova' | 'overdrive' | 'gates';
+
+/** Dangers that are neither a ship nor a boss. */
+export type HazardId =
+  | 'rock'
+  | 'comet'
+  | 'wall'
+  | 'veil'
+  | 'fuse'
+  | 'barrage'
+  | 'traffic'
+  | 'bolt'
+  | 'press'
+  | 'sweep'
+  | 'thread'
+  | 'beat'
+  | 'mirror'
+  | 'stream'
+  | 'faller';
+
+/** Everything that can hurt the ship. Each of them gets a name card when it comes for the first time. */
+export type ThreatId = EnemyId | BossId | HazardId | 'elite';
+
+/** Where a flight goes on after it was lost, with everything the plane had there. */
+export interface Checkpoint {
+  /** 1 to 3 is right after a gate, 4 right before the boss. */
+  stage: number;
+  weapon: WeaponId;
+  level: number;
+  missiles: number;
+  overdrive: number;
+  /** Everything chosen in the gates so far. */
+  taken: readonly Card[];
+  points: number;
+  stats: RunStats;
+  hitBy: Partial<Record<ThreatId, number>>;
+  /** Ships lost in all tries so far. */
+  deaths: number;
+}
+
+/** One rule that is different, see content/twists.ts. */
+export type TwistId = 'swarm' | 'rain' | 'feast' | 'glass' | 'slow';
+
 export interface RunConfig {
   seed: number;
   mode: GameMode;
   sector: SectorId;
   difficulty: DifficultyId;
   stats: PlayerStats;
+  /** What the first level still has to teach. Nothing, if not given. */
+  lessons?: readonly LessonId[];
+  /** Dangers that the player has met before. They need no introduction. */
+  known?: readonly ThreatId[];
+  from?: Checkpoint;
+  /** Flights lost in a row before this one. Every one of them sends one more ship, where the mode allows it. */
+  tries?: number;
+  /** What the pilot decided earlier. One ship is on its way home with two people. */
+  lent?: boolean;
+  /** Those two fly along now, one on each side. */
+  friends?: boolean;
+  /** The nest was left alone, and Mites do not shoot at the pilot any more. */
+  truce?: boolean;
+  /** The rule of the day. */
+  twist?: TwistId;
   /** Powers from earlier levels. */
   cards?: readonly Card[];
   /** What can hang in the gates. Everything, if not given. */

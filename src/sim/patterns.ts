@@ -1,14 +1,16 @@
 import { FIRE } from '@/content/enemies';
 import type { Script } from '@/core/script';
 import { clamp, TAU } from '@/core/math';
-import { warning } from './heat';
 import type { BossPart, HostileShot } from './types';
 import type { World } from './world';
 
 /** Building blocks for attacks. Bosses combine these into their own patterns. */
 
-/** A pause between two attacks. The further into the war, the shorter it gets. */
-export const rest = (w: World, seconds: number): number => warning(seconds, w.tempo);
+/** A pause or a warning between two attacks. The mode decides how long it is, and later bosses take less time. */
+export const rest = (w: World, seconds: number): number => w.warn(seconds);
+
+/** A glow has to last at least so long, or nobody sees it in time. */
+const SHORTEST_GLOW = 0.4;
 
 /**
  * Plays the attacks of a phase in a new order every round, and never the same one twice in a row.
@@ -136,7 +138,8 @@ export const towards = (from: { x: number; z: number }, x: number): number => Ma
 export const roomySide = (w: World): 1 | -1 => (Math.abs(w.player.x) < 1.5 ? w.rng.sign() : w.player.x > 0 ? -1 : 1);
 
 /** Makes a part glow for `time` seconds as a warning. */
-export function* chargeUp(parts: BossPart[], time: number): Script {
+export function* chargeUp(parts: BossPart[], seconds: number): Script {
+  const time = Math.max(SHORTEST_GLOW, seconds);
   const steps = Math.max(1, Math.round(time * 30));
   try {
     for (let i = 1; i <= steps; i++) {

@@ -43,7 +43,7 @@ function* search(w: World, b: Boss, times: number): Script {
         (function* (): Script {
           yield rest(w, 0.7);
           const from = liveLenses(b)[k % Math.max(1, liveLenses(b).length)] ?? lamp;
-          ring(w, from.x, from.z, 20, 11.5, w.rng.next(), { dmg: FIRE.light });
+          ring(w, from.x, from.z, 16, 11.5, w.rng.next(), { dmg: FIRE.light });
         })(),
       );
       yield* hunt(w, b, {
@@ -160,7 +160,7 @@ export const pharos: BossDef = {
 
   create(w, b) {
     b.r = 8;
-    addPart(w, b, 'lamp', 0, 0, 3, 8800, { state: 'armored' });
+    addPart(w, b, 'lamp', 0, 0, 3, 7900, { state: 'armored' });
     for (let i = 0; i < 3; i++) addPart(w, b, `lens${i}`, 0, 0, 1.9, 1350);
     b.vars = { look: 0, spin: 0.5, still: 0, turn: 0 };
   },

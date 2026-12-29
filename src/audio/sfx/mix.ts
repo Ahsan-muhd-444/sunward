@@ -73,6 +73,7 @@ export const MIX: Record<SfxId, Mix> = {
   ready: mix(0.32, 0.25, 0.4, 1, 0),
   achievement: mix(0.38, 0.3, 0.4, 1, 0),
   wave: mix(0.34, 0.3, 0.4, 1, 0),
+  meet: mix(0.4, 0.25, 0.5, 1, 0),
   radio: mix(0.13, 0.02, 0.3, 1, 0),
   siren: mix(0.55, 0.3, 1, 1, 0),
   bossPhase: mix(0.5, 0.35, 0.5, 1, 0),

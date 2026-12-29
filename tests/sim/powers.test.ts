@@ -185,7 +185,8 @@ describe('friends', () => {
         const a = (i * 2.4) % (Math.PI * 2);
         const { x, z } = w.player;
         w.shootHostile('orb', x + Math.sin(a) * 9, z + Math.cos(a) * 9, a, 14);
-        steps(w, 0.25);
+        // One at a time, because a hit takes the other shots around the ship with it.
+        steps(w, 0.8);
         w.player.invuln = 0;
         w.player.hull = w.player.stats.hull;
         w.player.shield = w.player.stats.shield;
@@ -200,6 +201,7 @@ describe('friends', () => {
 
   it('rockets that belong to the plane stay after a crash', () => {
     const w = plane({ rack: 1 });
+    w.player.nova = 0;
     w.player.hull = w.player.shield = 1;
     w.shootHostile('heavy', 0, 0, Math.PI, 20, FIRE.beam);
     steps(w, 5);
@@ -266,7 +268,8 @@ describe('guard', () => {
     for (let i = 0; i < 6; i++) w.shootHostile('orb', -3 + i, -3, Math.PI, 0.01);
     w.shootHostile('orb', 0, 0.2, Math.PI, 20);
     steps(w, 0.2);
-    expect(w.hostile.count).toBe(6);
+    expect(w.player.hull).toBeLessThan(w.player.stats.hull);
+    expect(w.friendly.count).toBe(0);
   });
 
   it('a dash leaves a line of fire that hurts and eats shots', () => {
@@ -300,7 +303,7 @@ describe('guard', () => {
   });
 
   const deadlyHit = (w: World): void => {
-    Object.assign(w.player, { shield: 0, hull: 5, invuln: 0 });
+    Object.assign(w.player, { shield: 0, hull: 5, invuln: 0, nova: 0 });
     w.shootHostile('heavy', w.player.x, w.player.z - 1.5, Math.PI, 30, FIRE.beam);
     steps(w, 0.2);
   };

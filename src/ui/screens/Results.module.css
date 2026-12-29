@@ -55,9 +55,31 @@
   min-height: 0;
 }
 
-.main[data-trip] .facts {
+.main[data-lost] .facts {
   flex: none;
-  width: 25rem;
+  width: 27rem;
+}
+
+/* After a loss the reason comes first, and the points are only a number. */
+.main[data-lost] .score {
+  margin-top: 1.8rem;
+  font-size: 2.2rem;
+}
+
+.main[data-lost] .score em {
+  font-size: 1.3rem;
+}
+
+.main[data-lost] .how {
+  margin-bottom: 0;
+}
+
+.main[data-lost] .salvage {
+  margin-top: 0.9rem;
+}
+
+.main[data-lost] .salvage b {
+  font-size: 1.7rem;
 }
 
 /* ------------------------------------------------------------ rank */
@@ -293,8 +315,19 @@
 }
 
 .actions > :last-child {
-  margin-left: auto;
   min-width: 18rem;
+}
+
+.actions > :last-child:not(.reserve + *) {
+  margin-left: auto;
+}
+
+.reserve {
+  flex: 1;
+  margin-right: 0.8rem;
+  text-align: right;
+  text-wrap: balance;
+  color: var(--mint);
 }
 
 /* Half of a screen, or a tablet in portrait. What does not fit goes into the next row. */
@@ -310,6 +343,41 @@
     gap: 3rem;
   }
 
+  .main[data-lost] .facts {
+    flex: 0 0 100%;
+    max-width: none;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 2.4rem;
+  }
+
+  .main[data-lost] .facts > :first-child {
+    grid-row: 1 / 4;
+  }
+
+  .main[data-lost] .score {
+    margin-top: 0;
+  }
+
+  /* The line about the spare ships gets a row of its own. */
+  .actions:has(.reserve:not(:empty)) {
+    flex-wrap: wrap;
+  }
+
+  .actions .reserve {
+    order: -1;
+    flex: 0 0 100%;
+    margin-right: 0;
+  }
+
+  .actions .reserve:empty {
+    display: none;
+  }
+
+  .main ~ .actions > :last-child {
+    margin-left: auto;
+  }
+
   .facts {
     flex: 1;
     min-width: 24rem;
@@ -319,7 +387,16 @@
 
 @container (width <= 64rem) and (height > 45.3rem) {
   .main {
-    gap: 2.4rem;
+    gap: 1.8rem 2.4rem;
+  }
+
+  .unlocks {
+    gap: 1.1rem;
+  }
+
+  .unlocks img {
+    width: 5rem;
+    height: 5rem;
   }
 
   .rank {
@@ -351,14 +428,8 @@
     gap: 1.6rem 3rem;
   }
 
-  .main[data-trip] {
-    flex-wrap: nowrap;
-    gap: 2rem;
-  }
-
-  .main[data-trip] .facts {
-    width: 19rem;
-    min-width: 0;
+  .main[data-lost] {
+    gap: 1.2rem;
   }
 
   .rank {
@@ -378,6 +449,12 @@
 
 /* A quarter of a screen has no height for a second row, but it is wide enough for three columns. */
 @container (75rem < width <= 84rem) and (45.3rem < height <= 51rem) {
+  .main[data-lost] .facts {
+    display: block;
+    flex: none;
+    width: 24rem;
+  }
+
   .main {
     flex-wrap: nowrap;
   }
@@ -438,6 +515,18 @@
   .unlocks {
     zoom: 0.7;
   }
+
+  /* The medals sit next to the points. */
+  .facts {
+    position: relative;
+  }
+
+  .facts > ul:not(.lines) {
+    position: absolute;
+    top: 0;
+    right: 0;
+    margin: 0;
+  }
 }
 
 /* The smallest phones. */
@@ -466,5 +555,11 @@
   .unlocks img {
     width: 5.6rem;
     height: 5.6rem;
+  }
+}
+
+@container (height <= 30.8rem) and (width <= 60rem) {
+  .actions .reserve {
+    visibility: hidden;
   }
 }

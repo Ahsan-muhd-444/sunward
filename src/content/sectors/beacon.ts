@@ -2,197 +2,135 @@ import type { Script } from '@/core/script';
 import type { Director } from '@/sim/director';
 import { pair, type SectorDef } from './def';
 
-/** The star is dead, but it still ticks. Everything here waits for the next tick, and so does the ship. */
-function* script(d: Director): Script {
-  const n = 10;
+const WAVES = 10;
+
+/** A star that ticks. Every tick burns, and between two ticks there is time to move. */
+function* one(d: Director): Script {
   d.radio('beacon.start');
   yield 0.6;
 
-  d.wave(1, n);
+  d.wave(1, WAVES);
   yield* d.station(
     'dart',
     [
-      [-15, -31],
-      [-9, -34],
-      [-3, -37],
-      [3, -37],
-      [9, -34],
-      [15, -31],
+      [-13, -32],
+      [-4, -36],
+      [4, -36],
+      [13, -32],
     ],
-    { gap: 0.15 },
+    { gap: 0.3 },
   );
   yield 1.6;
-  yield* d.pincer('mite', 'swoop', 12, { gap: 0.16, shooters: 5, speed: 28 });
-  yield* d.station(
-    'hornet',
-    [
-      [-12, -29],
-      [0, -34],
-      [12, -29],
-    ],
-    { elite: true },
-  );
-  yield* d.bolts(7);
+  yield* d.pincer('mite', 'swoop', 10, { gap: 0.17, shooters: 5, speed: 28 });
+  yield 1;
+  yield* d.station('hornet', pair(11, -30), { elite: true, gap: 0.5 });
   yield d.cleared(11);
 
-  yield* d.gates();
-
-  d.wave(2, n);
+  d.wave(2, WAVES);
   d.radio('beacon.beat');
   yield 1.2;
   yield* d.beat(5);
-  d.also(d.squad('mite', 'hook', 12, { gap: 0.24, shooters: 6 }));
-  yield* d.beat(5, { rush: 0.85 });
-  yield* d.station('hornet', pair(11, -30), { elite: true });
-  d.also(d.station('needle', pair(6, -42), { gap: 0.5 }));
-  yield* d.beat(8, { rush: 0.75 });
-  yield d.cleared(10);
+  yield 0.6;
+  d.also(d.squad('mite', 'hook', 9, { gap: 0.3, shooters: 5 }));
+  yield* d.beat(7, { rush: 0.85 });
+  yield d.cleared(8);
+}
 
-  d.wave(3, n);
+/** Three beams that turn. Then the needles, and the tick again. */
+function* two(d: Director): Script {
+  d.wave(3, WAVES);
   d.radio('beacon.prisms');
-  yield* d.station(
-    'prism',
-    [
-      [-9, -30],
-      [9, -33],
-    ],
-    { gap: 3.4 },
-  );
-  yield* d.station('hound', pair(14, -29), { gap: 0.3 });
-  yield 2;
-  yield* d.squad('mite', 'boomerang', 12, { gap: 0.2, shooters: 6, speed: 27 });
-  yield* d.station('hornet', pair(5, -30), { elite: true });
-  yield d.cleared(19);
+  yield* d.station('prism', [[0, -31]]);
+  yield d.cleared(16);
+  yield* d.station('prism', pair(9, -32), { gap: 3 });
+  yield 3;
+  yield* d.squad('mite', 'boomerang', 10, { gap: 0.2, shooters: 5, speed: 27 });
+  yield d.cleared(18);
 
-  d.wave(4, n);
-  yield* d.station(
-    'needle',
-    [
-      [-12, -42],
-      [0, -44],
-      [12, -42],
-    ],
-    { gap: 0.5 },
-  );
-  yield 2.6;
-  yield* d.beat(8, { rush: 0.8 });
-  yield* d.station('hornet', pair(9, -31), { elite: true });
+  d.wave(4, WAVES);
+  yield* d.station('needle', pair(12, -42), { gap: 0.8 });
+  yield 3;
+  yield* d.beat(6, { rush: 0.85 });
+  yield* d.station('hornet', pair(9, -31), { elite: true, gap: 0.5 });
   yield* d.beat(4, { rush: 0.85 });
   yield d.cleared(13);
+}
 
-  yield* d.gates();
-
-  d.wave(5, n);
-  d.also(d.traffic(12, 3));
+/** Old scrap, old mines, and hounds that do not let the ship stay in the gaps. */
+function* three(d: Director): Script {
+  d.wave(5, WAVES);
+  d.also(d.traffic(12, 2.4));
   yield 1.4;
-  yield* d.weavers(4, { gap: 0.4 });
-  yield 2.6;
-  yield* d.sowers(3, { gap: 0.9, elite: true });
-  yield* d.station('hornet', pair(12, -30), { elite: true });
+  yield* d.weavers(3, { gap: 0.5 });
+  yield 3;
+  yield* d.sowers(2, { gap: 1 });
+  yield 1;
+  yield* d.comets(5, { gap: 0.8 });
   d.richRock(2);
-  yield* d.comets(5, { gap: 0.6 });
   yield d.cleared(12);
 
-  // The beat, and somebody who does not let the ship stay in the gaps.
-  d.wave(6, n);
-  yield* d.station(
-    'hound',
-    [
-      [-13, -29],
-      [0, -35],
-      [13, -29],
-    ],
-    { gap: 0.3, elite: true },
-  );
-  yield 2;
-  yield* d.beat(10, { rush: 0.75 });
-  yield* d.comets(5, { gap: 0.65 });
+  d.wave(6, WAVES);
+  yield* d.station('hound', pair(12, -30), { gap: 0.6, elite: true });
+  yield 2.4;
+  yield* d.beat(9, { rush: 0.8 });
+  yield* d.veil(2, { gap: 1.8 });
   yield d.cleared(12);
 
-  d.wave(7, n);
+  d.wave(7, WAVES);
   yield* d.station('prism', [[0, -32]], { elite: true });
   yield 3.4;
-  yield* d.pincer('mite', 'serpent', 11, { gap: 0.18, shooters: 5, speed: 28 });
-  yield* d.station('needle', pair(12, -42), { gap: 0.5, elite: true });
-  yield 2.4;
-  yield* d.station(
-    'hornet',
-    [
-      [-14, -29],
-      [-7, -35],
-      [7, -35],
-      [14, -29],
-    ],
-    { gap: 0.2, elite: true },
-  );
-  yield d.cleared(21);
-
-  yield* d.gates();
-
-  d.wave(8, n);
-  yield* d.station(
-    'bulwark',
-    [
-      [-13, -24],
-      [0, -28],
-      [13, -24],
-    ],
-    { gap: 0.3, elite: true },
-  );
-  yield 2;
-  yield* d.station('hound', pair(7, -33), { gap: 0.3, elite: true });
-  yield* d.bolts(10);
-  yield* d.station(
-    'needle',
-    [
-      [-9, -43],
-      [9, -43],
-    ],
-    { elite: true, gap: 0.7 },
-  );
+  yield* d.pincer('mite', 'serpent', 9, { gap: 0.18, shooters: 5, speed: 28 });
+  yield 1;
+  yield* d.station('needle', pair(13, -42), { gap: 0.6 });
+  yield 3;
+  yield* d.station('hornet', pair(7, -34), { gap: 0.4, elite: true });
   yield d.cleared(20);
+}
+
+/** The tick gets faster, and nobody knows why. */
+function* four(d: Director): Script {
+  d.wave(8, WAVES);
+  yield* d.station('bulwark', pair(12, -25), { gap: 0.5, elite: true });
+  yield 2;
+  yield* d.station('hound', [[0, -34]], { elite: true });
+  yield 2;
+  yield* d.bolts(8, { gap: 0.5 });
+  yield* d.station('dart', pair(9, -34), { gap: 0.4 });
+  yield d.cleared(18);
 
   // Faster, and faster, and faster.
-  d.wave(9, n);
+  d.wave(9, WAVES);
   d.radio('beacon.fast');
   yield 1;
   d.also(
     (function* (): Script {
+      yield 3;
+      yield* d.pincer('mite', 'loop', 10, { gap: 0.26, shooters: 5, speed: 27 });
+      yield 1;
+      yield* d.station('hound', pair(11, -30), { gap: 0.5 });
+      yield 4;
+      yield* d.station('dart', pair(8, -34), { gap: 0.4 });
       yield 2;
-      yield* d.pincer('mite', 'loop', 12, { gap: 0.24, shooters: 4, speed: 27 });
-      yield* d.station('hound', pair(11, -30), { gap: 0.4, elite: true });
-      yield 2;
-      yield* d.station(
-        'dart',
-        [
-          [-12, -32],
-          [-4, -36],
-          [4, -36],
-          [12, -32],
-        ],
-        { gap: 0.3 },
-      );
-      yield 1.6;
-      yield* d.station('hornet', pair(14, -29), { elite: true });
-      yield* d.station('needle', pair(6, -42), { elite: true });
+      yield* d.station('hornet', pair(13, -29), { elite: true, gap: 0.4 });
     })(),
   );
-  yield* d.beat(17, { rush: 0.58 });
+  yield* d.beat(16, { rush: 0.62 });
   yield d.cleared(10);
   yield* d.sweep();
+  yield 0.8;
   yield* d.sweep({ mirror: true });
+  yield d.cleared(6);
 
-  d.wave(10, n);
+  d.wave(10, WAVES);
   d.radio('beacon.voice');
   yield 2;
   d.richRock(2, -8);
   d.richRock(3, 0);
   d.richRock(2, 8);
   yield 5.5;
-
-  yield* d.boss('pharos');
 }
 
+/** The star is dead, but it still ticks. Everything here waits for the next tick, and so does the ship. */
 export const beacon: SectorDef = {
   id: 'beacon',
   index: 7,
@@ -203,6 +141,8 @@ export const beacon: SectorDef = {
   bossName: 'Pharos',
   bossTitle: 'The light that hunts',
   threats: ['prism', 'needle'],
-  waves: 10,
-  script,
+  fresh: ['beat', 'prism', 'pharos'],
+  waves: WAVES,
+  gates: [2, 4, 7],
+  stages: [one, two, three, four],
 };

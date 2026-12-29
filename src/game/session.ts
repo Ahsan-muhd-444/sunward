@@ -1,32 +1,27 @@
 import type { PerspectiveCamera } from 'three';
-import { buildStats } from '@/content/ships';
+import { LESSON_ORDER } from '@/content/lessons';
 import { ENDLESS_BOSS_EVERY, endlessSector } from '@/content/sectors';
 import type { Pose } from '@/render/cameraRig';
 import type { SimEvent } from '@/sim/events';
 import { createRun } from '@/sim/run';
-import type { DifficultyId, PlayerInput, SectorId } from '@/sim/types';
+import type { Checkpoint, LessonId, PlayerInput, SectorId } from '@/sim/types';
 import type { World } from '@/sim/world';
 import { FlightWatcher, type AchievementId } from './achievements';
 import { Clock } from './clock';
 import { HudFeed } from './hud';
 import type { Input } from './input';
-import { Lesson } from './lesson';
 import type { Profile } from './profile';
-import { bringAlong, openFor } from './road';
+import { configFor, type RunSetup } from './runSetup';
 import { NO_EVENTS, type GameScene } from './scene';
-
-export interface RunSetup {
-  mode: 'sector' | 'endless';
-  sector: SectorId;
-  difficulty: DifficultyId;
-  seed: number;
-}
 
 export interface SessionHooks {
   award(id: AchievementId): void;
   /** The flight is over, won or lost. */
   end(cleared: boolean): void;
-  lessonDone(): void;
+  /** The pilot has done what a lesson asked for. */
+  learned(ids: readonly LessonId[]): void;
+  /** From here the flight can go on if it is lost. */
+  saved(from: Checkpoint): void;
   /** Endless mode moves on to another place. */
   travel(sector: SectorId): void;
 }
@@ -42,7 +37,6 @@ export class Session implements GameScene {
   dt = 0;
   private readonly clock = new Clock();
   private readonly feed = new HudFeed();
-  private readonly lesson: Lesson | null;
   private current: PlayerInput;
   private ended = false;
 
@@ -54,18 +48,8 @@ export class Session implements GameScene {
     private readonly hooks: SessionHooks,
   ) {
     this.sector = setup.mode === 'endless' ? endlessSector(1) : setup.sector;
-    const stats = buildStats(profile.ship, profile.upgrades, profile.weapons[profile.ship]);
-    this.world = createRun({
-      seed: setup.seed,
-      mode: setup.mode,
-      sector: setup.sector,
-      difficulty: setup.difficulty,
-      stats,
-      // Endless is a road of its own. It starts with bare hands, but everything can hang in its gates.
-      ...(setup.mode === 'sector' && { cards: bringAlong(profile, setup.sector), open: openFor(profile) }),
-    });
+    this.world = createRun(configFor(setup, profile));
     this.watcher = new FlightWatcher(profile, hooks.award);
-    this.lesson = profile.lesson ? null : new Lesson(hooks.lessonDone);
     this.current = input.state;
     this.feed.begin(this.world, this.sector);
   }
@@ -104,8 +88,6 @@ export class Session implements GameScene {
     this.watcher.handle(events, w);
     this.feed.handle(events, w);
     this.feed.update(w, clock.dt);
-    this.lesson?.handle(events);
-    this.lesson?.update(w, this.current, clock.dt);
     this.react(events);
     return events;
   }
@@ -140,6 +122,12 @@ export class Session implements GameScene {
         case 'bossGone':
           this.input.rumble(1, 0.8, 900);
           break;
+        case 'lessonDone':
+          if (e.alone) this.hooks.learned([e.id]);
+          break;
+        case 'checkpoint':
+          if (this.world.checkpoint) this.hooks.saved(this.world.checkpoint);
+          break;
         case 'wave':
           if (this.setup.mode === 'endless' && e.index > 1 && (e.index - 1) % ENDLESS_BOSS_EVERY === 0)
             this.hooks.travel(endlessSector(e.index));
@@ -160,8 +148,13 @@ export class Session implements GameScene {
     this.hooks.end(cleared);
   }
 
+  /** The pilot knows all this already. */
+  skipLessons(): void {
+    this.world.skipLessons();
+    this.hooks.learned(LESSON_ORDER);
+  }
+
   leave(): void {
-    this.lesson?.stop();
     this.feed.end();
   }
 }

@@ -36,7 +36,7 @@ vi.mock('@/sim/patterns', async (load) => {
 });
 
 const seeds = Number(process.env.SEEDS ?? 12);
-const difficulty = (process.env.DIFFICULTY ?? 'pilot') as DifficultyId;
+const difficulty = (process.env.DIFFICULTY ?? 'medium') as DifficultyId;
 const pilot = PILOTS[(process.env.PILOT ?? 'average') as PilotId];
 const lv = process.env.LEVEL === undefined ? undefined : Number(process.env.LEVEL);
 const only = process.env.BOSSES?.split(',');

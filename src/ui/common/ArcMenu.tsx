@@ -16,7 +16,11 @@ export interface ArcItem {
 export const ArcMenu = ({ items, start = 0 }: { items: readonly ArcItem[]; start?: number }) => {
   const [at, setAt] = useState(start);
   return (
-    <nav className={s.menu} style={{ '--n': items.length, '--at': at } as CSSProperties}>
+    <nav
+      className={s.menu}
+      data-many={items.length > 5 ? '' : undefined}
+      style={{ '--n': items.length, '--at': at } as CSSProperties}
+    >
       <i className={s.orbit} />
       <i className={s.planet} />
       {items.map((item, i) => (

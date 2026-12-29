@@ -18,7 +18,7 @@ minimum. The rest of this page is what comes on top.
 | B8 | Shield power-up | Shield and repair pickups |
 | B9 | Bolt power-up: double shot, then triple with a rocket | Seven weapons with five levels each, homing missiles, wing drones, 21 powers |
 | B10 | Sprite explosions | Ray-marched fireballs, sparks, debris, shockwaves that bend the picture |
-| B11 | Gets harder as the score goes up | Four difficulty levels, ten sectors that get harder, an endless mode that never stops getting harder |
+| B11 | Gets harder as the score goes up | Three modes, ten sectors that get harder, an endless mode that never stops getting harder |
 | B12 | One background picture | Ten different places, each with its own sky, light and music |
 
 ## 2. What I wanted
@@ -49,7 +49,7 @@ minimum. The rest of this page is what comes on top.
 - G8. Pickups: power, weapon, shield, repair, missile, drone, nova, salvage. Extra ship and Sunheart are rare.
 - G9. Score chain, graze bonus, sector rank from S to D.
 - G10. Three ships that feel different, and an upgrade tree paid for with salvage.
-- G11. Four difficulty levels.
+- G11. Three modes: Easy, Medium and Hard.
 
 ### Looking and sounding good
 
@@ -79,7 +79,7 @@ I had not planned these. They came up while building, when a part of the game fe
 bothered me.
 
 - N1. An ending: a short film with credits after the last boss.
-- N2. A first flight lesson that explains one thing at a time and waits until you have done it.
+- N2. A first level that explains one thing at a time and waits until you have done it.
 - N3. Set pieces between the waves: rock walls with one gap, mines on a string that burn like a fuse,
   and guns that fire between red lines.
 - N4. Every boss gets an entrance and shows its name.
@@ -110,7 +110,22 @@ the list I made from everything else, in my own words.
 | P5 | There should be more sectors, and each one much harder than the last | Five new sectors, each with a rule of its own, a boss, music and a part of the story |
 | P6 | There are not enough powers, and they change too little | Three gates in every sector with a choice of three powers, 21 powers that you can see on the ship, and seven golden weapons |
 
-## 6. Not included
+## 6. Version 3: what the players said next
+
+Version 2 was much harder, and that was the wrong answer. I played level 1 myself and got hit without a chance to do
+anything about it. So this list is about being fair.
+
+| # | What was wrong | What I changed |
+|---|---|---|
+| R1 | Level 1 is unfair. You cannot protect yourself | Every attack has a warning and a way out. Enemies wait for their turn, and nobody shoots from close range |
+| R2 | How hard a game should be depends on who plays it | Three modes: Easy, Medium, Hard. You can change the mode at any time and lose nothing |
+| R3 | Nobody explains the keys or the enemies | Level 1 teaches eight things. The game waits until you have done each of them. Every new enemy stops the fight for a moment and shows its name and how to beat it |
+| R4 | Some parts are useless, like the dash | The dash gives you energy when shots pass through you. On Easy and Medium, a Nova on board can save your ship |
+| R5 | After a loss everything is gone | Checkpoints after the gates and before the boss, and the game says what hit you and what helps |
+| R6 | There is no reason to reach the end | A real story with letters, three decisions and two different endings, three medals in every level, a flight of the day |
+| R7 | The ships look like toys | Rivets, dirt and worn paint on every hull, and a short stop of time when something big breaks |
+
+## 7. Not included
 
 Online multiplayer, accounts, online leaderboards and in-app purchases. All of them need a server, and
 they would not make the game more fun for somebody who only has five minutes.

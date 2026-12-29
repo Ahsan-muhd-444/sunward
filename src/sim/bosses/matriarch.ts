@@ -186,13 +186,13 @@ export const matriarch: BossDef = {
 
   create(w, b) {
     b.r = 9;
-    addPart(w, b, 'heart', 0, 1, 2.8, 9200, { state: 'armored' });
+    addPart(w, b, 'heart', 0, 1, 2.8, 10800, { state: 'armored' });
     [
       [-4.8, -2.8],
       [4.8, -2.8],
       [-7.8, 0.4],
       [7.8, 0.4],
-    ].forEach(([x, z], i) => addPart(w, b, `sac${i}`, x!, z!, 1.9, 880));
+    ].forEach(([x, z], i) => addPart(w, b, `sac${i}`, x!, z!, 1.9, 1000));
     addPart(w, b, 'claw0', -10.6, 4, 1.8, 1500, { vital: false });
     addPart(w, b, 'claw1', 10.6, 4, 1.8, 1500, { vital: false });
     b.vars = { reach0: 0, toX0: -10, toZ0: 0, out0: 0, reach1: 0, toX1: 10, toZ1: 0, out1: 0 };

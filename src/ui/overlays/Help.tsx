@@ -1,34 +1,18 @@
-import { ENEMIES } from '@/content/enemies';
-import { ENEMY_TIPS, FAMILY_TIPS, FLIGHT_TIPS, GATE_TIPS, PICKUP_TIPS } from '@/content/guide';
+import { FAMILY_TIPS, FLIGHT_TIPS, GATE_TIPS, PICKUP_TIPS } from '@/content/guide';
 import { PICKUP_COLORS } from '@/content/pickups';
 import { FAMILY_COLORS, FUSIONS, POWER_ORDER, POWERS } from '@/content/powers';
+import { THREAT_ORDER, THREATS } from '@/content/threats';
 import { WEAPON_ORDER, WEAPONS } from '@/content/weapons';
 import { device } from '@/game/input';
+import { profile } from '@/game/profile';
 import type { Action } from '@/game/settings';
 import { useStore } from '@/game/store';
-import type { EnemyId } from '@/sim/types';
 import { Key } from '../common/controls';
+import { Foe } from '../common/Foe';
 import { Icon } from '../common/Icon';
 import { useKeyNames } from '../common/keys';
-import { Portrait } from '../common/Portrait';
 import { Sheet } from '../common/Sheet';
 import s from './Help.module.css';
-
-const FOES: readonly EnemyId[] = [
-  'mite',
-  'dart',
-  'hornet',
-  'weaver',
-  'sower',
-  'needle',
-  'bulwark',
-  'brood',
-  'hound',
-  'lash',
-  'prism',
-  'hydra',
-  'pod',
-];
 
 const Control = ({ actions, name, text }: { actions: Action[]; name: string; text: string }) => {
   const keys = useKeyNames(actions);
@@ -102,6 +86,34 @@ const Gates = () => (
   </section>
 );
 
+/** Everything the pilot has met so far, with the answer to it. The rest stays a surprise. */
+const Met = () => {
+  const met = useStore(profile, (p) => p.met);
+  const known = THREAT_ORDER.filter((id) => met.includes(id));
+  const left = THREAT_ORDER.length - known.length;
+  return (
+    <>
+      <ul className={s.foes}>
+        {known.map((id) => (
+          <li key={id}>
+            <Foe id={id} className={s.face} />
+            <div>
+              <b>{THREATS[id].name}</b>
+              <span>{THREATS[id].answer}</span>
+            </div>
+          </li>
+        ))}
+      </ul>
+      {left > 0 && (
+        <p>
+          {known.length > 0 ? `${left} more are still out there. ` : ''}
+          When something new comes, the fight slows down and its name appears. After that it stands here.
+        </p>
+      )}
+    </>
+  );
+};
+
 export const Help = () => {
   const touch = useStore(device, (d) => d.current === 'touch');
   return (
@@ -119,13 +131,17 @@ export const Help = () => {
                 text="Keyboard, mouse or gamepad. Use whichever you like."
               />
               <Control actions={['fire']} name="Fire" text="Hold it down." />
-              <Control actions={['dash']} name="Dash" text="A short jump. Nothing can hit you on the way." />
+              <Control actions={['dash']} name="Dash" text="A short jump. It goes through shots and walls of light." />
               <Control
                 actions={['nova']}
                 name="Nova"
                 text="A blast that clears shots and hurts everything. Some powers turn it into something else."
               />
-              <Control actions={['overdrive']} name="Overdrive" text="The world slows down, your guns do not." />
+              <Control
+                actions={['overdrive']}
+                name="Overdrive"
+                text="The world slows down, your guns do not, and points count double."
+              />
               <Control actions={['camera']} name="Camera" text="Three views. Try them all." />
             </ul>
           )}
@@ -154,15 +170,7 @@ export const Help = () => {
         </section>
         <section className={s.wide}>
           <h2>What you meet</h2>
-          <ul className={s.foes}>
-            {FOES.map((id) => (
-              <li key={id}>
-                <Portrait name={`enemies/${id}`} />
-                <b>{ENEMIES[id].name}</b>
-                <span>{ENEMY_TIPS[id]}</span>
-              </li>
-            ))}
-          </ul>
+          <Met />
         </section>
         <Gates />
       </div>

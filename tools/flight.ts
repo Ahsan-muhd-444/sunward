@@ -16,6 +16,7 @@
 import { writeFileSync } from 'node:fs';
 import { openBrowser } from './browser.ts';
 import type { Saved } from './graph.ts';
+import { seasoned } from './pilot.ts';
 
 const [, , sector = 'rime', seconds = '20', quality = 'auto', width = '1920', height = '1080'] = process.argv;
 const browser = await openBrowser();
@@ -60,11 +61,11 @@ try {
   page.on('pageerror', (e) => console.log('PAGE ERROR', e.message));
   page.on('console', (m) => m.type() === 'error' && console.log('ERROR', m.text().slice(0, 300)));
   await page.addInitScript(
-    ([q, lesson]) => {
+    ([q, profile]) => {
       localStorage.setItem('sunward:settings', JSON.stringify({ quality: q }));
-      localStorage.setItem('sunward:profile', JSON.stringify({ lesson }));
+      localStorage.setItem('sunward:profile', JSON.stringify(profile));
     },
-    [quality, process.env.LESSON !== '1'],
+    [quality, process.env.LESSON === '1' ? {} : seasoned] as const,
   );
   await page.goto(process.env.URL ?? 'http://localhost:5173/');
   await page.waitForFunction('window.sunward && window.sunward.state.get().ready', null, { timeout: 60_000 });

@@ -203,12 +203,23 @@ const heartBlast = (w: World): void => {
   w.emit({ t: 'rebirth', x: p.x, z: p.z });
 };
 
+/** After a hit there is room to breathe. */
+const clearAround = (w: World, reach: number): void => {
+  const { player: p, hostile } = w;
+  for (let i = hostile.count - 1; i >= 0; i--) {
+    const s = hostile.items[i]!;
+    if (Math.hypot(s.x - p.x, s.z - p.z) < reach) hostile.free(i);
+  }
+};
+
 /** Answers to a hit. They clear shots away, so they have to wait until all shots have been looked at. */
 export const answerHits = (w: World): void => {
   const { pending } = w;
   if (pending.mirror && rank(w, 'mirror') > 0) reflect(w);
   if (pending.blast) heartBlast(w);
+  if (pending.mercy > 0) clearAround(w, pending.mercy);
   pending.mirror = pending.blast = false;
+  pending.mercy = 0;
 };
 
 export const nearMiss = (w: World): void => {
@@ -224,7 +235,8 @@ export const nearMiss = (w: World): void => {
 /** True while one of the sun powers is still at work. */
 export const sunActive = (w: World): boolean => w.novaWave.active || w.hole.left > 0 || w.ray.left > 0 || w.stillT > 0;
 
-const novaWave = (w: World): void => {
+/** The plain wave of light, whatever sun is on board. */
+export const releaseNova = (w: World): void => {
   const p = w.player;
   const n = w.novaWave;
   p.invuln = Math.max(p.invuln, 1.3);
@@ -233,6 +245,7 @@ const novaWave = (w: World): void => {
   n.z = p.z;
   n.r = n.pr = 0;
   n.hit.clear();
+  n.swept = 0;
 };
 
 /** What the Nova key does. `free` is the wave that comes with an overcharged Overdrive. */
@@ -240,7 +253,7 @@ export const useSun = (w: World, free = false): void => {
   const p = w.player;
   const sun = free ? 'nova' : p.sun;
   const r = sun === 'nova' ? 0 : rank(w, sun);
-  if (sun === 'nova') novaWave(w);
+  if (sun === 'nova') releaseNova(w);
   else p.invuln = Math.max(p.invuln, 0.8);
   if (sun === 'hole') {
     const { hole } = w;
@@ -312,9 +325,13 @@ const updateRay = (w: World, dt: number): void => {
   }
 };
 
+/** While somebody new is introduced. */
+const MEETING = 0.1;
+
 /** How fast time runs for the enemy. */
 export const enemyTime = (w: World, slow: number): number => {
-  if (w.stillT > 0) return 0;
+  if (w.stillT > 0 || (w.lesson?.still && !w.lesson.done)) return 0;
+  if (w.meeting) return MEETING;
   return w.player.overdriveT > 0 || w.slowT > 0 ? slow : 1;
 };
 

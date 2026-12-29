@@ -1,9 +1,10 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { DIFFICULTIES, DIFFICULTY_ORDER, ENEMIES } from '@/content/enemies';
-import { ENEMY_TIPS, PICKUP_TIPS } from '@/content/guide';
+import { DIFFICULTIES, DIFFICULTY_ORDER, ENEMIES, type DifficultyDef } from '@/content/enemies';
+import { FAMILY_TIPS, FLIGHT_TIPS, GATE_TIPS, PICKUP_TIPS } from '@/content/guide';
 import { ICONS } from '@/content/icons';
+import { LESSONS } from '@/content/lessons';
 import { PATHS, samplePath, type PathId } from '@/content/paths';
 import { PICKUP_COLORS, PICKUP_NAMES } from '@/content/pickups';
 import { OPENS } from '@/content/powers';
@@ -18,6 +19,7 @@ import {
   type UpgradeLevels,
 } from '@/content/ships';
 import { BRIEFINGS, ENDING, RADIO, SPEAKERS } from '@/content/story';
+import { THREATS } from '@/content/threats';
 import { WEAPONS } from '@/content/weapons';
 import { BOSS_PHASES } from '@/game/hud';
 import { LOOKS } from '@/render/backdrop/looks';
@@ -58,7 +60,11 @@ describe('texts', () => {
     ...Object.values(RADIO).map((r) => r.text),
     ...Object.values(BRIEFINGS).flatMap((b) => [...b.lines, b.after]),
     ...ENDING.map((e) => e.text),
-    ...Object.values(ENEMY_TIPS),
+    ...Object.values(THREATS).map((x) => x.answer),
+    ...Object.values(LESSONS).flatMap((l) => [l.why, l.help]),
+    ...FAMILY_TIPS.map((f) => f.text),
+    ...FLIGHT_TIPS,
+    ...GATE_TIPS,
     ...PICKUP_TIPS.map((t) => t.text),
     ...Object.values(UPGRADES).map((u) => u.text),
     ...Object.values(SHIPS).map((s) => s.text),
@@ -137,18 +143,43 @@ describe('ships', () => {
     const s = buildStats('kestrel', { hull: 5, nova: 3 });
     expect(UPGRADES.hull.effect(5)).toBe('+70% hull');
     expect(s.hull).toBeCloseTo(170);
-    expect(UPGRADES.nova.effect(3)).toBe('+45% blast, carry 4');
-    expect(s.novaMax).toBe(4);
+    expect(UPGRADES.nova.effect(3)).toBe('+45% blast, carry 5');
+    expect(s.novaMax).toBe(5);
   });
 });
 
-describe('difficulties', () => {
-  it('get harder one by one', () => {
-    for (const key of ['hp', 'damage', 'shotSpeed', 'fireRate', 'score', 'salvage'] as const) {
-      const values = DIFFICULTY_ORDER.map((id) => DIFFICULTIES[id][key]);
-      expect(values, key).toEqual([...values].sort((a, b) => a - b));
-      expect(new Set(values).size).toBe(4);
-    }
+describe('the three modes', () => {
+  const values = (key: keyof DifficultyDef): number[] => DIFFICULTY_ORDER.map((id) => Number(DIFFICULTIES[id][key]));
+
+  it('have names that everybody knows', () => {
+    expect(DIFFICULTY_ORDER.map((id) => DIFFICULTIES[id].name)).toEqual(['Easy', 'Medium', 'Hard']);
+  });
+
+  it.each([
+    'hp',
+    'damage',
+    'shotSpeed',
+    'fireRate',
+    'rocks',
+    'crowd',
+    'attackers',
+    'early',
+    'score',
+    'salvage',
+  ] as const)('ask for more, step by step: %s', (key) => {
+    const [easy, medium, hard] = values(key);
+    expect(easy).toBeLessThan(medium!);
+    expect(medium).toBeLessThan(hard!);
+  });
+
+  it.each(['warn', 'flight', 'mercy', 'drops'] as const)('give less, step by step: %s', (key) => {
+    const [easy, medium, hard] = values(key);
+    expect(easy).toBeGreaterThan(medium!);
+    expect(medium).toBeGreaterThan(hard!);
+  });
+
+  it('only Hard lets a ship go down while a Nova is still on board', () => {
+    expect(DIFFICULTY_ORDER.map((id) => DIFFICULTIES[id].lifelines)).toEqual([Infinity, 1, 0]);
   });
 });
 
@@ -203,6 +234,6 @@ describe('icons and names', () => {
       expect(PICKUP_COLORS[id]).toBeGreaterThan(0);
       expect(PICKUP_TIPS.some((t) => t.id === id)).toBe(true);
     }
-    for (const id of Object.keys(ENEMIES)) expect(ENEMY_TIPS).toHaveProperty(id);
+    for (const id of Object.keys(ENEMIES)) expect(THREATS).toHaveProperty(id);
   });
 });

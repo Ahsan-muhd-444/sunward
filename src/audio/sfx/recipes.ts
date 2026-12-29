@@ -529,6 +529,17 @@ export const RECIPES = {
       .tone({ from: 587.3, decay: 1.1, gain: 0.2, fm: [2, 1.4, 0.5] })
       .done(),
   ],
+  // Two dark notes that lean against each other: here is somebody new.
+  meet: (sr) => [
+    new Canvas(sr, 1.5, 250)
+      .tone({ from: 82.4, to: 73.4, bend: 0.3, attack: 0.03, decay: 0.9, wave: 'saw', gain: 0.6 })
+      .tone({ from: 116.5, to: 110, bend: 0.3, attack: 0.03, decay: 0.9, wave: 'saw', gain: 0.45 })
+      .drive(1.4)
+      .noise({ type: 'low', from: 1800, to: 160, bend: 0.25, decay: 0.7, gain: 0.5 })
+      .tone({ at: 0.02, from: 466.2, decay: 0.7, gain: 0.3, fm: [2, 1.8, 0.4] })
+      .tone({ at: 0.16, from: 440, decay: 0.9, gain: 0.3, fm: [2, 1.8, 0.4] })
+      .done(),
+  ],
   radio: (sr) => [
     new Canvas(sr, 0.34, 204)
       .noise({ type: 'band', from: 2100, q: 1.4, hold: 0.07, decay: 0.1, gain: 0.75 })

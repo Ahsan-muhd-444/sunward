@@ -71,14 +71,14 @@ describe('the attacks of a boss', () => {
     const sectors = SECTOR_ORDER.map((sector) => pause({ sector }));
     expect(sectors).toEqual([...sectors].sort((a, b) => b - a));
     expect(new Set(sectors).size).toBe(sectors.length);
-    expect(pause({ difficulty: 'cadet' })).toBeGreaterThan(pause({ difficulty: 'eclipse' }));
+    expect(pause({ difficulty: 'easy' })).toBeGreaterThan(pause({ difficulty: 'hard' }));
   });
 });
 
 describe('rows of shots', () => {
   it.each(SHIP_ORDER)('a %s can fly through all the holes, even in the last sector', (ship) => {
     for (let seed = 1; seed <= 6; seed++) {
-      const w = emptyRun({ ship, seed, sector: SECTOR_ORDER.at(-1)!, difficulty: 'eclipse' });
+      const w = emptyRun({ ship, seed, sector: SECTOR_ORDER.at(-1)!, difficulty: 'hard' });
       const list = holes(w, 6, 7);
       let next = 0;
       const events = steps(w, 6, (x) => {

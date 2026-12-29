@@ -5,6 +5,8 @@
  */
 export interface Heat {
   level: number;
+  /** The same for everything that has to be dodged. It climbs more slowly than the level in the easier modes. */
+  felt: number;
   /** Health of enemies and rocks. It grows about as fast as the plane gets stronger on the way. */
   hp: number;
   /** Health of bosses. It grows slower: a later boss should be harder, not endless. */
@@ -26,15 +28,24 @@ const SHORTEST = 0.75;
  */
 export const warning = (seconds: number, tempo: number): number => seconds * Math.max(SHORTEST, tempo ** -0.36);
 
-export const heatOf = (level: number): Heat => {
+/** From the eighth level on every step is higher than the one before, up to a quarter more. */
+const steeper = (n: number): number => Math.min(1.25, 1 + Math.max(0, n - 6) * 0.06);
+
+/** `climb` says how much of the way up counts in the mode of this flight. Health always follows the plane. */
+export const heatOf = (level: number, climb = 1): Heat => {
   const n = level - 1;
+  const felt = n * climb * steeper(n);
   return {
     level,
+    felt: 1 + felt,
     hp: 1 + 0.95 * n + 0.055 * n * n,
     boss: 1.4 + 0.45 * n,
-    damage: 1 + 0.2 * n,
+    damage: 1 + 0.2 * felt,
     // These two have a limit. A shot has to be seen before it can be dodged.
-    speed: Math.min(1.46, 1.04 + 0.045 * n),
-    rate: Math.min(2.3, 1.15 + 0.12 * n),
+    speed: Math.min(1.45, 1 + 0.045 * felt),
+    rate: Math.min(2.3, 1 + 0.13 * felt),
   };
 };
+
+/** How many ships may attack at the same time, on top of what the mode allows in the first sector. */
+export const moreAttackers = (heat: Heat): number => Math.min(6, Math.floor((heat.felt - 1) * 0.55));

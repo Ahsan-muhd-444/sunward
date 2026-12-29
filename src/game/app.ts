@@ -1,17 +1,21 @@
 import { SECTOR_ORDER } from '@/content/sectors';
-import type { ShipId, SectorId, WeaponId } from '@/sim/types';
+import { LETTERS, type ChoiceId } from '@/content/story';
+import type { Checkpoint, DifficultyId, SectorId, ShipId, WeaponId } from '@/sim/types';
 import type { AchievementId } from './achievements';
 import { EndingScene, filmAfter, type FilmId } from './ending';
 import { Engine, PhotoCamera } from './engine';
+import { dailyFor, dayOf, type DailyFlight } from './daily';
 import { DemoScene, HangarScene } from './menuScenes';
-import { nextSector, profile, skyFor, type Profile } from './profile';
+import { choose, keepCheckpoint, nextSector, profile, resumeFor, skyFor, type Profile } from './profile';
+import { letterAfter } from './letters';
 import { wholeRoad } from './road';
 import { award, settle, type RunResult } from './results';
-import { Session, type RunSetup } from './session';
+import type { RunSetup } from './runSetup';
+import { Session } from './session';
 import { settings } from './settings';
 import { Store } from './store';
 
-export type Screen = 'loading' | 'title' | 'map' | 'hangar' | 'records' | 'run' | 'results' | 'ending';
+export type Screen = 'loading' | 'title' | 'map' | 'hangar' | 'records' | 'run' | 'results' | 'letter' | 'ending';
 export type Overlay = 'pause' | 'settings' | 'help' | 'photo';
 
 export interface AppState {
@@ -40,10 +44,13 @@ export interface AppState {
   /** The gate on the power road that is being changed. */
   station: { sector: SectorId; index: number } | null;
   result: RunResult | null;
+  /** The letter that is open. */
+  letter: SectorId | null;
   /** Achievements that wait to be shown. */
   awards: readonly AchievementId[];
 }
 
+const newSeed = (): number => (Math.random() * 2 ** 31) | 0;
 const wait = (ms: number): Promise<void> => new Promise((done) => setTimeout(done, ms));
 const nextFrame = (): Promise<void> => new Promise((done) => requestAnimationFrame(() => done()));
 /** Waits too, but only counts the time in which the browser draws pictures. In a hidden tab it does not. */
@@ -80,6 +87,7 @@ export class App {
     bench: 'upgrades',
     station: null,
     result: null,
+    letter: null,
     awards: [],
   });
   engine: Engine | null = null;
@@ -192,7 +200,13 @@ export class App {
     this.state.set({ screen, overlays: [], station: null, ...patch });
     this.setFlying(screen === 'run');
     this.engine?.sound.setScene(
-      screen === 'run' ? 'flight' : screen === 'records' || screen === 'loading' ? 'map' : screen,
+      screen === 'run'
+        ? 'flight'
+        : screen === 'records' || screen === 'loading'
+          ? 'map'
+          : screen === 'letter'
+            ? 'results'
+            : screen,
       this.session?.sector,
     );
     if (this.demo) this.demo.asideTarget = screen === 'title' ? 0 : 1;
@@ -308,6 +322,7 @@ export class App {
     else if (screen === 'hangar') this.openMap();
     else if (screen === 'results') this.openMap();
     else if (screen === 'ending') this.finishEnding();
+    else if (screen === 'letter') this.closeLetter();
   }
 
   // ---------------------------------------------------------------- flying
@@ -318,7 +333,7 @@ export class App {
       mode: endless ? 'endless' : 'sector',
       sector,
       difficulty: profile.get().difficulty,
-      seed: (Math.random() * 2 ** 31) | 0,
+      seed: newSeed(),
       ...setup,
     };
     void this.behindCover(() => {
@@ -329,7 +344,8 @@ export class App {
       this.session = new Session(full, profile.get(), engine.input, engine.stage.camera, {
         award: this.award,
         end: this.onEnd,
-        lessonDone: () => profile.set({ lesson: true }),
+        learned: (ids) => profile.set({ learned: [...new Set([...profile.get().learned, ...ids])] }),
+        saved: (from) => !full.daily && profile.set(keepCheckpoint(profile.get(), full.sector, full.difficulty, from)),
         travel: (to) => {
           engine.view.jumpTo(to);
           engine.sound.travel(to);
@@ -340,9 +356,39 @@ export class App {
     });
   }
 
+  /** The same flight once more, from the start. */
   restart(): void {
+    this.fly({ again: false });
+  }
+
+  /** Goes on from the last checkpoint, or from the start if there is none. */
+  retry(difficulty?: DifficultyId): void {
+    if (difficulty) profile.set({ difficulty });
+    this.fly({ again: true, ...(difficulty && { difficulty }) });
+  }
+
+  /** The checkpoint of the flight that is going on. */
+  get checkpoint(): Checkpoint | null {
+    const setup = this.session?.setup;
+    return setup?.mode === 'sector' && !setup.daily ? resumeFor(profile.get(), setup.sector, setup.difficulty) : null;
+  }
+
+  private fly(change: Partial<RunSetup>): void {
     const { session } = this;
-    if (session) this.launch({ ...session.setup, seed: (Math.random() * 2 ** 31) | 0 });
+    if (!session) return;
+    const { setup } = session;
+    this.launch({ ...setup, school: false, seed: setup.daily ? setup.seed : newSeed(), ...change });
+  }
+
+  /** What flies today. Null until the first level is won. */
+  get daily(): DailyFlight | null {
+    return dailyFor(profile.get(), dayOf(new Date()));
+  }
+
+  launchDaily(): void {
+    const { daily } = this;
+    if (daily)
+      this.launch({ mode: 'sector', sector: daily.sector, seed: daily.seed, twist: daily.twist, daily: daily.day });
   }
 
   pause(): void {
@@ -359,11 +405,17 @@ export class App {
     this.session?.resume();
   }
 
+  /** For somebody who has flown before: the flight school ends, and the first level goes on without it. */
+  skipLessons(): void {
+    this.session?.skipLessons();
+    this.resume();
+  }
+
   /** Gives up the flight. The salvage that was collected stays. */
   abandon(): void {
     const { session } = this;
     if (!session) return;
-    profile.set(settle(profile.get(), session.world, session.watcher, false, Date.now()).profile);
+    profile.set(settle(profile.get(), session.world, session.watcher, false, Date.now(), session.setup.daily).profile);
     this.openMap();
   }
 
@@ -371,19 +423,68 @@ export class App {
     const { session } = this;
     if (!session) return;
     const w = session.world;
-    const { profile: after, result } = settle(profile.get(), w, session.watcher, cleared, Date.now());
+    const { profile: after, result } = settle(
+      profile.get(),
+      w,
+      session.watcher,
+      cleared,
+      Date.now(),
+      session.setup.daily,
+    );
     profile.set(after);
     if (cleared && result.rank) session.watcher.cleared(w, result.sector, result.rank.rank, profile.get());
     this.setFlying(false);
-    const next = cleared ? SECTOR_ORDER[SECTOR_ORDER.indexOf(result.sector) + 1] : undefined;
+    const next = cleared && !result.daily ? SECTOR_ORDER[SECTOR_ORDER.indexOf(result.sector) + 1] : undefined;
     this.state.set({ overlays: [], result, sector: next ?? result.sector });
-    if (result.finale) {
-      this.engine?.blend(() => this.showEnding(filmAfter(result.sector)), 1500);
+    // The film about the sun comes first. The last letter asks how the last film shall end.
+    const letter = letterAfter(result);
+    if (letter && !(result.finale && result.sector === 'corona')) this.showLetter(letter);
+    else if (result.finale) this.playFinale();
+    else this.showResults();
+  };
+
+  private playFinale(): void {
+    const { result } = this.state.get();
+    if (result) this.engine?.blend(() => this.showEnding(filmAfter(result.sector, profile.get().choices)), 1500);
+  }
+
+  private showResults(): void {
+    this.engine?.sound.setScene('results');
+    this.state.set({ screen: 'results', letter: null });
+  }
+
+  // ---------------------------------------------------------------- letters from home
+
+  private showLetter(letter: SectorId): void {
+    this.engine?.sound.setScene('results');
+    this.state.set({ screen: 'letter', letter });
+  }
+
+  /** Reads a letter again, from the star chart. */
+  openLetter(sector: SectorId): void {
+    this.state.set({ result: null });
+    this.showLetter(sector);
+  }
+
+  /** Goes on after a letter. One that asks something waits for the answer. */
+  closeLetter(): void {
+    const { letter, result } = this.state.get();
+    if (!letter) return;
+    const { choice } = LETTERS[letter];
+    if (!result) {
+      this.openMap();
       return;
     }
-    this.engine?.sound.setScene('results');
-    this.state.set({ screen: 'results' });
-  };
+    if (choice && !profile.get().choices[choice]) return;
+    if (result.finale && letter === 'horizon') this.playFinale();
+    else this.showResults();
+  }
+
+  /** The answer to the question in a letter. */
+  decide(id: ChoiceId, option: string): void {
+    profile.set(choose(profile.get(), id, option));
+    this.closeLetter();
+  }
 
   // ---------------------------------------------------------------- the two films
 
@@ -412,10 +513,10 @@ export class App {
 
   /** The film is over, or the player has seen enough. */
   finishEnding(): void {
-    if (this.state.get().result) {
-      this.engine?.sound.setScene('results');
-      this.state.set({ screen: 'results' });
-    } else this.openMap();
+    const { result } = this.state.get();
+    if (!result) this.openMap();
+    else if (result.sector === 'corona' && letterAfter(result)) this.showLetter('corona');
+    else this.showResults();
   }
 
   /** Hands out an achievement, once. */

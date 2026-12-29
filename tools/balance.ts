@@ -11,7 +11,7 @@ import { SECTOR_ORDER } from '@/content/sectors';
 import type { DifficultyId, SectorId } from '@/sim/types';
 import { makeRun, playWithBot, usualPlane } from '../tests/helpers';
 
-const difficulty = (process.env.DIFFICULTY ?? 'pilot') as DifficultyId;
+const difficulty = (process.env.DIFFICULTY ?? 'medium') as DifficultyId;
 const sectors = (process.env.SECTORS?.split(',') ?? SECTOR_ORDER) as SectorId[];
 const seeds = Number(process.env.SEEDS ?? 2);
 const skill = Number(process.env.SKILL ?? 1);

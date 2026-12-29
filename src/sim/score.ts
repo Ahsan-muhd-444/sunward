@@ -20,7 +20,7 @@ export class Score {
   }
 
   add(w: World, amount: number): number {
-    const points = Math.round(amount * w.difficulty.score);
+    const points = Math.round(amount * w.difficulty.score) * (w.player.overdriveT > 0 ? 2 : 1);
     this.points += points;
     const next = SCORE_FOR_LIFE[this.livesGiven];
     if (next !== undefined && this.points >= next) {
@@ -29,6 +29,13 @@ export class Score {
       w.emit({ t: 'extraLife' });
     }
     return points;
+  }
+
+  /** The points from before, when a flight goes on at a checkpoint. Returns how many ships they have earned. */
+  resume(points: number): number {
+    this.points = points;
+    this.livesGiven = SCORE_FOR_LIFE.filter((n) => points >= n).length;
+    return this.livesGiven;
   }
 
   /** Hull damage halves the chain. */

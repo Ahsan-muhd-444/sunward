@@ -17,12 +17,16 @@ interface SpecialProps {
 
 const Special = ({ id, name, icon = id, lit }: SpecialProps) => {
   const box = useStepBack<HTMLButtonElement>({ circle: [0.5, 0.5, 0.5] });
+  // The flight school is talking about this button.
+  const wanted = useStore(hud, (h) => h.lesson?.id === id && !h.lesson.done);
   return (
     <button
       ref={box}
       type="button"
       className={`${s.button} ${s[id]}`}
       data-lit={lit ? '' : undefined}
+      data-wanted={wanted ? '' : undefined}
+      data-keep=""
       aria-label={name}
       onPointerDown={() => app.engine?.input.press(id)}
     >

@@ -3,21 +3,22 @@ import { DIFFICULTIES } from '@/content/enemies';
 import type { IconId } from '@/content/icons';
 import { FAMILY_COLORS, POWERS } from '@/content/powers';
 import { SECTORS } from '@/content/sectors';
-import { BRIEFINGS } from '@/content/story';
 import { WEAPONS } from '@/content/weapons';
 import { app } from '@/game/app';
 import type { RankResult } from '@/game/rank';
 import { wayOn, type RunResult, type Unlock } from '@/game/results';
+import { goOn, headline, story } from '@/game/resultTexts';
 import { useStore } from '@/game/store';
-import type { SectorId, Unlocked } from '@/sim/types';
+import type { Unlocked } from '@/sim/types';
 import { Button } from '../common/Button';
 import { clock, thousands } from '../common/format';
 import { Icon } from '../common/Icon';
+import { Medals } from '../common/Medals';
 import { picture } from '../common/pictures';
 import { sfx } from '../common/sfx';
 import { useCountUp } from '../common/useCountUp';
+import { Hits, reserveText, Way } from './Loss';
 import s from './Results.module.css';
-import { Trip } from './Trip';
 
 const LINE_AT = 500;
 const LINE_STEP = 170;
@@ -83,7 +84,6 @@ const Salvage = ({ r }: { r: RunResult }) => {
 const unlockText = (u: Unlock): { title: string; text: string; image: string } => {
   if (u === 'endless')
     return { title: 'Endless is open', text: 'Find the comet on the star chart.', image: 'sectors/rime' };
-  if (u === 'eclipse') return { title: 'Eclipse difficulty', text: 'For pilots who want more.', image: 'sun/0' };
   // The first one on the second chart.
   if (u === 'wake')
     return { title: 'The way goes on', text: 'Five more sectors wait beyond the sun.', image: 'sectors/wake' };
@@ -136,28 +136,6 @@ const Unlocks = ({ list, opened }: { list: readonly Unlock[]; opened: Unlocked |
     </ul>
   );
 
-/** The two flights that end with a film. */
-const WON: Partial<Record<SectorId, string>> = { corona: 'The sun is free', horizon: 'The stars are back' };
-
-const headline = (r: RunResult): string => {
-  if (r.mode === 'endless') return `Wave ${r.wave}`;
-  return r.cleared ? (WON[r.sector] ?? `${SECTORS[r.sector].name} is free`) : 'Shot down';
-};
-
-const story = (r: RunResult): string => {
-  if (r.mode === 'endless')
-    return r.best
-      ? 'Further than ever before. Halden wrote the number on the wall.'
-      : 'The light held for a while. It will hold longer next time.';
-  if (r.cleared) return BRIEFINGS[r.sector].after;
-  const left = SECTORS[r.sector].waves - r.wave;
-  if (r.bossLeft !== null)
-    return `${SECTORS[r.sector].bossName} had ${Math.max(1, Math.round(r.bossLeft * 100))}% left. Put your salvage to work and go again.`;
-  if (left <= 0)
-    return `${SECTORS[r.sector].bossName} was next. Your salvage is safe. Spend it in the hangar and go again.`;
-  return `You made it to wave ${Math.max(1, r.wave)} of ${SECTORS[r.sector].waves}. Your salvage is safe. Spend it in the hangar and go again.`;
-};
-
 export const Results = () => {
   const r = useStore(app.state, (a) => a.result);
   return r && <ResultPage r={r} />;
@@ -172,9 +150,10 @@ export const ResultPage = ({ r }: { r: RunResult }) => {
         <h1>{headline(r)}</h1>
         <p>{story(r)}</p>
       </header>
-      <div className={s.main} data-trip={won ? undefined : ''}>
+      <div className={s.main} data-lost={won ? undefined : ''}>
         {r.rank && <Rank result={r.rank} />}
         <div className={s.facts}>
+          {!won && <Hits r={r} />}
           <div className={s.score}>
             <span ref={score}>0</span>
             {r.best && <em>New best</em>}
@@ -184,9 +163,10 @@ export const ResultPage = ({ r }: { r: RunResult }) => {
             {DIFFICULTIES[r.difficulty].name}, {clock(r.time)}
           </p>
           {r.rank && <Lines result={r.rank} />}
+          {won && r.mode === 'sector' && !r.daily && <Medals sector={r.sector} won={r.medals} />}
           <Salvage r={r} />
         </div>
-        {!won && <Trip r={r} />}
+        {!won && <Way r={r} />}
         <Unlocks list={r.unlocked} opened={r.opened} />
       </div>
       <footer className={s.actions}>
@@ -199,7 +179,7 @@ export const ResultPage = ({ r }: { r: RunResult }) => {
               Hangar
             </Button>
             <Button tone="go" big first onPick={() => app.openMap()}>
-              {wayOn(r.sector)}
+              {r.daily ? 'Star chart' : wayOn(r.sector)}
             </Button>
           </>
         ) : (
@@ -208,8 +188,10 @@ export const ResultPage = ({ r }: { r: RunResult }) => {
             <Button icon="drone" onPick={() => app.openHangar()}>
               Hangar
             </Button>
-            <Button tone="go" big first sound="start" onPick={() => app.restart()}>
-              Try again
+            {r.checkpoint !== null && <Button onPick={() => app.restart()}>From the start</Button>}
+            <p className={s.reserve}>{reserveText(r)}</p>
+            <Button tone="go" big first sound="start" onPick={() => app.retry()}>
+              {goOn(r)}
             </Button>
           </>
         )}

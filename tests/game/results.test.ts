@@ -80,7 +80,7 @@ const after = (levels: number, o: Partial<SectorRecord> = {}): Profile => ({
   sectors: Object.fromEntries(
     SECTOR_ORDER.slice(0, levels).map((id) => [
       id,
-      { cleared: true, rank: 'B', score: 1, time: 1, difficulty: 'pilot', ...o },
+      { cleared: true, rank: 'B', score: 1, time: 1, difficulty: 'medium', ...o },
     ]),
   ),
 });
@@ -130,10 +130,10 @@ describe('after a flight', () => {
     expect(profile.scores).toEqual([]);
   });
 
-  it('breaking the shell opens Eclipse and the way beyond the sun, exactly once', () => {
+  it('breaking the shell opens the way beyond the sun, exactly once', () => {
     const p = after(4);
     const first = settle(p, flown(PERFECT, { sector: 'corona' }), watcher(p), true, 1000);
-    expect(first.result).toMatchObject({ finale: true, unlocked: ['wake', 'eclipse'] });
+    expect(first.result).toMatchObject({ finale: true, unlocked: ['wake'] });
     expect(first.profile).toMatchObject({ finished: true, starsBack: false });
     const again = settle(first.profile, flown(PERFECT, { sector: 'corona' }), watcher(first.profile), true, 2000);
     expect(again.result).toMatchObject({ finale: false, unlocked: [] });
@@ -290,13 +290,13 @@ describe('achievements', () => {
     expect(found).toContain('allS');
   });
 
-  it('the hard way is every level on Ace or harder', () => {
+  it('the hard way is every level on Hard', () => {
     const { w, found, f } = watch();
-    const p = after(10, { difficulty: 'ace' });
-    p.sectors.nest = { ...p.sectors.nest!, difficulty: 'pilot' };
+    const p = after(10, { difficulty: 'hard' });
+    p.sectors.nest = { ...p.sectors.nest!, difficulty: 'medium' };
     f.cleared(w, 'horizon', 'B', p);
     expect(found).not.toContain('hardWay');
-    p.sectors.nest.difficulty = 'eclipse';
+    p.sectors.nest.difficulty = 'hard';
     f.cleared(w, 'horizon', 'B', p);
     expect(found).toContain('hardWay');
   });

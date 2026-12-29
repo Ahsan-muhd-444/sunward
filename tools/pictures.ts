@@ -69,6 +69,27 @@ const JOBS: readonly Job[] = [
       await flyOn(page, 2.2);
     },
   },
+  screen('letter', "window.sunward.openLetter('cinder')"),
+  {
+    // The first level explains the dash to somebody who has never flown.
+    name: 'lesson',
+    go: async (page) => {
+      await page.evaluate("window.sunward.launch({ sector: 'rime', seed: 3, school: true })");
+      await page.waitForFunction("window.sunward.session?.world.phase === 'fight'", null, { timeout: 60_000 });
+      await page.evaluate(`(() => {
+        const s = window.sunward.session;
+        const w = s.world;
+        const still = { moveX: 0, moveZ: 0, target: null, fire: false, dash: false, nova: false, overdrive: false, pick: 0 };
+        for (let i = 0; i < 40000 && w.lesson?.id !== 'dash'; i++) {
+          const gift = w.pickups.items[0];
+          const rock = w.rocks.items[0];
+          const goal = w.pickups.count ? gift : rock;
+          w.step({ ...still, fire: true, target: goal ? { x: goal.x, z: Math.max(goal.z, w.pickups.count ? -30 : 4) } : null });
+        }
+      })()`);
+      await page.waitForTimeout(1500);
+    },
+  },
   flight('ice', { sector: 'rime', wave: 4 }, 5),
   flight('leviathan', { sector: 'tempest', wave: 'boss' }, 14),
   flight('anvil', { sector: 'foundry', wave: 'boss' }, 13),

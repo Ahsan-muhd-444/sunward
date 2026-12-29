@@ -1,4 +1,16 @@
-import type { BossId, Card, EnemyId, FriendlyShot, HostileShot, PickupId, RockSize, SunId, WeaponId } from './types';
+import type {
+  BossId,
+  Card,
+  EnemyId,
+  FriendlyShot,
+  HostileShot,
+  LessonId,
+  PickupId,
+  RockSize,
+  SunId,
+  ThreatId,
+  WeaponId,
+} from './types';
 
 /** What a shot ran into. Decides the sparks and the sound. */
 export type Surface = 'hull' | 'rock' | 'shield' | 'armor';
@@ -38,6 +50,13 @@ export type SimEvent =
   | { t: 'beamWarn'; x: number; z: number }
   | { t: 'beamFire'; x: number; z: number; width: number }
   | { t: 'pickup'; kind: PickupId; x: number; z: number; value: number; weapon: WeaponId }
+  | { t: 'lesson'; id: LessonId }
+  /** The player has done what the lesson asked for. `alone` is false when time ran out. */
+  | { t: 'lessonDone'; id: LessonId; alone: boolean }
+  /** Somebody the player has never met. */
+  | { t: 'meet'; id: ThreatId }
+  /** From here a lost flight can go on. */
+  | { t: 'checkpoint'; stage: number }
   /** Three gates come in. */
   | { t: 'gates' }
   /** One of them has been taken. */
@@ -59,6 +78,8 @@ export type SimEvent =
   /** A shot comes back from one of them. */
   | { t: 'glassHit'; x: number; z: number }
   | { t: 'rebirth'; x: number; z: number }
+  /** A Nova has saved the ship. `left` are still on board. */
+  | { t: 'lifeline'; x: number; z: number; left: number }
   | { t: 'reflex' }
   | { t: 'overdrive'; on: boolean }
   | { t: 'overdriveReady' }

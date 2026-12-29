@@ -1,7 +1,8 @@
 import type { Page } from '@playwright/test';
 import { SECTOR_ORDER } from '../src/content/sectors';
+import { THREAT_ORDER } from '../src/content/threats';
 import type { Profile } from '../src/game/profile';
-import type { ShipId } from '../src/sim/types';
+import type { LessonId, ShipId } from '../src/sim/types';
 import { expect, type Game } from './game';
 import type { Look } from './layout';
 
@@ -14,7 +15,7 @@ export const FLIGHTS: Partial<Profile> = {
     wave: i % 3 ? 0 : 24,
     rank: i % 3 ? 'S' : null,
     ship: 'mistral',
-    difficulty: 'eclipse',
+    difficulty: 'hard',
     at: 1_790_000_000_000 - i * 86_400_000,
   })),
 };
@@ -62,17 +63,20 @@ const PLANE = {
   },
 } as const;
 
-/** Puts everything on board that a ship can carry. The hints begin with the longest one. */
+/** Puts everything on board that a ship can carry. Nobody has to be introduced any more. */
 const fill = (page: Page): Promise<void> =>
-  page.evaluate((plane) => {
-    const session = window.sunward.session!;
-    const { player, score, stats } = session.world;
-    const carried = { ...plane, missiles: 3, drones: 2, droneT: 99, nova: player.stats.novaMax };
-    Object.assign(player, carried, { lives: 99, overdrive: 1 });
-    score.points = 1_234_567;
-    stats.salvage = 12_345;
-    for (const step of ['move', 'fire', 'dash'] as const) session['lesson']!['left'].delete(step);
-  }, PLANE);
+  page.evaluate(
+    ([plane, threats]) => {
+      const w = window.sunward.session!.world;
+      const { player, score, stats } = w;
+      for (const id of threats) w.known.add(id);
+      const carried = { ...plane, missiles: 3, drones: 2, droneT: 99, nova: player.stats.novaMax };
+      Object.assign(player, carried, { lives: 99, overdrive: 1 });
+      score.points = 1_234_567;
+      stats.salvage = 12_345;
+    },
+    [PLANE, THREAT_ORDER] as const,
+  );
 
 /** Four notes at once. More never show up. */
 const pickUp = (page: Page): Promise<void> =>
@@ -85,6 +89,38 @@ const pickUp = (page: Page): Promise<void> =>
 const flown = async (page: Page, seconds: number): Promise<void> => {
   await page.waitForFunction((t) => window.sunward.session!.world.time > t, seconds);
 };
+
+/** Puts a lesson on the display, although the flight stands still. `late` is how it looks after some time. */
+const teach = (page: Page, id: LessonId | null, still = true, late = false): Promise<void> =>
+  page.evaluate(
+    ([lesson, stop, long]) => {
+      const session = window.sunward.session!;
+      const w = session.world;
+      w.lesson = lesson && { id: lesson, still: stop, done: false, since: w.time - (long ? 60 : 0) };
+      session['feed'].update(w, 0);
+    },
+    [id, still, late] as const,
+  );
+
+/** Somebody new flies in at this place, and gets a ring and a card with a name. */
+const meet = (page: Page, x: number, z: number): Promise<void> =>
+  page.evaluate(
+    ([atX, atZ]) => {
+      const session = window.sunward.session!;
+      const w = session.world;
+      const e = w.spawnEnemy('needle', atX, atZ)!;
+      w.meeting = { id: e.kind, who: e.id, left: 99 };
+      session['feed'].update(w, 0);
+    },
+    [x, z] as const,
+  );
+
+const met = (page: Page): Promise<void> =>
+  page.evaluate(() => {
+    const session = window.sunward.session!;
+    session.world.meeting = null;
+    session['feed'].update(session.world, 0);
+  });
 
 /** New achievements fly in for a few seconds, and in a small window they may cover something. */
 const noAwards = (page: Page): Promise<void> =>
@@ -155,18 +191,31 @@ export const flights = async (game: Game, look: Look): Promise<void> => {
   await freeze(page, look, 'the name of the place');
   await flown(page, 5.5);
   await pickUp(page);
-  await expect(page.getByText('Overdrive slows the enemy')).toBeVisible();
   await page.waitForTimeout(400);
   await noAwards(page);
   await freeze(
     page,
     async (name) => {
-      await look(`${name}, with a hint`);
-      await page.evaluate(() => window.sunward.session!['lesson']!.stop());
       await look(name);
+      await teach(page, 'move');
+      await look('the first lesson');
+      await teach(page, 'overdrive', true, true);
+      await look('a lesson that takes long');
+      await teach(page, 'shield', false);
+      await look('a lesson to read');
+      await teach(page, null);
     },
     'the display in flight',
   );
+  for (const [x, z] of [
+    [-15, -26],
+    [15, -8],
+  ] as const) {
+    await meet(page, x, z);
+    await page.waitForTimeout(500);
+    await freeze(page, look, `the name card of an enemy at ${x}, ${z}`);
+    await met(page);
+  }
   // The same one twice stays until somebody takes it away. On a touch screen it waits for the end of the radio message.
   await page.evaluate(() => window.sunward.state.set({ awards: ['loaded', 'loaded'] }));
   await expect(page.getByText('Fully loaded')).toBeVisible({ timeout: 20_000 });
@@ -181,7 +230,16 @@ export const flights = async (game: Game, look: Look): Promise<void> => {
     window.sunward.back();
     window.sunward.closeOverlay();
   });
+};
 
+/** Gates, a boss, and the pause of somebody who has a checkpoint. */
+export const encounters = async (game: Game, look: Look): Promise<void> => {
+  const { page } = game;
+  await page.evaluate(() => window.sunward.launch({ sector: 'cinder', seed: 11 }));
+  await game.inFlight();
+  await fill(page);
+  // The name of the place is gone by now.
+  await flown(page, 5.5);
   // The longest cards there are. The gates need a moment until they stand still.
   await game.toGates([
     { kind: 'power', id: 'nanites', ranks: 1 },
@@ -198,12 +256,38 @@ export const flights = async (game: Game, look: Look): Promise<void> => {
   await freeze(page, look, 'the name of the boss');
   await page.waitForFunction(() => window.sunward.session!.world.phaseT > 7);
   await freeze(page, look, 'the fight with the boss');
+  await page.evaluate(() => {
+    window.sunward.session!.world.lessons.add('nova');
+    window.sunward.pause();
+  });
+  await expect(game.button(/^Back to the boss/)).toBeVisible();
+  await expect(game.button(/^Skip lessons/)).toBeVisible();
+  await look('the pause with everything in it');
+};
 
+/** The letters: the longest one, one that asks something, and one that was answered. */
+export const letters = async (game: Game, look: Look): Promise<void> => {
+  const { page } = game;
+  for (const id of ['cinder', 'horizon', 'beacon'] as const) {
+    await page.evaluate((sector) => window.sunward.openLetter(sector), id);
+    await arrived(page, 'letter');
+    await page.waitForTimeout(900);
+    await look(`the letter from ${id}`);
+  }
+};
+
+/** What stands there after a flight, won and lost, and the star chart after that. */
+export const afterwards = async (game: Game, look: Look): Promise<void> => {
+  const { page } = game;
   await page.evaluate(() => window.sunward.launch({ sector: 'rime', seed: 11 }));
   await game.inFlight();
   await game.hurry(true);
-  await expect(page.getByText('Endless is open')).toBeVisible({ timeout: 60_000 });
+  await expect(game.heading('A lamp in wool')).toBeVisible({ timeout: 60_000 });
   await noAwards(page);
+  await look('a first letter');
+  await page.evaluate(() => window.sunward.closeLetter());
+  await expect(page.getByText('Endless is open')).toBeVisible();
+  await page.waitForTimeout(3500);
   await look('a first win');
   await page.evaluate(() => window.sunward.launch({ sector: 'tempest', seed: 5 }));
   await game.inFlight();
@@ -211,6 +295,41 @@ export const flights = async (game: Game, look: Look): Promise<void> => {
   await expect(game.heading('Shot down')).toBeVisible({ timeout: 60_000 });
   await noAwards(page);
   await look('a lost flight');
+  // The fullest one there can be: three names, a checkpoint, a spare ship and the offer of an easier mode.
+  await page.evaluate(() => {
+    const { state } = window.sunward;
+    const r = state.get().result!;
+    state.set({
+      result: {
+        ...r,
+        killer: 'traffic',
+        hits: [
+          ['traffic', 3],
+          ['mirror', 12],
+          ['twins', 2],
+        ],
+        bossLeft: 0.42,
+        bestLeft: 0.31,
+        checkpoint: 4,
+        reserve: 3,
+        ships: 6,
+        easier: 'easy',
+      },
+    });
+  });
+  await look('a lost flight with everything in it');
+
+  await page.evaluate(() => {
+    const p = window.sunward.session!.world;
+    p.checkpoint = null;
+    p.save(4);
+    window.sunward.session!['hooks'].saved(p.checkpoint!);
+    window.sunward.openMap();
+  });
+  await arrived(page, 'map');
+  await page.evaluate(() => window.sunward.choose('tempest'));
+  await expect(game.button('Go on from the boss')).toBeVisible();
+  await look('the star chart with a checkpoint');
 };
 
 /** The film about the sun and the film about the stars, and the names after each of them. */

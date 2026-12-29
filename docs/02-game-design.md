@@ -10,24 +10,42 @@ into the dark: past a dead star and a frozen sea to a black hole. Colours, light
 
 ## The story
 
-Nine days ago the sun went dim, because the Shroud started to build its shell. Your own fleet is gone.
-You are only alive because your engine was broken that day and you had to stay in the hangar. Halden,
-who is alone in an observatory, talks to you over the radio.
+Nine days ago the sun went dim, because machines started to build a black shell around it. You fly alone. Three
+people talk to you. Wren is the voice in your cockpit. Halden sits in an observatory and tries to understand the machines.
+Noor is your little sister. She draws the sun before she forgets how big it is, and sends you the pictures.
 
-You can see your progress on the title screen: with every sector you win, more light gets through the
-shell. There is a short film after the fifth boss and another one after the tenth. The cuts land on
-the beat of the music.
+After every level you find something that the boss left behind, and there is a letter from Noor. The things do not fit
+to an enemy. The first boss carried a lamp, still lit and packed in wool. Why would a machine that steals light do that? Each
+letter ends with a question like this, and the next level knows a bit more. What is behind it all, I do not want to give
+away here.
 
-## What players told me about the first version
+The letters also show what the flight costs you. The first one took four hours to arrive. Close to the black hole time
+runs differently, and one from there took nine months.
 
-I put version 1 online and let people play it. They liked how it looks and how smooth it is. But three
-things came back again and again, and version 2 is built around them.
+Three letters ask for a decision, and the game remembers it:
 
-1. *It is too easy.* They were right. An autopilot that reacts as slowly as a normal player never lost
-   a ship in the old version, not in any sector.
-2. *I cannot tell which rocks can hit me.* There were rocks in the background as decoration, and they
-   looked like the dangerous ones.
-3. *There are not enough powers, and the ones there are do not change much.*
+- What happens to the two pilots you have beaten? Helping them costs you a spare ship in the next level.
+- What do you do with a nest that is asleep? One answer pays 400 salvage. The other one pays nothing, at least not now.
+- The last one decides which of two endings you see.
+
+On the star chart you can read every letter again. The title screen shows how much of the shell is gone, and there is a
+short film after the fifth boss and after the tenth one. The cuts land on the beat of the music.
+
+## What players told me
+
+Version 1 was too easy, some rocks in the background looked like the dangerous ones, and the powers did not change much.
+Version 2 fixed that and made everything a lot harder. Then I played level 1 myself, and it was not hard, it was unfair.
+I got hit by things that I could not avoid, and nobody had told me what the keys do.
+
+So before version 3 I read about how the best shooters do it, and compared them with mine. What I took from them:
+
+- Very hard games can still feel fair. Players accept a loss if they saw the danger, had time to move and do not lose
+  much. In Super Meat Boy you are back right away.
+- *World 1-1* in Super Mario Bros. and the training level of Star Fox 64 teach by letting you do things instead of reading about them.
+- In Halo the enemies act differently in each mode. Hades has a mode that helps you a little more after every loss.
+- A button that is only useful sometimes gets forgotten. The dash and the Nova need a reason in every fight.
+
+Some things were already good in Sunward and stayed: you can see what is dangerous, there is a lot in it, and it is free.
 
 ## What you see
 
@@ -72,31 +90,51 @@ Each sector has ten waves and then the boss. A flight takes four to seven minute
 
 ## How hard it is
 
-Every sector is a clear step up from the one before. Enemies get tougher, shots hit harder and fly
-faster, and more things happen at the same time. Two things have a limit, though: the speed of shots and
-the time of a warning. Something that you cannot see coming is not hard, only unfair.
+There are three modes, and you can change them on the star chart before every flight. Nothing gets lost when you do.
 
-A few rules keep it fair:
+| | Easy | Medium | Hard |
+|---|---|---|---|
+| Enemies that may attack at the same time in level 1 | 2 | 3 | 6 |
+| Time of a warning | 40% longer | normal | 20% shorter |
+| Seconds a shot is in the air at least | 1.3 | 1 | 0.7 |
+| Seconds you are safe after a hit | 2.2 | 1.6 | 1 |
+| Checkpoints | after every gate and before the boss | after the second gate and before the boss | before the boss |
+| A Nova on board saves your ship | always | once per flight | no |
+| Extra ship for every lost try | yes, up to 3 | yes, up to 3 | no |
 
-- A new ship is lost after four normal shots. But no single hit can take a ship that still has its full shield.
+Every level is a step up from the one before. Level 1 is friendly in all modes. The last levels on Medium and Hard are made
+so that you lose a few times first. But you lose to something that you have seen, and next time you know it.
+
+These rules hold in every mode:
+
 - Before every beam there is a thin red line. Tests prove that even the slowest ship can still get out of the way
   without its dash. There is one exception, a light that sweeps over the whole stage. That one is what the dash is for.
-- Every third rock in a storm comes straight at you, so waiting in a corner does not work.
-- There is no long break in a boss fight, and whoever does not move loses.
+- Nobody shoots from close range.
+- No single hit can take a ship that still has its full shield.
+- After a loss the game says what hit you most and what helps against it. After two losses in a row it offers an easier mode.
+  It never changes the mode by itself.
 
 I set the numbers with autopilots that react like people. They see everything a little late and their hands are
-not exact. These are the flights they won out of 12, on the normal difficulty and with the three lives
-that every player has:
+not exact. This is how many of five flights they won at the first try, without a checkpoint:
 
-| Sector | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
+| Level | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
 |---|---|---|---|---|---|---|---|---|---|---|
-| Normal player | 10 | 7 | 1 | 2 | 0 | 0 | 0 | 0 | 0 | 0 |
-| Good player | 12 | 12 | 12 | 12 | 11 | 9 | 5 | 5 | 1 | 0 |
-| Expert | 12 | 12 | 12 | 12 | 12 | 12 | 12 | 12 | 9 | 4 |
+| Beginner on Easy | 5 | 5 | 5 | 5 | 5 | 5 | 5 | 5 | 5 | 5 |
+| Beginner on Medium | 5 | 3 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| Normal player on Medium | 5 | 5 | 5 | 5 | 5 | 5 | 3 | 5 | 4 | 2 |
+| Good player on Hard | 5 | 5 | 5 | 5 | 5 | 5 | 2 | 4 | 0 | 0 |
 
 A real player learns the waves and gets better, which the autopilot does not. So the table shows a first try, not
-the end of the road. If a sector is too much, there is a softer difficulty called Cadet, and for people who want
-more there are Ace and Eclipse.
+the end of the road. With the checkpoints and the extra ships, the beginner on Medium also gets further than this.
+
+## The first level
+
+It is a normal level, but it teaches the game on the way: flying, shooting, collecting, dashing, the shield, the Nova, the
+Overdrive and the gates. One thing at a time. The fight stands still, a ring shows where to look, and it goes on when you
+have done it. If you know all this, you can skip it in the pause menu, and you can fly it again from the star chart.
+
+Later there is something new in every level. When you meet a new enemy or a new danger for the first time, the game
+stops for a moment and puts its name next to it, with one line about how to beat it.
 
 ## Enemies
 
@@ -160,8 +198,8 @@ weapon can melt together with the right power, and then a gate offers you its go
 |---|---|
 | Shield | Takes damage first and recharges after a few seconds without a hit |
 | Hull | Only comes back through repair pickups. No hull means one life lost |
-| Dash | A quick roll. Shots pass through you while it lasts |
-| Nova | Clears all enemy shots and damages everything on the screen |
+| Dash | A quick roll. Shots pass through you while it lasts, break, and fill the Overdrive |
+| Nova | Clears all enemy shots and damages everything on the screen. On Easy and Medium it can also save a ship that would be lost |
 | Overdrive | Fills when you destroy things and when shots nearly hit you. While it runs, the enemy is slow and you fire 75% faster |
 | Sunheart | A rare pickup. For seven seconds you are made of gold and can ram everything |
 
@@ -177,6 +215,16 @@ Kills in a row raise the multiplier up to ×8. It drops when you wait too long o
 hit. At the end of a sector you get a rank from S to D. It counts how many enemies you destroyed, the
 damage you took, your best chain, your accuracy and the near misses. Later sectors forgive a bit more damage. If you
 lose a ship you cannot get an S.
+
+## One more flight
+
+Every level has three medals in each mode: one for the win, one for losing no ship, and one for a goal of its own, like
+beating Anvil in less than 75 seconds. They open nothing, so nobody has to collect them. The title screen always shows the
+next small goal, for example "Harrow had 40% left".
+
+The flight of the day is the same for everybody. It takes you to a level that you have already won, with one rule that is
+different: bigger groups, twice as many rocks, or slow shots and more of them. If you miss a day, nothing happens. I left
+out everything that would punish you for not playing.
 
 ## After a flight
 

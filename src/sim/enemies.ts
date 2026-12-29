@@ -14,21 +14,37 @@ import { FIRE } from '@/content/enemies';
 import { samplePath } from '@/content/paths';
 import { ARENA, STEP } from './config';
 import { killEnemy, lightMines, MINE_LIT } from './damage';
-import { warning } from './heat';
 import { tug } from './powers';
 import type { Enemy, EnemyId, HostileShot } from './types';
 import type { World } from './world';
 
-/** A Dart takes aim, locks its course and rushes a moment later. That moment belongs to the player. */
-export const DART_LOCK = 0.42;
-export const DART_RUSH = 0.72;
+/**
+ * Seconds that a ship glows before it attacks. The mode makes them longer or shorter. A Dart takes aim first, then it
+ * holds its course for a moment, and that moment belongs to the player.
+ */
+const GLOW = {
+  mite: 0.55,
+  hornet: 0.55,
+  weaver: 0.55,
+  bulwark: 0.75,
+  brood: 0.8,
+  hound: 0.75,
+  hydra: 0.8,
+  needle: 1.25,
+  prism: 1.35,
+  lash: 1.2,
+  mine: 0.7,
+} as const;
+export const DART = { aim: 0.5, hold: 0.72, top: 54 } as const;
+/** A Needle stops turning so long before its beam burns. */
+const NEEDLE_HOLD = 0.55;
 
 /** A Pod sinks at this speed, and opens when it is this close to the ship. It swells for a moment before. */
-const POD = { sink: 6.5, opens: -11.5, swell: 0.6 } as const;
+const POD = { sink: 6.5, opens: -13, swell: 0.75 } as const;
 
 /**
- * From these sectors on, the same ships fire more. They have seen how the plane flies.
- * `MITE` lists the sectors in which one more shot is added.
+ * From this sector on, the same ships fire more. They have seen how the plane flies. On Easy that comes two sectors
+ * later, on Hard one sooner. `MITE` lists the steps at which one more shot is added.
  */
 const VETERAN = { dart: 2, hornet: 5, weaver: 5, bulwark: 6 } as const;
 const MITE = [3, 7] as const;
@@ -39,7 +55,10 @@ const MINE = { feels: 13, drift: 5.5 } as const;
 const here = { x: 0, y: 0, z: 0 };
 const ahead = { x: 0, y: 0, z: 0 };
 
-const tempo = (w: World, e: Enemy): number => w.tempo * (e.elite ? 1.25 : 1);
+/** Whether the enemies have seen enough of the war for the bigger volley that comes with sector `from`. */
+const veteran = (w: World, from: number): boolean => w.heat.level + w.difficulty.early >= from;
+
+const tempo = (w: World, e: Enemy): number => w.tempo * hurry(e);
 
 const shoot = (
   w: World,
@@ -86,8 +105,60 @@ const burstAround = (
 const muzzle = (w: World, e: Enemy, kind: HostileShot, size = 1): void =>
   w.emit({ t: 'enemyFire', kind, x: e.x - Math.sin(e.heading) * e.r, z: e.z - Math.cos(e.heading) * e.r, size });
 
-const canFire = (w: World, e: Enemy): boolean =>
-  w.player.alive && Math.abs(e.y) < 1 && e.z > -56 && e.z < w.player.z - 5 && Math.abs(e.x) < 25;
+/**
+ * Can the ship see it coming? Everybody attacks from the front, on the screen, and from so far away that a shot of
+ * this speed is on its way for a while. Whoever flies right up to an enemy is safe from its guns.
+ */
+const inSight = (w: World, e: Enemy, speed = 0): boolean => {
+  const p = w.player;
+  if (!p.alive || Math.abs(e.y) >= 1 || e.z < -50 || Math.abs(e.x) > 21 || e.z > p.z - 9) return false;
+  return Math.hypot(p.x - e.x, p.z - e.z) > w.pace(speed) * w.difficulty.flight + e.r + 0.5;
+};
+
+/** Only a few may attack at the same time. The others wait until somebody is done. */
+const takeTurn = (w: World, e: Enemy, seconds: number): boolean => {
+  let busy = 0;
+  const { enemies } = w;
+  for (let i = 0; i < enemies.count; i++) {
+    const other = enemies.items[i]!;
+    if (other.turnT > 0 && !other.dead) busy++;
+  }
+  if (busy >= w.attackers) return false;
+  e.turnT = seconds;
+  return true;
+};
+
+const hurry = (e: Enemy): number => (e.elite ? 1.25 : 1);
+
+/** Ends an attack. The next one comes after `rest` seconds, and sooner the further into the war. */
+const relax = (e: Enemy, rest: number): void => {
+  e.charge = 0;
+  e.warnT = 0;
+  e.fireT = rest;
+};
+
+/**
+ * Every attack goes the same way: rest, wait for a turn, glow, fire. True at the moment it fires. `lasts` is how
+ * long it goes on from there.
+ */
+const attacks = (w: World, e: Enemy, dt: number, glow: number, speed: number, lasts = 0): boolean => {
+  if (e.warnT <= 0) {
+    e.fireT -= dt * tempo(w, e);
+    if (e.fireT > 0 || !inSight(w, e, speed)) return false;
+    const warn = w.warn(glow, hurry(e));
+    if (!takeTurn(w, e, warn + lasts)) return false;
+    e.warnT = e.warnMax = warn;
+  }
+  e.warnT -= dt;
+  e.charge = clamp01(1 - e.warnT / e.warnMax);
+  if (e.warnT > 0) return false;
+  e.warnT = 0;
+  if (inSight(w, e, speed)) return true;
+  // The ship has come too close, or got away.
+  e.turnT = 0;
+  relax(e, 0.4);
+  return false;
+};
 
 const facePlayer = (w: World, e: Enemy, rate: number, dt: number): void => {
   const before = e.heading;
@@ -145,7 +216,7 @@ const followPath = (e: Enemy, dt: number): boolean => {
 const hunt = (w: World, e: Enemy, t: number, dt: number): void => {
   e.y = damp(e.y, 0, 4, dt);
   if (t > 0.5 && e.z < w.player.z - 4 && w.player.alive) facePlayer(w, e, 2.4, dt);
-  const v = lerp(9, 21, clamp01((t - 0.3) * 0.9)) * w.heat.speed;
+  const v = w.pace(lerp(9, 21, clamp01((t - 0.3) * 0.9)));
   e.x -= Math.sin(e.heading) * v * dt;
   e.z -= Math.cos(e.heading) * v * dt;
 };
@@ -181,14 +252,11 @@ const BEHAVIOUR: Record<EnemyId, Behaviour> = {
   mite(w, e, dt) {
     if (e.path) {
       if (!followPath(e, dt)) e.dead = true;
-      if (e.a > 0) {
-        e.fireT -= dt * tempo(w, e);
-        if (e.fireT <= 0 && canFire(w, e)) {
-          e.fireT = 1.3 + w.rng.next() * 0.8;
-          const count = MITE.reduce((n, from) => n + Number(w.heat.level >= from), 1);
-          spray(w, e, 'orb', w.aim(e.x, e.z, 0.1), count, 0.12, 16.5, FIRE.shot, 0.38);
-          muzzle(w, e, 'orb', 0.7);
-        }
+      if (e.a > 0 && attacks(w, e, dt, GLOW.mite, 16.5)) {
+        const count = MITE.reduce((n, from) => n + Number(veteran(w, from)), 1);
+        spray(w, e, 'orb', w.aim(e.x, e.z, 0.1), count, 0.12, 16.5, FIRE.shot, 0.38);
+        muzzle(w, e, 'orb', 0.7);
+        relax(e, 1.3 + w.rng.next() * 0.8);
       }
       return;
     }
@@ -207,12 +275,20 @@ const BEHAVIOUR: Record<EnemyId, Behaviour> = {
         facePlayer(w, e, 5, dt);
         break;
       case 1: {
-        // Aims for a moment, then locks its course so the player has a chance to dodge.
-        e.timer += dt * tempo(w, e);
-        e.charge = clamp01(e.timer / DART_RUSH);
-        if (e.timer < DART_LOCK) facePlayer(w, e, 6.5, dt);
+        // Waits for its turn and takes aim. Then it holds its course, so the player has a chance to step aside.
+        e.timer += dt;
+        const hold = w.warn(DART.hold, hurry(e));
+        if (e.warnT <= 0) {
+          facePlayer(w, e, 6.5, dt);
+          const all = w.warn(DART.aim, hurry(e)) + hold;
+          if (e.timer < 0 || !inSight(w, e) || !takeTurn(w, e, all + 0.5)) break;
+          e.warnT = e.warnMax = all;
+        }
+        e.warnT -= dt;
+        e.charge = clamp01(1 - e.warnT / e.warnMax);
+        if (e.warnT > hold) facePlayer(w, e, 6.5, dt);
         e.x += Math.sin(e.age * 90) * 0.03 * e.charge;
-        if (e.timer >= DART_RUSH) {
+        if (e.warnT <= 0) {
           e.state = 2;
           e.speed = 14;
           e.fireT = 0.1;
@@ -222,12 +298,12 @@ const BEHAVIOUR: Record<EnemyId, Behaviour> = {
       }
       default:
         e.charge = damp(e.charge, 0.6, 4, dt);
-        e.speed = damp(e.speed, 60, 6, dt);
+        e.speed = damp(e.speed, w.pace(DART.top), 6, dt);
         e.x -= Math.sin(e.heading) * e.speed * dt;
         e.z -= Math.cos(e.heading) * e.speed * dt;
         // Whoever only steps aside runs into the shards that they leave behind.
         e.fireT -= dt;
-        if (w.heat.level >= VETERAN.dart && e.burst < 4 && e.fireT <= 0) {
+        if (veteran(w, VETERAN.dart) && e.burst < 4 && e.fireT <= 0) {
           e.burst++;
           e.fireT = 0.09;
           for (const side of [-1, 1]) shoot(w, e, 'shard', e.heading + (side * Math.PI) / 2, 6.5, FIRE.light, 0.36);
@@ -253,49 +329,57 @@ const BEHAVIOUR: Record<EnemyId, Behaviour> = {
     e.x = e.hx + Math.sin(t * 0.9 + e.id) * 3.4 - Math.sin(e.id) * 3.4 * Math.exp(-t * 2);
     e.z = e.hz + Math.sin(t * 0.65 + e.id * 2) * 1.4;
     facePlayer(w, e, 3, dt);
-    e.fireT -= dt * tempo(w, e);
-    e.charge = e.burst > 0 ? 1 : clamp01(1 - e.fireT / 0.4);
-    if (e.fireT <= 0 && canFire(w, e)) {
-      const h = w.aim(e.x, e.z, 0.16);
-      const more = Number(w.heat.level >= VETERAN.hornet);
-      if (e.b > 0) {
-        // Whoever only ran away from the row of shots now runs into this.
-        spray(w, e, 'orb', h, (e.elite ? 7 : 5) + more * 2, 0.2, 15);
-        muzzle(w, e, 'orb', 1.4);
-        e.b = 0;
-        e.fireT = 1.35 + w.rng.next() * 0.4;
-      } else {
-        if (e.burst <= 0) e.burst = (e.elite ? 5 : 4) + more;
-        spray(w, e, 'orb', h, e.elite ? 2 : 1, 0.24, 18.5);
+    const more = Number(veteran(w, VETERAN.hornet));
+    if (e.burst > 0) {
+      // Four in a row. Whoever flies up to it cuts the row short.
+      e.charge = 1;
+      e.fireT -= dt;
+      if (e.fireT > 0) return;
+      const clear = inSight(w, e, 18.5);
+      if (clear) {
+        spray(w, e, 'orb', w.aim(e.x, e.z, 0.16), e.elite ? 2 : 1, 0.24, 18.5);
         muzzle(w, e, 'orb');
-        e.burst--;
-        e.b = e.burst > 0 ? 0 : 1;
-        e.fireT = e.burst > 0 ? 0.12 : 1.1 + w.rng.next() * 0.3;
       }
+      e.burst = clear ? e.burst - 1 : 0;
+      e.fireT = 0.12;
+      if (e.burst <= 0) relax(e, 1.1 + w.rng.next() * 0.3);
+      return;
     }
-    if (t > 13 && e.burst <= 0) {
+    if (t > 13 && e.warnT <= 0) {
       e.state = 2;
       e.timer = 0;
       e.charge = 0;
+      return;
     }
+    if (!attacks(w, e, dt, GLOW.hornet, 18.5, 0.6)) return;
+    if (e.b > 0) {
+      // Whoever only ran away from the row of shots now runs into this.
+      spray(w, e, 'orb', w.aim(e.x, e.z, 0.16), (e.elite ? 7 : 5) + more * 2, 0.2, 15);
+      muzzle(w, e, 'orb', 1.4);
+      e.b = 0;
+      relax(e, 1.35 + w.rng.next() * 0.4);
+      return;
+    }
+    e.burst = (e.elite ? 5 : 4) + more;
+    e.b = 1;
+    e.fireT = 0;
   },
 
   weaver(w, e, dt) {
     // A spinning blade that swings from side to side on its way down.
     e.y = damp(e.y, 0, 2.6, dt);
     const swing = e.b || 9;
-    e.z += (e.z < -34 ? 24 : 5) * dt;
+    // It takes its time as long as it can attack. Close to the ship it only wants to get past.
+    e.z += (e.z < -34 ? 24 : e.z < -14 ? 3.6 : 8) * dt;
     e.x = clamp(e.hx, -ARENA.halfW + swing, ARENA.halfW - swing) + Math.sin(e.age * 1.3 + e.a) * swing;
     e.heading += dt * (3.4 + e.charge * 6);
-    e.fireT -= dt * tempo(w, e);
-    e.charge = clamp01(1 - e.fireT / 0.45);
-    if (e.fireT <= 0 && canFire(w, e)) {
-      const more = Number(w.heat.level >= VETERAN.weaver);
+    if (attacks(w, e, dt, GLOW.weaver, e.burst % 2 === 0 ? 14.5 : 10.5)) {
+      const more = Number(veteran(w, VETERAN.weaver));
       if (e.burst++ % 2 === 0)
         spray(w, e, 'shard', w.aim(e.x, e.z), (e.elite ? 7 : 5) + more * 2, 0.27, 14.5, FIRE.light, 0.4);
       else burstAround(w, e, 'shard', (e.elite ? 14 : 10) + more * 4, 10.5, FIRE.light, 0.4);
       muzzle(w, e, 'shard', 1.2);
-      e.fireT = 1.3 + w.rng.next() * 0.3;
+      relax(e, 1.3 + w.rng.next() * 0.3);
     }
   },
 
@@ -339,7 +423,7 @@ const BEHAVIOUR: Record<EnemyId, Behaviour> = {
     }
     e.timer += dt;
     e.charge = 0.5 + 0.5 * Math.sin(e.timer * 60);
-    if (e.timer < 0.55) return;
+    if (e.timer < w.warn(GLOW.mine)) return;
     burstAround(w, e, 'shard', 12, 11.5, FIRE.light, 0.36);
     w.emit({ t: 'mineBlast', x: e.x, z: e.z });
     e.dead = true;
@@ -362,8 +446,9 @@ const BEHAVIOUR: Record<EnemyId, Behaviour> = {
     if (e.state === 1) {
       facePlayer(w, e, 2.6, dt);
       e.timer -= dt;
-      if (e.timer > 0) return;
-      const warm = warning(1.05, tempo(w, e));
+      if (e.timer > 0 || !inSight(w, e)) return;
+      const warm = w.warn(GLOW.needle, hurry(e));
+      if (!takeTurn(w, e, warm + 0.4)) return;
       const id = e.id;
       w.spawnBeam({
         x: e.x,
@@ -389,7 +474,7 @@ const BEHAVIOUR: Record<EnemyId, Behaviour> = {
     // Tracks the player while the warning line shows, then holds still and fires.
     e.timer += dt;
     e.charge = clamp01(e.timer / e.a);
-    if (e.timer < e.a - 0.38) facePlayer(w, e, 0.85, dt);
+    if (e.timer < e.a - w.warn(NEEDLE_HOLD, hurry(e))) facePlayer(w, e, 0.85, dt);
     if (e.timer > e.a) e.z -= Math.max(0, 1 - (e.timer - e.a) * 4) * 5 * dt;
     if (e.timer > e.a + 0.75) {
       e.charge = 0;
@@ -429,10 +514,8 @@ const BEHAVIOUR: Record<EnemyId, Behaviour> = {
       e.shieldDown -= dt;
       if (e.shieldDown <= 0) e.shield = e.shieldMax;
     }
-    e.fireT -= dt * tempo(w, e);
-    e.charge = clamp01(1 - e.fireT / 0.55);
-    if (e.fireT <= 0 && canFire(w, e)) {
-      const more = Number(w.heat.level >= VETERAN.bulwark);
+    if (attacks(w, e, dt, GLOW.bulwark, e.burst % 2 === 0 ? 12 : 10)) {
+      const more = Number(veteran(w, VETERAN.bulwark));
       if (e.burst++ % 2 === 0) {
         spray(w, e, 'heavy', e.heading, (e.elite ? 5 : 3) + more * 2, 0.24, 12, FIRE.heavy, 0.72);
         muzzle(w, e, 'heavy', 1.6);
@@ -440,7 +523,7 @@ const BEHAVIOUR: Record<EnemyId, Behaviour> = {
         burstAround(w, e, 'orb', (e.elite ? 18 : 12) + more * 4, 10);
         muzzle(w, e, 'orb', 1.4);
       }
-      e.fireT = 1.25;
+      relax(e, 1.25);
     }
   },
 
@@ -448,8 +531,8 @@ const BEHAVIOUR: Record<EnemyId, Behaviour> = {
     if (e.state === 0) {
       if (flyIn(e, 3)) {
         e.state = 1;
-        e.fireT = 0.8;
-        e.b = 3.2;
+        e.fireT = 3.2;
+        e.b = 0.8;
         e.timer = 0;
       }
       e.heading = Math.PI;
@@ -464,10 +547,8 @@ const BEHAVIOUR: Record<EnemyId, Behaviour> = {
       e.state = 1;
       e.hz += 7 * dt;
     }
-    e.fireT -= dt * tempo(w, e);
     e.b -= dt * tempo(w, e);
-    e.charge = Math.max(clamp01(1 - e.fireT / 0.6), clamp01(1 - e.b / 0.5) * 0.7);
-    if (e.fireT <= 0) {
+    if (e.b <= 0) {
       const side = e.burst++ % 2 === 0 ? 1 : -1;
       for (let i = 0; i < 5; i++) {
         w.spawnEnemy('mite', e.x + side * 3.2, e.z + 0.5 + i * 0.4, {
@@ -476,12 +557,12 @@ const BEHAVIOUR: Record<EnemyId, Behaviour> = {
         });
       }
       w.emit({ t: 'launch', x: e.x, z: e.z });
-      e.fireT = 3.4;
+      e.b = 3.6;
     }
-    if (e.b <= 0 && canFire(w, e)) {
+    if (attacks(w, e, dt, GLOW.brood, 11)) {
       burstAround(w, e, 'orb', 20, 11);
       muzzle(w, e, 'orb', 2);
-      e.b = 2.6;
+      relax(e, 2.2);
     }
   },
 
@@ -499,25 +580,24 @@ const BEHAVIOUR: Record<EnemyId, Behaviour> = {
       if (!there) return;
       e.state = 1;
       e.vx = 0;
-      e.timer = e.burst > 0 ? 0.85 : 0.5;
+      e.fireT = 0.2;
       return;
     }
     facePlayer(w, e, 5, dt);
-    e.timer -= dt * tempo(w, e);
     if (e.state === 1) {
-      e.charge = clamp01(1 - e.timer / 0.7);
-      if (e.timer > 0 || !canFire(w, e)) return;
+      if (!attacks(w, e, dt, GLOW.hound, 13.5)) return;
       // They leave to the sides and come back in a curve, so running straight away is the worst idea.
       const count = e.elite ? 2 : 1;
       for (let i = 0; i < count; i++)
         for (const side of [-1, 1]) shoot(w, e, 'seeker', e.heading + side * (0.75 + i * 0.5), 13.5, FIRE.shot, 0.5);
       muzzle(w, e, 'seeker', 1.3);
-      e.charge = 0;
+      relax(e, 0);
       e.burst++;
       e.state = 2;
       e.timer = 0.75;
       return;
     }
+    e.timer -= dt * tempo(w, e);
     if (e.timer > 0) return;
     if (e.burst >= 7) {
       e.state = 3;
@@ -587,18 +667,19 @@ const BEHAVIOUR: Record<EnemyId, Behaviour> = {
       e.heading = damp(e.heading, want, 9, dt);
       e.timer -= dt * tempo(w, e);
       // It never fires before it has finished turning, or there would be no way out on one side.
-      if (e.timer > 0 || !canFire(w, e) || Math.abs(want - e.heading) > 0.08) return;
+      if (e.timer > 0 || !inSight(w, e) || Math.abs(want - e.heading) > 0.08) return;
       if (e.burst >= 6) {
         e.state = 4;
         e.timer = 0;
         return;
       }
+      const warm = w.warn(GLOW.prism, hurry(e));
+      const rate = Math.min(PRISM_FASTEST, w.pace(0.42)) * (e.elite ? 1.2 : 1);
+      const live = (gap / 2 + PRISM_EXTRA) / rate;
+      if (!takeTurn(w, e, warm + live)) return;
       // Back the way it came, unless the ship has no room on that side.
       const side = Math.sign(e.a) || w.rng.sign();
       e.a = Math.abs(w.player.x) > 5 ? Math.sign(w.player.x) * -1 : -side;
-      const warm = warning(1.15, tempo(w, e));
-      const rate = Math.min(PRISM_FASTEST, 0.42 * w.heat.speed) * (e.elite ? 1.2 : 1);
-      const live = (gap / 2 + PRISM_EXTRA) / rate;
       const id = e.id;
       for (let i = 0; i < beams; i++) {
         w.spawnBeam({
@@ -655,23 +736,27 @@ const BEHAVIOUR: Record<EnemyId, Behaviour> = {
     e.vx = (e.x - before) / dt;
     if (e.timer > 24) e.hz += 6 * dt;
     e.z = e.hz + Math.sin(e.timer * 0.8) * 1.1;
-    e.fireT -= dt * tempo(w, e);
     if (e.burst > 0) {
       // Three necks: three streams that wind from side to side, with a lane between each two of them.
       e.charge = 1;
+      e.fireT -= dt;
       if (e.fireT > 0) return;
       const k = 9 - e.burst;
       const lanes = e.elite ? 5 : 3;
-      spray(w, e, 'orb', e.a + Math.sin(k * 0.8) * 0.13 * e.b, lanes, 0.36, 16);
-      muzzle(w, e, 'orb', 1.2);
-      e.burst--;
-      e.fireT = e.burst > 0 ? 0.17 : 1.15;
+      const clear = inSight(w, e, 16);
+      if (clear) {
+        spray(w, e, 'orb', e.a + Math.sin(k * 0.8) * 0.13 * e.b, lanes, 0.36, 16);
+        muzzle(w, e, 'orb', 1.2);
+      }
+      e.burst = clear ? e.burst - 1 : 0;
+      e.fireT = 0.17;
+      if (e.burst <= 0) relax(e, 1.15);
       return;
     }
     facePlayer(w, e, 1.6, dt);
-    e.charge = clamp01(1 - e.fireT / 0.6);
-    if (e.fireT > 0 || !canFire(w, e)) return;
+    if (!attacks(w, e, dt, GLOW.hydra, 16, 1.6)) return;
     e.burst = 9;
+    e.fireT = 0;
     e.a = w.aim(e.x, e.z, 0.1);
     e.b = w.rng.sign();
   },
@@ -694,16 +779,19 @@ const BEHAVIOUR: Record<EnemyId, Behaviour> = {
       return;
     }
     if (!w.player.alive) return;
-    e.timer += dt * Math.sqrt(tempo(w, e));
-    e.charge = 0.8 + 0.2 * clamp01(e.timer / POD.swell);
-    if (e.timer < POD.swell) return;
+    e.timer += dt;
+    const swell = w.warn(POD.swell, hurry(e));
+    e.charge = 0.8 + 0.2 * clamp01(e.timer / swell);
+    if (e.timer < swell) return;
     const count = e.elite ? 6 : 4;
     for (let i = 0; i < count; i++) {
       const side = i - (count - 1) / 2;
       w.spawnEnemy('mite', e.x + side * 0.9, e.z, { heading: e.heading - side * 0.75, y: -0.4 });
     }
-    burstAround(w, e, 'orb', e.elite ? 14 : 10, 10.5);
-    muzzle(w, e, 'orb', 1.6);
+    if (inSight(w, e, 10.5)) {
+      burstAround(w, e, 'orb', e.elite ? 14 : 10, 10.5);
+      muzzle(w, e, 'orb', 1.6);
+    }
     w.emit({ t: 'launch', x: e.x, z: e.z });
     e.dead = true;
   },
@@ -717,7 +805,7 @@ const join = (w: World, a: Enemy, b: Enemy): void => {
     z: a.z,
     heading: 0,
     width: 0.9,
-    warm: warning(1, tempo(w, a)),
+    warm: w.warn(GLOW.lash, hurry(a)),
     live: 30,
     follow: (beam) => {
       if (a.dead || b.dead || a.id !== ids[0] || b.id !== ids[1]) return false;
@@ -744,15 +832,18 @@ export const updateEnemies = (w: World, dt: number): void => {
     e.pbank = e.bank;
     e.age += dt;
     e.flash = Math.max(0, e.flash - dt * 9);
+    e.turnT -= dt;
     if (e.dead) continue;
     // Its own way first, and on top of that whatever pulls it.
     e.x -= e.tugX;
     e.z -= e.tugZ;
+    w.source = e.kind;
     BEHAVIOUR[e.kind](w, e, dt);
     if (w.hole.left > 0 || e.tugX !== 0 || e.tugZ !== 0) tug(w, e, STEP);
     e.x += e.tugX;
     e.z += e.tugZ;
   }
+  w.source = 'rock';
   // Behaviours can spawn new enemies, so removal happens in a second pass.
   for (let i = enemies.count - 1; i >= 0; i--) {
     const e = enemies.items[i]!;

@@ -1,7 +1,7 @@
 import type { Keys } from '../src/game/settings';
-import { AT_THE_HOLE, HALFWAY, test } from './game';
+import { AT_THE_HOLE, HALFWAY, type Saved, test } from './game';
 import { inEveryShape, type Shape } from './layout';
-import { farOut, films, FLIGHTS, flights, menus } from './tour';
+import { afterwards, encounters, farOut, letters, films, FLIGHTS, flights, menus } from './tour';
 
 /** Windows that people really have. */
 const WINDOWS: readonly Shape[] = [
@@ -39,6 +39,16 @@ const TOUCH: readonly Shape[] = [
   [820, 1180],
 ];
 
+/** The largest display is the hardest to fit, and so are keys with long names. */
+const FULL: Saved = {
+  profile: { upgrades: { hull: 3, shield: 3, damage: 3, nova: 5 } },
+  settings: {
+    hudScale: 1.3,
+    showFps: true,
+    keys: { nova: ['NumpadMultiply', ''], overdrive: ['NumpadSubtract', ''] } as Keys,
+  },
+};
+
 test.describe('nothing is cut off, covered or on top of something else, whatever shape the screen has', () => {
   test.slow();
 
@@ -52,17 +62,24 @@ test.describe('nothing is cut off, covered or on top of something else, whatever
     await farOut(game, await inEveryShape(page, isMobile ? TOUCH : WINDOWS));
   });
 
-  test('in flight and after it', async ({ game, page, isMobile }) => {
-    await game.start({
-      profile: { upgrades: { hull: 3, shield: 3, damage: 3, nova: 5 } },
-      // The largest display is the hardest to fit, and so are keys with long names.
-      settings: {
-        hudScale: 1.3,
-        showFps: true,
-        keys: { nova: ['NumpadMultiply', ''], overdrive: ['NumpadSubtract', ''] } as Keys,
-      },
-    });
+  test('in flight', async ({ game, page, isMobile }) => {
+    await game.start(FULL);
     await flights(game, await inEveryShape(page, isMobile ? TOUCH : WINDOWS));
+  });
+
+  test('at the gates and the boss', async ({ game, page, isMobile }) => {
+    await game.start(FULL);
+    await encounters(game, await inEveryShape(page, isMobile ? TOUCH : WINDOWS));
+  });
+
+  test('the letters', async ({ game, page, isMobile }) => {
+    await game.start({ profile: AT_THE_HOLE });
+    await letters(game, await inEveryShape(page, isMobile ? TOUCH : WINDOWS));
+  });
+
+  test('after a flight', async ({ game, page, isMobile }) => {
+    await game.start({ profile: { upgrades: { hull: 3, shield: 3, damage: 3 } } });
+    await afterwards(game, await inEveryShape(page, isMobile ? TOUCH : WINDOWS));
   });
 
   test('in the two films', async ({ game, page, isMobile }) => {

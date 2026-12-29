@@ -24,7 +24,7 @@ import { MAX_POWERS } from '@/sim/cards';
 import { emptyRun, makeRun } from '../helpers';
 
 const power = (id: PowerId, ranks = 1): Card => ({ kind: 'power', id, ranks });
-const record = { cleared: true, rank: 'B', score: 1, time: 200, difficulty: 'pilot' } as const;
+const record = { cleared: true, rank: 'B', score: 1, time: 200, difficulty: 'medium' } as const;
 const cleared = (upTo: SectorId, o: Partial<Profile> = {}): Profile => ({
   ...newProfile(),
   sectors: Object.fromEntries(SECTOR_ORDER.slice(0, SECTOR_ORDER.indexOf(upTo) + 1).map((id) => [id, { ...record }])),

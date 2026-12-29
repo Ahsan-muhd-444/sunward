@@ -154,7 +154,7 @@ export const swapCard = (p: Traveller, sector: SectorId, index: number, card: Ca
   return road;
 };
 
-const readCard = (raw: unknown): Card | null => {
+export const readCard = (raw: unknown): Card | null => {
   if (!isRecord(raw)) return null;
   const { kind, id } = raw;
   if (kind === 'power' && POWER_ORDER.includes(id as PowerId))

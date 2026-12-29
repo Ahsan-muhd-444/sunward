@@ -7,7 +7,7 @@ import { World } from '@/sim/world';
 
 /** The moons around a plane, seen by a camera that is `height` above the field. */
 const moons = (height: number): { size: number; away: number }[] => {
-  const w = new World({ seed: 1, mode: 'demo', sector: 'rime', difficulty: 'cadet', stats: buildStats('kestrel', {}) });
+  const w = new World({ seed: 1, mode: 'demo', sector: 'rime', difficulty: 'easy', stats: buildStats('kestrel', {}) });
   w.player.powers = { moons: 3 };
   Object.assign(w.player, { x: 0, px: 0, z: 0, pz: 0 });
   const view = new FriendsView();

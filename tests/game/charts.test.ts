@@ -16,7 +16,7 @@ import {
   type Point,
 } from '@/ui/screens/charts';
 
-const record = { cleared: true, rank: 'B', score: 1, time: 200, difficulty: 'pilot' } as const;
+const record = { cleared: true, rank: 'B', score: 1, time: 200, difficulty: 'medium' } as const;
 const cleared = (count: number): Profile => ({
   ...newProfile(),
   sectors: Object.fromEntries(SECTOR_ORDER.slice(0, count).map((id) => [id, { ...record }])),

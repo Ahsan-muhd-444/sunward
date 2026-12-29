@@ -6,7 +6,7 @@ import { idleInput } from '@/sim/bot';
 import { ARENA, ENEMY_SIZE } from '@/sim/config';
 import { damageEnemy } from '@/sim/damage';
 import { Director } from '@/sim/director';
-import { DART_LOCK, DART_RUSH } from '@/sim/enemies';
+import { DART } from '@/sim/enemies';
 import type { SimEvent } from '@/sim/events';
 import type { DifficultyId, Enemy, EnemyId, SectorId } from '@/sim/types';
 import type { World } from '@/sim/world';
@@ -24,7 +24,7 @@ const watch = (w: World, seconds: number, each: (w: World) => void = () => {}): 
     return idleInput();
   });
 
-const arrive = (kind: EnemyId, o: Partial<Enemy> = {}, difficulty: DifficultyId = 'pilot'): { w: World; e: Enemy } => {
+const arrive = (kind: EnemyId, o: Partial<Enemy> = {}, difficulty: DifficultyId = 'medium'): { w: World; e: Enemy } => {
   const w = emptyRun({ difficulty });
   return { w, e: w.spawnEnemy(kind, 4, -78, { hx: 4, hz: -30, y: 12, ...o })! };
 };
@@ -67,7 +67,7 @@ describe('every enemy', () => {
   it.each(KINDS)('%s takes more hits on higher difficulties and as an elite', (kind) => {
     const hp = DIFFICULTY_ORDER.map((difficulty) => emptyRun({ difficulty }).spawnEnemy(kind, 0, -20)!.maxHp);
     expect(hp).toEqual([...hp].sort((a, b) => a - b));
-    expect(new Set(hp).size).toBe(4);
+    expect(new Set(hp).size).toBe(3);
     expect(emptyRun().spawnEnemy(kind, 0, -20, { elite: true })!.maxHp).toBeGreaterThan(hp[1]! * 2);
   });
 
@@ -137,8 +137,8 @@ describe('what they do', () => {
   it('a Dart locks its course before it rushes, so stepping aside works', () => {
     const { w, e } = arrive('dart');
     let locked = 0;
-    const events = watch(w, 2.6, () => {
-      if (e.state === 1 && e.timer >= DART_LOCK + 0.01) locked ||= e.heading;
+    const events = watch(w, 2.9, () => {
+      if (e.warnT > 0 && e.warnT < w.warn(DART.hold) - 0.01) locked ||= e.heading;
       // Moves away as soon as the course is fixed.
       if (locked) w.player.x = Math.min(ARENA.halfW, w.player.x + 0.2);
     });
@@ -150,33 +150,31 @@ describe('what they do', () => {
   it('and there is just enough time to step aside, even in the last sector', () => {
     const w = emptyRun({ sector: SECTOR_ORDER.at(-1)! });
     const { speed, bodyR } = w.player.stats;
-    const room = (DART_RUSH - DART_LOCK) / w.tempo;
+    const room = w.warn(DART.hold);
     // The way out of its path, compared with the way the ship can make before and while it flies.
     expect((room + 0.45) * speed * 0.75).toBeGreaterThan(ENEMIES.dart.r * ENEMY_SIZE.dart + bodyR);
   });
 
-  it('Mites fire single shots, pairs from the third sector on and three at once from the seventh', () => {
-    const size = (sector: SectorId): number => {
-      const w = emptyRun({ sector });
-      w.spawnOnPath('mite', 'serpent', { shooter: true });
-      return volleys(w, 5)[0]!.shots;
-    };
-    expect(size('rime')).toBe(1);
-    expect(size('tempest')).toBe(1);
-    expect(size('foundry')).toBe(2);
-    expect(size('wake')).toBe(2);
-    expect(size('beacon')).toBe(3);
+  it('Mites fire single shots first, then pairs, then three at once, and sooner in the harder modes', () => {
+    const sizes = (difficulty: DifficultyId): number[] =>
+      SECTOR_ORDER.map((sector) => {
+        const w = emptyRun({ sector, difficulty });
+        w.spawnOnPath('mite', 'serpent', { shooter: true });
+        return volleys(w, 5)[0]!.shots;
+      });
+    expect(sizes('easy')).toEqual([1, 1, 1, 1, 2, 2, 2, 2, 3, 3]);
+    expect(sizes('medium')).toEqual([1, 1, 2, 2, 2, 2, 3, 3, 3, 3]);
+    expect(sizes('hard')).toEqual([1, 2, 2, 2, 2, 3, 3, 3, 3, 3]);
   });
 
-  it('from the second sector on, a Dart leaves shards behind on both sides', () => {
-    const shots = (sector: SectorId): number => {
+  it('a Dart leaves nothing behind in the first sector, and shards on both sides later', () => {
+    const shards = (sector: SectorId): number => {
       const w = emptyRun({ sector });
       w.spawnEnemy('dart', 4, -78, { hx: 4, hz: -30, y: 12 });
-      watch(w, 2.4);
-      return w.hostile.count;
+      return volleys(w, 3).reduce((n, v) => n + v.shots, 0);
     };
-    expect(shots('rime')).toBe(0);
-    expect(shots('tempest')).toBe(8);
+    expect(shards('rime')).toBe(0);
+    expect(shards('foundry')).toBe(8);
   });
 
   it.each([
@@ -195,19 +193,19 @@ describe('what they do', () => {
     expect(groups[1]).toEqual([sizes[1]]);
   });
 
-  /** The same ship, but it has seen more of the war. */
+  /** The same ship on Hard, but it has seen more of the war. */
   it.each([
-    ['hornet', 'cinder', false, [1, 1, 1, 1, 5]],
-    ['hornet', 'corona', false, [1, 1, 1, 1, 1, 7]],
-    ['hornet', 'corona', true, [2, 2, 2, 2, 2, 2, 9]],
-    ['weaver', 'cinder', false, [5, 10, 5]],
-    ['weaver', 'corona', false, [7, 14, 7]],
-    ['weaver', 'corona', true, [9, 18, 9]],
-    ['bulwark', 'corona', false, [3, 12, 3]],
-    ['bulwark', 'wake', false, [5, 16, 5]],
-    ['bulwark', 'wake', true, [7, 22, 7]],
+    ['hornet', 'foundry', false, [1, 1, 1, 1, 5]],
+    ['hornet', 'cinder', false, [1, 1, 1, 1, 1, 7]],
+    ['hornet', 'cinder', true, [2, 2, 2, 2, 2, 2, 9]],
+    ['weaver', 'foundry', false, [5, 10, 5]],
+    ['weaver', 'cinder', false, [7, 14, 7]],
+    ['weaver', 'cinder', true, [9, 18, 9]],
+    ['bulwark', 'cinder', false, [3, 12, 3]],
+    ['bulwark', 'corona', false, [5, 16, 5]],
+    ['bulwark', 'corona', true, [7, 22, 7]],
   ] as const)('a %s in %s (elite: %s) fires %j', (kind, sector, elite, want) => {
-    const w = emptyRun({ sector });
+    const w = emptyRun({ sector, difficulty: 'hard' });
     w.spawnEnemy(kind, 0, -30, { hx: 0, hz: -30, b: kind === 'weaver' ? 1 : 0, elite, fireT: 0.05 });
     expect(
       volleys(w, 8)
@@ -218,18 +216,18 @@ describe('what they do', () => {
 
   it('a Weaver takes turns: an aimed fan, then a ring that goes everywhere', () => {
     const w = emptyRun();
-    w.spawnEnemy('weaver', 0, -30, { hx: 0, b: 1, fireT: 0.05 });
+    w.spawnEnemy('weaver', 0, -36, { hx: 0, b: 1, fireT: 0.05 });
     expect(
       volleys(w, 6)
         .map((v) => v.shots)
-        .slice(0, 4),
-    ).toEqual([5, 10, 5, 10]);
+        .slice(0, 3),
+    ).toEqual([5, 10, 5]);
   });
 
   it('a Weaver fires a fan with gaps a ship fits through', () => {
     const w = emptyRun();
     const e = w.spawnEnemy('weaver', 0, -30, { hx: 0, b: 1, fireT: 0.05 })!;
-    watch(w, 0.2);
+    for (let i = 0; i < 20 && w.hostile.count === 0; i++) watch(w, 0.1);
     expect(w.hostile.count).toBe(5);
     const headings = Array.from({ length: 5 }, (_, i) => w.hostile.items[i]!.heading).sort((a, b) => a - b);
     const distance = w.player.z - e.z;
@@ -323,7 +321,7 @@ describe('what they do', () => {
 
   it('a Bulwark fills the time between its heavy shots with rings', () => {
     const { w } = arrive('bulwark');
-    const all = volleys(w, 9);
+    const all = volleys(w, 11);
     expect(all.map((v) => v.shots).slice(0, 4)).toEqual([3, 12, 3, 12]);
   });
 
@@ -405,15 +403,15 @@ describe('nobody is gone before the first attack', () => {
   };
 
   it.each([
-    ['dart', 'rime', 0.6],
-    ['hornet', 'rime', 3],
-    ['weaver', 'tempest', 1.5],
-    ['needle', 'tempest', 1],
-    ['bulwark', 'foundry', 2],
-    ['hound', 'wake', 1.2],
-    ['prism', 'beacon', 3],
-    ['hydra', 'nest', 9],
-    ['pod', 'nest', 0.5],
+    ['dart', 'rime', 0.25],
+    ['hornet', 'rime', 2],
+    ['weaver', 'tempest', 1.3],
+    ['needle', 'tempest', 0.8],
+    ['bulwark', 'foundry', 1.5],
+    ['hound', 'wake', 1],
+    ['prism', 'beacon', 2.5],
+    ['hydra', 'nest', 7],
+    ['pod', 'nest', 0.3],
   ] as const)('a %s, neither in %s nor in the last sector', (kind, sector, least) => {
     // A Hornet fires a row of shots, a Prism three beams at once and a Hydra a stream of nine. A quick pilot catches
     // some of the Darts and Pods in time, and that is what they are for.

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { DIFFICULTY_ORDER } from '@/content/enemies';
 import { SECTOR_ORDER } from '@/content/sectors';
 import { estimateDps } from '@/content/weapons';
 import { idleInput } from '@/sim/bot';
@@ -74,6 +75,24 @@ describe('every sector is hotter than the one before', () => {
   });
 });
 
+describe('the harder mode is harder, in every single level', () => {
+  it.each(SECTOR_ORDER)('%s', (sector) => {
+    const [easy, medium, hard] = DIFFICULTY_ORDER.map((difficulty) => {
+      const w = emptyRun({ sector, difficulty });
+      return [w.difficulty.damage * w.heat.damage, w.tempo, w.pace(10), w.attackers];
+    });
+    for (let i = 0; i < 4; i++) {
+      expect(medium![i]).toBeGreaterThan(easy![i]!);
+      expect(hard![i]).toBeGreaterThan(medium![i]!);
+    }
+  });
+
+  it('and the last levels climb faster than the ones before', () => {
+    const felt = SECTOR_ORDER.map((sector) => emptyRun({ sector }).heat.felt);
+    expect(felt[9]! - felt[8]!).toBeGreaterThan((felt[4]! - felt[3]!) * 1.2);
+  });
+});
+
 describe('the enemy keeps up with the plane', () => {
   it('nothing is gone before it can do anything, however many powers one brings along', () => {
     const seconds = SECTOR_ORDER.map((sector) => {
@@ -90,7 +109,7 @@ describe('the enemy keeps up with the plane', () => {
 
 describe('heat has limits', () => {
   it('shots never get so fast that nobody can see them coming', () => {
-    const w = emptyRun({ difficulty: 'eclipse' });
+    const w = emptyRun({ difficulty: 'hard' });
     w.heatUp(500);
     // The fastest normal shot needs at least three quarters of a second from its ship to the player.
     const { vz } = w.shootHostile('orb', 0, -30, Math.PI, 18.5)!;

@@ -118,8 +118,8 @@ export const ACHIEVEMENTS: readonly AchievementDef[] = [
   { id: 'maxed', name: 'Top of the line', text: 'Bring an upgrade to its highest level', icon: 'power', reward: 150 },
   { id: 'wave10', name: 'Long night', text: 'Reach wave 10 in Endless', icon: 'medal', reward: 200 },
   { id: 'wave20', name: 'No sleep', text: 'Reach wave 20 in Endless', icon: 'medal', reward: 500 },
-  { id: 'eclipse', name: 'Total eclipse', text: 'Clear any sector on Eclipse difficulty', icon: 'medal', reward: 500 },
-  { id: 'hardWay', name: 'The hard way', text: 'Clear all ten sectors on Ace or Eclipse', icon: 'medal', reward: 1500 },
+  { id: 'eclipse', name: 'Total eclipse', text: 'Clear any sector on Hard', icon: 'medal', reward: 500 },
+  { id: 'hardWay', name: 'The hard way', text: 'Clear all ten sectors on Hard', icon: 'medal', reward: 1500 },
   { id: 'thousand', name: 'Thousand suns', text: 'Destroy 1000 enemies', icon: 'target', reward: 300 },
   { id: 'photo', name: 'Postcard home', text: 'Take a picture in photo mode', icon: 'camera', reward: 50 },
 ];
@@ -236,7 +236,7 @@ export class FlightWatcher {
         return r !== undefined && r.cleared && good(r);
       });
     if (everywhere((r) => r.rank === 'S')) this.found('allS');
-    if (everywhere((r) => r.difficulty === 'ace' || r.difficulty === 'eclipse')) this.found('hardWay');
-    if (w.config.difficulty === 'eclipse') this.found('eclipse');
+    if (everywhere((r) => r.difficulty === 'hard')) this.found('hardWay');
+    if (w.config.difficulty === 'hard') this.found('eclipse');
   }
 }

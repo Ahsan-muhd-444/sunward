@@ -184,7 +184,7 @@ function* dashes(w: World, b: Boss, times: number, shots: number): Script {
       side = -side;
       yield 0.3;
       const { x, z } = nose(b);
-      fan(w, x, z, w.aim(x, z, 0.12), shots, shots * 0.12, 18);
+      fan(w, x, z, w.aim(x, z, 0.12), shots, shots * 0.12, 18, { dmg: FIRE.light });
       yield rest(w, 0.28);
     }
   } finally {
@@ -214,19 +214,19 @@ function* nova(w: World, b: Boss, rings: number): Script {
 
 /** The wingmen that are left fire in turn, for `time` seconds. */
 function* escort(w: World, b: Boss, time: number): Script {
-  for (let i = 0; i < Math.round(time / 0.3); i++) {
+  for (let i = 0; i < Math.round(time / 0.4); i++) {
     const s = part(b, `wing${i % 2}`);
-    if (s.state === 'open') single(w, s.x, s.z + 1, w.aim(s.x, s.z, 0.15), 19, { kind: 'needle' });
-    yield 0.3;
+    if (s.state === 'open') single(w, s.x, s.z + 1, w.aim(s.x, s.z, 0.15), 19, { kind: 'needle', dmg: FIRE.light });
+    yield 0.4;
   }
 }
 
 /** Pairs of heavy shots straight at the ship while something else goes on. */
 function* press(w: World, b: Boss, time: number): Script {
-  for (let t = 0; t < time; t += 0.45) {
+  for (let t = 0; t < time; t += 0.6) {
     const { x, z } = nose(b);
     fan(w, x, z, w.aim(x, z, 0.1), 2, 0.05, 20, { kind: 'heavy', dmg: FIRE.heavy, r: 0.7 });
-    yield 0.45;
+    yield 0.6;
   }
 }
 
@@ -239,8 +239,8 @@ function* chorus(w: World, b: Boss, rounds: number): Script {
     const list = crew(b);
     if (k % 2 === 1) list.reverse();
     for (const s of list) {
-      fan(w, s.x, s.z + 2, w.aim(s.x, s.z), 5, 0.55, 16);
-      yield 0.2;
+      fan(w, s.x, s.z + 2, w.aim(s.x, s.z), 5, 0.55, 16, { dmg: FIRE.light });
+      yield 0.26;
     }
     yield rest(w, 0.34);
   }
@@ -265,7 +265,7 @@ export const echo: BossDef = {
 
   create(w, b) {
     b.r = 5;
-    addPart(w, b, 'echo', 0, 0, 2.4, 10400);
+    addPart(w, b, 'echo', 0, 0, 2.4, 9000);
     for (const key of ['image0', 'image1']) addPart(w, b, key, 0, 0, 2.4, 500, { state: 'hidden', vital: false });
     for (const key of ['wing0', 'wing1']) addPart(w, b, key, 0, 0, 1.2, 520, { state: 'hidden', vital: false });
     b.vars = { image0x: 0, image0z: -95, image1x: 0, image1z: -95, wing0x: 0, wing0z: -95, wing1x: 0, wing1z: -95 };

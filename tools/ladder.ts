@@ -19,7 +19,7 @@ import { makeRun, PILOTS, playWithBot, usualPlane, type PilotId } from '../tests
 const sectors = (process.env.SECTORS?.split(',') ?? SECTOR_ORDER) as SectorId[];
 const seeds = Number(process.env.SEEDS ?? 6);
 const lv = process.env.LEVEL === undefined ? undefined : Number(process.env.LEVEL);
-const difficulty = (process.env.DIFFICULTY ?? 'pilot') as DifficultyId;
+const difficulty = (process.env.DIFFICULTY ?? 'medium') as DifficultyId;
 const own = process.env.LIVES === 'own';
 const pilot = PILOTS[(process.env.PILOT ?? 'average') as PilotId];
 

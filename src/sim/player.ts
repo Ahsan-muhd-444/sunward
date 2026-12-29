@@ -3,15 +3,17 @@ import { MAX_LEVEL } from '@/content/weapons';
 import { rankOf } from './cards';
 import { ARENA, INTRO_TIME, OUTRO_TIME, RESPAWN_TIME } from './config';
 import { fire, updateDrones } from './guns';
-import { dashFire, secondHeart, sunActive, useSun } from './powers';
-import type { PickupId, Player, PlayerInput, PlayerStats } from './types';
+import { dashFire, releaseNova, secondHeart, sunActive, useSun } from './powers';
+import type { PickupId, Player, PlayerInput, PlayerStats, ThreatId } from './types';
 import type { World } from './world';
 
 const DASH_TIME = 0.2;
 const DASH_SAFE_TIME = 0.34;
 const DASH_ROLL_TIME = 0.44;
-/** After a hit the ship cannot be hurt for a moment, so one mistake is one hit. */
-const MERCY_TIME = 0.5;
+/** A hit takes the shots around the ship with it, as far as this. */
+const MERCY_REACH = 7.5;
+/** What a Nova leaves of a ship that it saves: parts of its hull and shield, and some seconds to get away. */
+const LIFELINE = { hull: 0.4, shield: 0.5, safe: 2.6 } as const;
 const GAME_OVER_DELAY = 2.4;
 
 export const createPlayer = (stats: PlayerStats): Player => ({
@@ -37,6 +39,7 @@ export const createPlayer = (stats: PlayerStats): Player => ({
   lives: stats.lives,
   sinceHit: 99,
   invuln: 0,
+  dashSafe: 0,
   dashT: 0,
   dashCd: 0,
   dashX: 0,
@@ -82,6 +85,7 @@ export const updatePlayer = (w: World, input: PlayerInput, dt: number): void => 
   p.ppitch = p.pitch;
   p.age += dt;
   p.invuln = Math.max(0, p.invuln - dt);
+  p.dashSafe = Math.max(0, p.dashSafe - dt);
   p.dashCd = Math.max(0, p.dashCd - dt);
   p.lance.active = false;
   p.firing = false;
@@ -215,6 +219,7 @@ const startDash = (w: World, input: PlayerInput): void => {
   p.dashSpin = 1;
   p.dashCd = p.stats.dashCooldown;
   p.invuln = Math.max(p.invuln, DASH_SAFE_TIME);
+  p.dashSafe = DASH_SAFE_TIME;
   p.trail = dashFire(w);
   w.emit({ t: 'dash', x: p.x, z: p.z, dirX: dx, dirZ: dz });
 };
@@ -254,13 +259,17 @@ const regenerate = (w: World, dt: number): void => {
 };
 
 /** Hurts the player. Returns false when the hit did not count. */
-export const damagePlayer = (w: World, amount: number, dirX: number, dirZ: number): boolean => {
+export const damagePlayer = (w: World, amount: number, dirX: number, dirZ: number, by: ThreatId = 'rock'): boolean => {
   const p = w.player;
   if (!p.alive || p.invuln > 0 || p.starT > 0 || w.phase !== 'fight') return false;
   let left = amount * w.difficulty.damage * w.heat.damage;
   const whole = p.shield >= p.stats.shield;
   p.sinceHit = 0;
-  p.invuln = MERCY_TIME;
+  w.hitBy[by] = (w.hitBy[by] ?? 0) + 1;
+  w.lastHit = by;
+  // One mistake is one hit.
+  p.invuln = w.difficulty.mercy;
+  w.pending.mercy = MERCY_REACH;
 
   if (p.shield > 0) {
     const taken = Math.min(p.shield, left);
@@ -282,8 +291,22 @@ export const damagePlayer = (w: World, amount: number, dirX: number, dirZ: numbe
     w.stats.hullDamage += left;
     w.score.onHullHit(w);
     w.emit({ t: 'hullHit', x: p.x, z: p.z, amount: left, left: p.hull / p.stats.hull });
-    if (p.hull <= 0 && !secondHeart(w)) die(w);
+    if (p.hull <= 0 && !secondHeart(w) && !lifeline(w)) die(w);
   }
+  return true;
+};
+
+/** The ship should be lost, but there is still a Nova on board, and it goes off by itself. */
+const lifeline = (w: World): boolean => {
+  const p = w.player;
+  if (w.rescues >= w.difficulty.lifelines || p.nova <= 0) return false;
+  w.rescues++;
+  p.nova--;
+  p.hull = p.stats.hull * LIFELINE.hull;
+  p.shield = p.stats.shield * LIFELINE.shield;
+  p.invuln = LIFELINE.safe;
+  releaseNova(w);
+  w.emit({ t: 'lifeline', x: p.x, z: p.z, left: p.nova });
   return true;
 };
 

@@ -97,6 +97,7 @@ export const updateBoss = (w: World, dt: number): void => {
   b.age += dt;
   b.stateT += dt;
   const def = BOSS_DEFS[b.kind];
+  w.source = b.kind;
 
   switch (b.state) {
     case 'intro':
@@ -137,6 +138,8 @@ export const updateBoss = (w: World, dt: number): void => {
       if (b.stateT >= DYING_TIME) {
         b.state = 'gone';
         w.emit({ t: 'bossGone', boss: b.kind, x: b.x, z: b.z });
+        // Only now the pilot knows how it is done.
+        w.known.add(b.kind);
         w.loot.salvage(b.x, b.z, 60);
         w.boss = null;
       }

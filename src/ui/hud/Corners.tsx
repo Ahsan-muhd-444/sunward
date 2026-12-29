@@ -4,7 +4,6 @@ import { MAX_LEVEL } from '@/content/weapons';
 import { app } from '@/game/app';
 import { hud, live } from '@/game/hud';
 import { device } from '@/game/input';
-import { lesson } from '@/game/lesson';
 import { settings } from '@/game/settings';
 import { useStore } from '@/game/store';
 import { Key } from '../common/controls';
@@ -68,7 +67,7 @@ export const Vitals = () => {
   const down = useStore(hud, (h) => h.shieldDown);
   const box = useStepBack<HTMLElement>({ circle: [0, 1, 1] });
   return (
-    <section ref={box} className={`${s.corner} ${s.vitals}`}>
+    <section ref={box} className={`${s.corner} ${s.vitals}`} data-keep="">
       <Corner
         arcs={[
           SCALE,
@@ -105,7 +104,7 @@ const Ready = () => {
   const sun = sunSign(useStore(hud, (h) => h.sun));
   const overdrive = useStore(hud, (h) => h.overdriveReady);
   // A hint says the same, and in a small window it needs the room.
-  const teaching = useStore(lesson, (l) => l.step !== null);
+  const teaching = useStore(hud, (h) => h.lesson !== null);
   const choosing = useStore(hud, (h) => h.offer !== null);
   const hinted = teaching || choosing;
   const [novaKey] = useKeyNames(['nova']);
@@ -146,7 +145,7 @@ export const Weapons = () => {
   const choosing = useStore(hud, (h) => h.offer !== null);
   const box = useStepBack<HTMLElement>({ circle: [1, 1, 1] });
   return (
-    <section ref={box} className={`${s.corner} ${s.weapons}`}>
+    <section ref={box} className={`${s.corner} ${s.weapons}`} data-keep="">
       <Corner
         arcs={[
           SCALE,
@@ -237,7 +236,13 @@ export const Earned = () => {
           {thousands(salvage)}
         </span>
         {touch && (
-          <button type="button" className={s.pause} aria-label="Pause" onClick={() => app.pause()}>
+          <button
+            type="button"
+            className={s.pause}
+            aria-label="Pause"
+            onPointerDown={(e) => e.pointerType === 'touch' && app.pause()}
+            onClick={() => app.pause()}
+          >
             <Icon id="pause" size="1.5em" />
           </button>
         )}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ENDING, FAREWELL, SECOND_ENDING, type EndingPart } from '@/content/story';
+import { ENDING, FAREWELL, LAMP_ENDING, SECOND_ENDING, type EndingPart } from '@/content/story';
 import { ending, EndingScene, FILMS, filmAfter, filmToWatch, type FilmId } from '@/game/ending';
 import { SECTOR_ORDER } from '@/content/sectors';
 import { BREAK_TIME } from '@/render/gameView';
@@ -59,7 +59,7 @@ const first = <T>(list: readonly T[]): T[] => list.filter((x, i) => x !== list[i
 describe('the two films', () => {
   it('last equally long, and every cut is on the beat of the song', () => {
     const length = (film: FilmId): number => FILMS[film].reduce((sum, p) => sum + p.bars, 0);
-    expect(FILMS).toEqual({ sun: ENDING, stars: SECOND_ENDING });
+    expect(FILMS).toEqual({ sun: ENDING, stars: SECOND_ENDING, lamp: LAMP_ENDING });
     expect(length('stars')).toBe(length('sun'));
     for (const film of IDS) for (const p of FILMS[film]) expect((p.bars * 2) % 1, p.id).toBe(0);
     const ids = IDS.flatMap((film) => FILMS[film].map((p) => p.id));
@@ -76,8 +76,8 @@ describe('the two films', () => {
   });
 
   it('the second one follows the last level, the first one the shell around the sun', () => {
-    expect(filmAfter('corona')).toBe('sun');
-    expect(filmAfter('horizon')).toBe('stars');
+    expect(filmAfter('corona', {})).toBe('sun');
+    expect(filmAfter('horizon', {})).toBe('stars');
   });
 
   it.each(IDS)('%s shows every text once and in order, then the names', (film) => {
@@ -141,16 +141,16 @@ describe('the last words', () => {
 });
 
 describe('a film that was earned', () => {
-  const watchable = (o: { finished: boolean; starsBack: boolean }): [SectorId, FilmId][] =>
+  const watchable = (o: { finished: boolean; starsBack: boolean; choices: {} }): [SectorId, FilmId][] =>
     SECTOR_ORDER.flatMap((id) => {
       const film = filmToWatch(o, id);
       return film ? [[id, film] as [SectorId, FilmId]] : [];
     });
 
   it('can be watched again on the star chart, at the place where it began', () => {
-    expect(watchable({ finished: false, starsBack: false })).toEqual([]);
-    expect(watchable({ finished: true, starsBack: false })).toEqual([['corona', 'sun']]);
-    expect(watchable({ finished: true, starsBack: true })).toEqual([
+    expect(watchable({ finished: false, starsBack: false, choices: {} })).toEqual([]);
+    expect(watchable({ finished: true, starsBack: false, choices: {} })).toEqual([['corona', 'sun']]);
+    expect(watchable({ finished: true, starsBack: true, choices: {} })).toEqual([
       ['corona', 'sun'],
       ['horizon', 'stars'],
     ]);

@@ -343,8 +343,13 @@ export const inEveryShape = async (page: Page, shapes: readonly Shape[]): Promis
         .configure({ soft: true })
         .poll(() => faded(page), { message: `see-through, ${name} in ${width} x ${height}`, timeout: 2500 })
         .toEqual([]);
-      expect
-        .soft(await mistakes(page, { top: 0, right: sides, bottom, left: sides }), `${name} in ${width} x ${height}`)
+      // A name card looks for its new place in the next picture, and a busy computer takes a moment to draw that.
+      await expect
+        .configure({ soft: true })
+        .poll(() => mistakes(page, { top: 0, right: sides, bottom, left: sides }), {
+          message: `${name} in ${width} x ${height}`,
+          timeout: 2500,
+        })
         .toEqual([]);
       if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/${width}x${height} ${name}.png` });
       expect.soft(await longLists(page), `lists, ${name} in ${width} x ${height}`).toEqual([]);

@@ -1,13 +1,15 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
+import { LESSON_ORDER, LESSONS } from '@/content/lessons';
 import { RADIO } from '@/content/story';
+import { THREATS } from '@/content/threats';
 import { Clock } from '@/game/clock';
 import { hud, HudFeed, live } from '@/game/hud';
-import { Lesson, lesson, type LessonStep } from '@/game/lesson';
 import { idleInput } from '@/sim/bot';
 import { startBoss } from '@/sim/boss';
+import { defeat } from '@/sim/bossKit';
 import { STEP } from '@/sim/config';
 import type { SimEvent } from '@/sim/events';
-import type { PlayerInput } from '@/sim/types';
+import type { ThreatId } from '@/sim/types';
 import type { World } from '@/sim/world';
 import { emptyRun, makeRun, steps } from '../helpers';
 
@@ -68,53 +70,107 @@ describe('Clock', () => {
   });
 });
 
-describe('first flight lesson', () => {
-  afterEach(() => lesson.set({ step: null, done: false }));
-
-  const fly = (w: World, l: Lesson, seconds: number, input: PlayerInput): void => {
+describe('flight school on the display', () => {
+  const fly = (w: World, f: HudFeed, seconds: number): void => {
     for (let t = 0; t < seconds; t += 1 / 60) {
-      const events = steps(w, 1 / 60, input);
-      l.handle(events);
-      l.update(w, input, 1 / 60);
+      f.handle(steps(w, 1 / 60, idleInput()), w);
+      f.update(w, 1 / 60);
+    }
+  };
+  const school = (): { w: World; f: HudFeed } => {
+    const w = makeRun({ sector: 'rime', lessons: LESSON_ORDER, known: [] });
+    const f = new HudFeed();
+    f.begin(w, 'rime');
+    return { w, f };
+  };
+
+  it('asks for one thing, helps when it takes long, and praises when it is done', () => {
+    const { w, f } = school();
+    fly(w, f, 4.5);
+    expect(hud.get().lesson).toEqual({ id: 'move', still: true, done: false, late: false });
+    fly(w, f, 9);
+    expect(hud.get().lesson).toEqual({ id: 'move', still: true, done: false, late: true });
+    w.stats.salvage += 100;
+    fly(w, f, 0.2);
+    expect(hud.get().lesson).toMatchObject({ id: 'move', done: true });
+    fly(w, f, 2);
+    expect(hud.get().lesson?.id).toBe('fire');
+    f.end();
+    expect(hud.get().lesson).toBeNull();
+  });
+
+  it('is gone at once when the pilot skips it', () => {
+    const { w, f } = school();
+    fly(w, f, 4.5);
+    w.skipLessons();
+    fly(w, f, 0.1);
+    expect(hud.get().lesson).toBeNull();
+    fly(w, f, 6);
+    expect(hud.get().lesson).toBeNull();
+    f.end();
+  });
+
+  it('has a text for every lesson', () => {
+    for (const { task, why, touch } of Object.values(LESSONS)) {
+      for (const text of [task, touch ?? task]) expect(text.split(' ').length, text).toBeLessThanOrEqual(8);
+      expect(why.split(' ').length, why).toBeLessThanOrEqual(11);
+    }
+  });
+});
+
+describe('name cards and checkpoints on the display', () => {
+  const quiet = (known: ThreatId[] = []): { w: World; f: HudFeed } => {
+    const w = emptyRun({ known });
+    const f = new HudFeed();
+    f.begin(w, 'rime');
+    return { w, f };
+  };
+  const fly = (w: World, f: HudFeed, seconds: number): void => {
+    for (let t = 0; t < seconds; t += 1 / 60) {
+      f.handle(steps(w, 1 / 60, idleInput()), w);
+      f.update(w, 1 / 60);
     }
   };
 
-  it('explains one thing at a time and waits until it is done', () => {
-    const w = emptyRun({ lives: 9 });
-    let finished = 0;
-    const l = new Lesson(() => finished++);
-    const seen: LessonStep[] = [];
-    const off = lesson.subscribe(() => {
-      const { step, done } = lesson.get();
-      if (step && !done && seen.at(-1) !== step) seen.push(step);
-    });
+  it('somebody new is introduced by name, with the answer to it', () => {
+    const { w, f } = quiet();
+    const e = w.spawnEnemy('hornet', 4, -30, { hx: 4, hz: -30 })!;
+    fly(w, f, 0.5);
+    expect(hud.get().meeting).toMatchObject({ id: 'hornet', who: e.id });
+    fly(w, f, 4);
+    expect(hud.get().meeting).toBeNull();
+    f.end();
+  });
 
-    fly(w, l, 2, idleInput());
-    expect(lesson.get()).toEqual({ step: 'move', done: false });
-    fly(w, l, 1.2, { ...idleInput(), moveX: 1 });
-    fly(w, l, 1.5, { ...idleInput(), moveX: -1 });
-    expect(lesson.get().step).toBe('fire');
-    fly(w, l, 2.5, { ...idleInput(), fire: true });
-    // Dash is only explained once there is something to dash through.
-    expect(lesson.get().step).toBeNull();
-    for (let i = 0; i < 4; i++) w.shootHostile('orb', -18, -30, Math.PI, 0.1);
-    fly(w, l, 1, idleInput());
-    expect(lesson.get().step).toBe('dash');
-    fly(w, l, 0.1, { ...idleInput(), dash: true });
-    expect(lesson.get()).toEqual({ step: 'dash', done: true });
-    w.player.overdrive = 1;
-    fly(w, l, 2, idleInput());
-    expect(lesson.get().step).toBe('overdrive');
-    fly(w, l, 0.1, { ...idleInput(), overdrive: true });
-    for (let i = 0; i < 6; i++) w.spawnEnemy('bulwark', -15 + i * 6, -50, { state: 99, hz: -50 });
-    fly(w, l, 2, idleInput());
-    expect(lesson.get().step).toBe('nova');
-    fly(w, l, 0.1, { ...idleInput(), nova: true });
-    fly(w, l, 2, idleInput());
-    expect(seen).toEqual(['move', 'fire', 'dash', 'overdrive', 'nova']);
-    expect(finished).toBe(1);
-    expect(lesson.get().step).toBeNull();
-    off();
+  it('a boss says how it can be beaten, until it was beaten once', () => {
+    for (const known of [[], ['harrow']] as ThreatId[][]) {
+      const { w, f } = quiet(known);
+      startBoss(w, 'harrow');
+      fly(w, f, 0.2);
+      expect(hud.get().boss?.answer).toBe(known.length === 0 ? THREATS.harrow.answer : '');
+      expect(w.known.has('harrow')).toBe(known.length > 0);
+      w.player.invuln = 99;
+      fly(w, f, 6);
+      defeat(w, w.boss!);
+      fly(w, f, 5);
+      expect(w.known.has('harrow')).toBe(true);
+      f.end();
+    }
+  });
+
+  it('says when a checkpoint is reached', () => {
+    const { w, f } = quiet();
+    w.save(4);
+    fly(w, f, 0.1);
+    expect(hud.get().banner?.title).toBe('Checkpoint');
+    f.end();
+  });
+
+  it('says that a Nova has saved the ship, and how many are left', () => {
+    const { w, f } = quiet();
+    f.handle([{ t: 'lifeline', x: 0, z: 0, left: 1 }], w);
+    expect(hud.get().notes.at(-1)).toMatchObject({ icon: 'nova', title: 'Saved by a Nova' });
+    f.end();
   });
 });
 

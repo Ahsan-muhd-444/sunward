@@ -121,6 +121,18 @@
   }
 }
 
+.card[data-who='wren'] b {
+  color: var(--ice);
+}
+
+.card[data-who='noor'] b {
+  color: var(--sun-1);
+}
+
+.card[data-who='ash'] b {
+  color: var(--sun-2);
+}
+
 .card[data-who='shroud']::before {
   background: var(--red);
 }
@@ -138,5 +150,11 @@
 @container (width <= 51em) {
   .card span {
     display: none;
+  }
+}
+
+@container (height <= 30.8em) {
+  .card[data-later] {
+    visibility: hidden;
   }
 }

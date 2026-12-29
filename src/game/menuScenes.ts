@@ -48,7 +48,7 @@ export class DemoScene implements GameScene {
       startMissiles: 2,
     };
     const seed = (Math.random() * 1e9) | 0;
-    this.world = createRun({ seed, mode: 'demo', sector, difficulty: 'cadet', stats, cards });
+    this.world = createRun({ seed, mode: 'demo', sector, difficulty: 'easy', stats, cards });
     // The title should not start with an empty sky.
     for (let i = 0; i < 120 * (INTRO_TIME + 4); i++) this.world.step(this.bot.think(this.world));
     this.world.drainEvents();
@@ -140,7 +140,7 @@ export class HangarScene implements GameScene {
   ) {
     this.sunFree = sky.sunFree;
     this.starlight = sky.starlight;
-    this.world = new World({ seed: 1, mode: 'demo', sector, difficulty: 'cadet', stats: buildStats(ship, {}, weapon) });
+    this.world = new World({ seed: 1, mode: 'demo', sector, difficulty: 'easy', stats: buildStats(ship, {}, weapon) });
     this.size = ship === 'bastion' ? 1.15 : 1;
     const p = this.world.player;
     p.x = p.px = 0;

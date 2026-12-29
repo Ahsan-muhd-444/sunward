@@ -6,18 +6,20 @@ import { DIFFICULTIES, ENEMIES, FIRE, ROCKS, type DifficultyDef } from '@/conten
 import type { PathId } from '@/content/paths';
 import { PATHS } from '@/content/paths';
 import { SECTORS } from '@/content/sectors';
+import { THREAT_ORDER } from '@/content/threats';
 import { POWER_ORDER } from '@/content/powers';
-import { NOVA, OVERDRIVE, WEAPON_ORDER } from '@/content/weapons';
+import { twisted } from '@/content/twists';
+import { DRONE, NOVA, OVERDRIVE, WEAPON_ORDER } from '@/content/weapons';
 import { updateBeams } from './beams';
 import { updateBoss } from './boss';
-import { takeCard } from './cards';
+import { maxLevel, takeCard } from './cards';
 import { resolveCollisions } from './collisions';
-import { ARENA, ENEMY_SIZE, INTRO_TIME, LIMITS, OUTRO_TIME, STEP } from './config';
+import { ARENA, ENEMY_SIZE, IN_VIEW, INTRO_TIME, LIMITS, MEETING_TIME, OUTRO_TIME, RETRY_TIME, STEP } from './config';
 import { updateEnemies } from './enemies';
 import type { SimEvent } from './events';
 import { updateBurns, updateFires } from './fires';
 import { updateGates } from './gates';
-import { heatOf } from './heat';
+import { heatOf, moreAttackers, warning } from './heat';
 import { Loot } from './loot';
 import { updatePickups } from './pickups';
 import { createPlayer, updatePlayer } from './player';
@@ -28,10 +30,12 @@ import type {
   Beam,
   Boss,
   Card,
+  Checkpoint,
   Enemy,
   EnemyId,
   Fire,
   HostileShot,
+  LessonId,
   Offer,
   Pickup,
   PickupId,
@@ -43,6 +47,7 @@ import type {
   RunPhase,
   RunStats,
   Shot,
+  ThreatId,
   Unlocked,
   WeaponId,
 } from './types';
@@ -51,6 +56,7 @@ const mover = () => ({ id: 0, x: 0, y: 0, z: 0, px: 0, py: 0, pz: 0, vx: 0, vz: 
 
 const newShot = (): Shot => ({
   ...mover(),
+  by: 'rock',
   kind: 'bolt',
   dmg: 0,
   life: 0,
@@ -82,6 +88,9 @@ const newEnemy = (): Enemy => ({
   pbank: 0,
   flash: 0,
   charge: 0,
+  warnT: 0,
+  warnMax: 1,
+  turnT: 0,
   path: null,
   dist: 0,
   speed: 0,
@@ -110,6 +119,7 @@ const newEnemy = (): Enemy => ({
 
 const newRock = (): Rock => ({
   ...mover(),
+  by: 'rock',
   size: 0,
   hp: 0,
   maxHp: 0,
@@ -132,10 +142,12 @@ const newPickup = (): Pickup => ({
   value: 0,
   life: 0,
   pulled: false,
+  stays: false,
 });
 
 const newBeam = (): Beam => ({
   ...mover(),
+  by: 'rock',
   heading: 0,
   pheading: 0,
   len: 0,
@@ -175,6 +187,24 @@ export interface NovaWave {
   r: number;
   pr: number;
   hit: Set<number>;
+  /** Shots it has wiped away. */
+  swept: number;
+}
+
+export interface Meeting {
+  id: ThreatId;
+  who: number;
+  /** Seconds until time runs on. */
+  left: number;
+}
+
+export interface ActiveLesson {
+  id: LessonId;
+  /** The enemy side waits until it is done. */
+  still: boolean;
+  done: boolean;
+  /** When it began. */
+  since: number;
 }
 
 /**
@@ -195,12 +225,12 @@ export class World {
   readonly pickups = new Pool<Pickup>(LIMITS.pickups, newPickup);
   readonly beams = new Pool<Beam>(LIMITS.beams, newBeam);
   readonly fires = new Pool<Fire>(LIMITS.fires, newFire);
-  readonly novaWave: NovaWave = { active: false, x: 0, z: 0, r: 0, pr: 0, hit: new Set() };
+  readonly novaWave: NovaWave = { active: false, x: 0, z: 0, r: 0, pr: 0, hit: new Set(), swept: 0 };
   readonly hole: Hole = { x: 0, z: 0, left: 0, life: 1, reach: 0, core: 0, dps: 0 };
   /** The giant beam from the ship. */
   readonly ray = { left: 0, life: 1, dps: 0 };
   /** What the ship will do about the hits of this step. */
-  readonly pending = { mirror: false, blast: false };
+  readonly pending = { mirror: false, blast: false, mercy: 0 };
   readonly stream: Stream = { x: 0, z: 0, toX: 0, toZ: 0, left: 0 };
   /** Walls that send shots back, for as long as they stand. */
   readonly glass = { left: 0, life: 1 };
@@ -249,27 +279,157 @@ export class World {
   waveTotal = 0;
   /** How strong the enemy is by now. */
   heat = heatOf(1);
+  /** Whatever attacks right now. Shots, beams and rocks remember it. */
+  source: ThreatId = 'rock';
+  /** How often a Nova has saved the ship in this flight. */
+  rescues = 0;
+  /** How often the ship was hit, and by whom. */
+  readonly hitBy: Partial<Record<ThreatId, number>> = {};
+  lastHit: ThreatId | null = null;
+  /** Wren has said something at the start of a new try. */
+  greeted = false;
+  /** What the pilot still has to learn. */
+  readonly lessons: Set<LessonId>;
+  lesson: ActiveLesson | null = null;
+  readonly known: Set<ThreatId>;
+  /** The name card that is up, and the enemy it belongs to. Zero if it is not an enemy. */
+  meeting: Meeting | null = null;
+  /** More cards that wait for their turn. */
+  private readonly toMeet: Meeting[] = [];
+  checkpoint: Checkpoint | null;
 
   private nextId = 1;
 
   constructor(config: RunConfig) {
     this.config = config;
-    this.difficulty = DIFFICULTIES[config.difficulty];
+    this.difficulty = twisted(DIFFICULTIES[config.difficulty], config.twist);
     if (config.mode === 'sector') this.heatUp(SECTORS[config.sector].index);
     this.rng = new Rng(config.seed);
     this.player = createPlayer(config.stats);
     this.loot = new Loot(this);
     this.open = config.open ?? { powers: POWER_ORDER, weapons: WEAPON_ORDER };
     for (const card of config.cards ?? []) takeCard(this, card);
+    this.lessons = new Set(config.lessons);
+    this.known = new Set(config.known ?? THREAT_ORDER);
+    this.checkpoint = config.from ?? null;
+    this.player.lives += Math.min(this.difficulty.reserves, config.tries ?? 0);
+    if (config.lent) this.player.lives = Math.max(1, this.player.lives - 1);
+    this.callFriends();
+    if (config.from) {
+      this.goOn(config.from);
+      // Whoever tries again does not want to watch the ship fly in.
+      this.phaseT = INTRO_TIME - RETRY_TIME;
+    }
+  }
+
+  /** Back to a checkpoint, with a full set of ships. */
+  private goOn(from: Checkpoint): void {
+    const { player: p } = this;
+    const { gates, waves } = SECTORS[this.config.sector];
+    this.waveTotal = waves;
+    this.waveIndex = gates[from.stage - 1] ?? waves;
+    p.weapon = from.weapon;
+    for (const card of from.taken) {
+      this.taken.push(card);
+      takeCard(this, card);
+    }
+    p.level = Math.min(maxLevel(p), Math.max(p.level, from.level));
+    p.missiles = Math.max(p.missiles, from.missiles);
+    p.overdrive = from.overdrive;
+    Object.assign(this.stats, from.stats, { deaths: from.deaths });
+    Object.assign(this.hitBy, from.hitBy);
+    p.lives += this.score.resume(from.points);
+  }
+
+  /** From here the flight goes on if it is lost, but only where the mode allows it. */
+  save(stage: number): void {
+    this.callFriends();
+    if (!this.difficulty.saves.includes(stage) || this.checkpoint?.stage === stage) return;
+    const { player: p, stats, score } = this;
+    this.checkpoint = {
+      stage,
+      weapon: p.weapon,
+      level: p.level,
+      missiles: p.missiles,
+      overdrive: p.overdrive,
+      taken: [...this.taken],
+      points: score.points,
+      stats: { ...stats },
+      hitBy: { ...this.hitBy },
+      deaths: stats.deaths,
+    };
+    this.emit({ t: 'checkpoint', stage });
+  }
+
+  /** They keep up with the ship. If one was shot away, the next gate brings it back. */
+  private callFriends(): void {
+    if (!this.config.friends) return;
+    this.player.drones = DRONE.max;
+    this.player.droneT = DRONE.time;
+  }
+
+  /** The player knows how to fly, or wants to find out alone. */
+  skipLessons(): void {
+    this.lessons.clear();
+  }
+
+  /** Something the pilot has never seen gets a name card, and time runs slowly while it is up. */
+  meet(id: ThreatId, who = 0): void {
+    if (this.known.has(id)) return;
+    this.known.add(id);
+    this.toMeet.push({ id, who, left: MEETING_TIME });
+  }
+
+  /** Everything new that can be seen by now. */
+  private lookAround(): void {
+    const seen = (it: { x: number; y: number; z: number }): boolean =>
+      it.z > IN_VIEW.z && Math.abs(it.x) < IN_VIEW.x && Math.abs(it.y) < IN_VIEW.y;
+    this.enemies.forEach((e) => {
+      if (!seen(e)) return;
+      this.meet(e.kind, e.id);
+      if (e.elite) this.meet('elite', e.id);
+    });
+    this.rocks.forEach((r) => seen(r) && this.meet(r.by));
+  }
+
+  private updateMeeting(dt: number): void {
+    if (this.meeting) {
+      this.meeting.left -= dt;
+      // The ship is in no hurry while somebody reads.
+      this.player.invuln = Math.max(this.player.invuln, 0.5);
+      if (this.meeting.left <= 0) this.meeting = null;
+      return;
+    }
+    if (this.phase !== 'fight' || this.offer || this.lesson) return;
+    if (this.known.size < THREAT_ORDER.length) this.lookAround();
+    const next = this.toMeet.shift();
+    if (!next) return;
+    this.meeting = next;
+    this.emit({ t: 'meet', id: next.id });
   }
 
   heatUp(level: number): void {
-    this.heat = heatOf(level);
+    this.heat = heatOf(level, this.difficulty.climb);
   }
 
-  /** How often the enemy attacks. 1 is the first sector on Pilot. */
+  /** How often the enemy attacks. 1 is the first sector on Medium. */
   get tempo(): number {
     return this.difficulty.fireRate * this.heat.rate;
+  }
+
+  /** So many ships may attack at the same time. The others wait for their turn. */
+  get attackers(): number {
+    return this.difficulty.attackers + moreAttackers(this.heat);
+  }
+
+  /** How long a warning of `seconds` lasts here. The heat takes a little of it away, but never most of it. */
+  warn(seconds: number, hurry = 1): number {
+    return warning(seconds, this.heat.rate * hurry) * this.difficulty.warn;
+  }
+
+  /** How fast something with this speed really is here. */
+  pace(speed: number): number {
+    return speed * this.difficulty.shotSpeed * this.heat.speed;
   }
 
   newId(): number {
@@ -306,7 +466,7 @@ export class World {
     if (this.finished) return;
     this.time += dt;
     this.phaseT += dt;
-    if (this.phase === 'fight') this.stats.time += dt;
+    if (this.phase === 'fight' && !this.lesson && !this.meeting) this.stats.time += dt;
 
     this.hostileScale = Math.max(STILL, damp(this.hostileScale, enemyTime(this, OVERDRIVE.slow), 9, dt));
     const hdt = dt * this.hostileScale;
@@ -314,7 +474,11 @@ export class World {
     this.updatePhase();
     // The run has just ended. Everything stays where it is for the last picture.
     if (this.finished) return;
+    this.source = 'rock';
+    this.updateMeeting(dt);
     if (this.phase === 'fight') this.script.update(hdt);
+    // Nobody is hurt while the enemy waits for a lesson to end.
+    if (this.lesson?.still) this.player.invuln = Math.max(this.player.invuln, this.lesson.done ? 1 : 0.2);
 
     this.updateStream(hdt);
     updatePlayer(this, input, dt);
@@ -322,6 +486,7 @@ export class World {
     updateShots(this, dt, hdt);
     updateEnemies(this, hdt);
     updateBoss(this, hdt);
+    this.source = 'rock';
     this.updateRocks(hdt);
     updateBeams(this, hdt);
     updatePickups(this, dt);
@@ -395,7 +560,7 @@ export class World {
       offX: options.offX ?? 0,
       offZ: options.offZ ?? 0,
       elite: options.elite ?? false,
-      a: options.shooter ? 1 : 0,
+      a: options.shooter && !(kind === 'mite' && this.config.truce) ? 1 : 0,
       fireT: 0.8 + this.rng.next() * 1.2,
     });
   }
@@ -407,6 +572,7 @@ export class World {
     const { rng } = this;
     Object.assign(rock, newRock());
     rock.id = this.newId();
+    rock.by = this.source;
     rock.size = size;
     rock.x = rock.px = x;
     rock.z = rock.pz = z;
@@ -439,8 +605,9 @@ export class World {
   ): Shot | null {
     const s = this.hostile.spawn();
     if (!s) return null;
-    const v = speed * this.difficulty.shotSpeed * this.heat.speed;
+    const v = this.pace(speed);
     s.id = this.newId();
+    s.by = this.source;
     s.kind = kind;
     s.x = s.px = x;
     s.z = s.pz = z;
@@ -472,6 +639,7 @@ export class World {
     p.y = p.py = 0;
     p.age = 0;
     p.pulled = false;
+    p.stays = false;
     if (kind === 'salvage') {
       const a = rng.range(0, Math.PI * 2);
       const v = rng.range(3, 11);
@@ -510,10 +678,12 @@ export class World {
     live: number;
     dmg?: number;
     follow?: (beam: Beam) => boolean;
+    by?: ThreatId;
   }): Beam | null {
     const b = this.beams.spawn();
     if (!b) return null;
     b.id = this.newId();
+    b.by = options.by ?? this.source;
     b.x = b.px = options.x;
     b.z = b.pz = options.z;
     b.y = b.py = 0;

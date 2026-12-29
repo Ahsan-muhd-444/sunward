@@ -15,6 +15,9 @@ const REACH = [
 /** Nobody flies along the edge of a beam without a reason. This is how much room a pilot likes to have. */
 const ROOM = 1.3;
 
+/** A wall without a gap is so close that a dash now ends behind it. */
+const DASH_REACH = 7;
+
 /** What the autopilot likes best. Everything else comes after these. */
 const FAVOURITES: readonly PowerId[] = [
   'cells',
@@ -76,6 +79,8 @@ export class Bot {
   private readonly lag: number;
   /** Fingers on keys only know full speed and stop. The better the pilot, the shorter the taps. */
   private readonly tap: number;
+  /** Steps between two decisions. */
+  protected pace: number;
 
   /**
    * `skill` from 0 to 1 changes how often it thinks and how far it keeps away from danger. `reaction` is the time in
@@ -88,6 +93,7 @@ export class Bot {
     private readonly reaction = 0,
   ) {
     this.lag = reaction * skill;
+    this.pace = Math.round(4 + (1 - skill) * 14);
     this.tap = reaction > 0 ? (1 - skill) * 1.3 : 0;
   }
 
@@ -98,7 +104,7 @@ export class Bot {
     input.overdrive = false;
     this.now++;
     if (this.cooldown-- <= 0) {
-      this.cooldown = Math.round(4 + (1 - this.skill) * 14);
+      this.cooldown = this.pace;
       orders.push(this.decide(w));
     }
     while (orders.length > 0 && orders[0]!.at <= this.now) {
@@ -178,9 +184,30 @@ export class Bot {
     order.x = this.bestX + Math.sin(this.now * 0.017) * miss;
     order.z = this.bestZ + Math.sin(this.now * 0.011 + 2) * miss;
     order.dash = danger > 0.9 && p.dashCd <= 0 && this.skill > 0.4;
+    this.passVeil(w, order);
     order.nova = p.nova > 0 && (danger > 2.2 || (danger > 0.9 && p.hull < p.stats.hull * 0.45));
     order.overdrive = p.overdrive >= 1 && (w.enemies.count > 3 || w.boss !== null);
     return order;
+  }
+
+  /** No way around it: wait for the wall with the dash ready, and go straight through. */
+  private passVeil(w: World, order: Order): void {
+    const p = w.player;
+    let z = -Infinity;
+    let vz = 0;
+    w.hostile.forEach((s) => {
+      if (s.by !== 'veil' || s.z > p.z || s.z < z) return;
+      z = s.z;
+      vz = s.vz;
+    });
+    if (z === -Infinity) return;
+    // Where it will be when the fingers have done what is decided now.
+    const gap = p.z - (z + vz * w.hostileScale * this.reaction);
+    if (gap < DASH_REACH) {
+      order.dash = true;
+      order.x = p.x;
+      order.z = p.z - 14;
+    } else if (gap < DASH_REACH * 3) order.dash = false;
   }
 
   /** A good pilot has a plan, everybody else takes what looks nice. */

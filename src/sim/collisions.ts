@@ -11,8 +11,13 @@ import { chargeOverdrive, damagePlayer } from './player';
 import { answerHits, nearMiss, spill, STAR } from './powers';
 import { turnBlade } from './shots';
 import { nearest, strike, targetsOf, distanceTo, type Target } from './targets';
-import type { BossPart, FriendlyShot, Shot } from './types';
+import type { BossPart, FriendlyShot, Shot, ThreatId } from './types';
 import type { World } from './world';
+
+/** Overdrive for every shot that a dash breaks. */
+const DASH_CHARGE = 0.022;
+/** Every so many shots that a Nova wipes away leave a crystal. */
+const NOVA_SALVAGE = 4;
 
 export const resolveCollisions = (w: World, dt: number): void => {
   friendlyShots(w);
@@ -23,6 +28,8 @@ export const resolveCollisions = (w: World, dt: number): void => {
     else {
       if (w.stillT > 0) sweepUp(w, 0.4);
       else {
+        // A dash breaks what it flies through, and takes the light with it.
+        if (w.player.dashSafe > 0) sweepUp(w, 0.7, DASH_CHARGE);
         hostileShots(w);
         beams(w);
       }
@@ -210,6 +217,8 @@ const nova = (w: World): void => {
     const s = hostile.items[i]!;
     if (!reached(s.x, s.z)) continue;
     w.score.add(w, 5);
+    // What was meant to hit the ship is worth something now.
+    if (++n.swept % NOVA_SALVAGE === 0) w.spawnPickup('salvage', s.x, s.z);
     hostile.free(i);
   }
   for (let i = enemies.count - 1; i >= 0; i--) {
@@ -236,13 +245,14 @@ const nova = (w: World): void => {
 };
 
 /** Shots the ship flies through without harm: they break. */
-const sweepUp = (w: World, extra: number): void => {
+const sweepUp = (w: World, extra: number, charge = 0): void => {
   const { hostile, player: p } = w;
   for (let i = hostile.count - 1; i >= 0; i--) {
     const s = hostile.items[i]!;
     if (Math.hypot(s.x - p.x, s.z - p.z) > s.r + p.stats.bodyR + extra) continue;
     w.score.add(w, 20);
     w.emit({ t: 'eaten', x: s.x, z: s.z });
+    if (charge > 0) chargeOverdrive(w, charge);
     hostile.free(i);
   }
 };
@@ -272,7 +282,7 @@ const hostileShots = (w: World): void => {
     const d = distSqToSegment(p.x, p.z, s.px, s.pz, s.x, s.z);
     if (d < reach * reach) {
       const v = Math.hypot(s.vx, s.vz) || 1;
-      if (damagePlayer(w, s.dmg, s.vx / v, s.vz / v)) {
+      if (damagePlayer(w, s.dmg, s.vx / v, s.vz / v, s.by)) {
         hostile.free(i);
         if (!p.alive) return;
         continue;
@@ -298,7 +308,7 @@ const beams = (w: World): void => {
     const dz = -Math.cos(b.heading);
     const reach = b.width * 0.5 + p.stats.hitR;
     if (distSqToSegment(p.x, p.z, b.x, b.z, b.x + dx * b.len, b.z + dz * b.len) < reach * reach) {
-      damagePlayer(w, b.dmg, dx, dz);
+      damagePlayer(w, b.dmg, dx, dz, b.by);
       if (!p.alive) return;
     }
   }
@@ -306,13 +316,13 @@ const beams = (w: World): void => {
 
 const bodies = (w: World): void => {
   const { player: p, enemies, rocks, boss } = w;
-  const crash = (x: number, z: number, r: number, dmg: number): boolean => {
+  const crash = (x: number, z: number, r: number, dmg: number, by: ThreatId): boolean => {
     const reach = r * 0.82 + p.stats.bodyR * 0.72;
     const dx = p.x - x;
     const dz = p.z - z;
     if (dx * dx + dz * dz > reach * reach) return false;
     const d = Math.hypot(dx, dz) || 1;
-    if (!damagePlayer(w, dmg, dx / d, dz / d)) return false;
+    if (!damagePlayer(w, dmg, dx / d, dz / d, by)) return false;
     // Knock the ship away from what it ran into.
     p.vx += (dx / d) * 24;
     p.vz += (dz / d) * 24;
@@ -321,18 +331,18 @@ const bodies = (w: World): void => {
   for (let i = enemies.count - 1; i >= 0 && p.alive; i--) {
     const e = enemies.items[i]!;
     if (e.dead || Math.abs(e.y) > HIT_HEIGHT) continue;
-    if (crash(e.x, e.z, e.r, ENEMIES[e.kind].contact)) damageEnemy(w, e, 90, 'missile', e.x, e.z);
+    if (crash(e.x, e.z, e.r, ENEMIES[e.kind].contact, e.kind)) damageEnemy(w, e, 90, 'missile', e.x, e.z);
   }
   for (let i = rocks.count - 1; i >= 0 && p.alive; i--) {
     const r = rocks.items[i]!;
     if (r.hp <= 0) continue;
-    if (crash(r.x, r.z, r.r, ROCKS[r.size]!.contact)) damageRock(w, r, 130, 'missile', r.x, r.z);
+    if (crash(r.x, r.z, r.r, ROCKS[r.size]!.contact, r.by)) damageRock(w, r, 130, 'missile', r.x, r.z);
   }
   if (boss && boss.state === 'fight') {
     for (const part of boss.parts) {
       if (!p.alive) return;
       if (part.state === 'dead' || part.state === 'hidden' || Math.abs(part.y) > 2) continue;
-      crash(part.x, part.z, part.r, FIRE.beam);
+      crash(part.x, part.z, part.r, FIRE.beam, boss.kind);
     }
   }
 };

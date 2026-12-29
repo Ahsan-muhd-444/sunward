@@ -1,7 +1,9 @@
 import { AUTHOR } from '@/content/credits';
 import { SECTORS } from '@/content/sectors';
+import { TWISTS } from '@/content/twists';
 import { app } from '@/game/app';
-import { nextSector, profile } from '@/game/profile';
+import { nextGoal } from '@/game/medals';
+import { profile } from '@/game/profile';
 import { useStore } from '@/game/store';
 import { ArcMenu, type ArcItem } from '../common/ArcMenu';
 import { Corner } from '../common/Corner';
@@ -11,16 +13,27 @@ import s from './Title.module.css';
 export const Title = () => {
   const p = useStore(profile, (x) => x);
   const fresh = p.totals.runs === 0;
-  const next = SECTORS[nextSector(p)];
+  const { daily } = app;
 
   const items: ArcItem[] = [
     {
       id: 'play',
       label: fresh ? 'Start' : 'Continue',
-      hint: p.starsBack ? 'All sectors open' : next.name,
+      hint: nextGoal(p),
       onPick: () => app.openMap(),
       sound: 'start',
     },
+    ...(daily
+      ? [
+          {
+            id: 'daily',
+            label: 'Flight of the day',
+            hint: `${SECTORS[daily.sector].name}, ${TWISTS[daily.twist].name}`,
+            onPick: () => app.launchDaily(),
+            sound: 'start' as const,
+          },
+        ]
+      : []),
     { id: 'hangar', label: 'Hangar', hint: `${p.salvage} salvage`, onPick: () => app.openHangar() },
     { id: 'records', label: 'Records', hint: 'Scores and achievements', onPick: () => app.openRecords() },
     { id: 'help', label: 'How to fly', onPick: () => app.openOverlay('help') },

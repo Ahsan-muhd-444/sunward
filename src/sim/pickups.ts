@@ -34,6 +34,8 @@ export const updatePickups = (w: World, dt: number): void => {
       const k = 1 / Math.max(dist, 0.001);
       p.vx = damp(p.vx, dx * k * pull, 9, dt);
       p.vz = damp(p.vz, dz * k * pull, 9, dt);
+    } else if (p.stays) {
+      p.vx = p.vz = 0;
     } else if (isSalvage) {
       p.vx = damp(p.vx, 0, 2.2, dt);
       p.vz = damp(p.vz, 5.5, 2.2, dt);

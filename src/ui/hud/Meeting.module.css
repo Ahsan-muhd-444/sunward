@@ -1,0 +1,125 @@
+/* Like the cards of the gates, but in the colour of danger. */
+.meeting {
+  position: absolute;
+  inset: 0;
+  animation: leave 0.25s 2.5s both;
+}
+
+@keyframes leave {
+  to {
+    opacity: 0;
+  }
+}
+
+.room {
+  position: absolute;
+  top: calc(var(--safe-top) + 6em);
+  bottom: calc(var(--safe-bottom) + 13em);
+  left: calc(var(--safe-left) + 1.2em);
+  right: calc(var(--safe-right) + 1.2em);
+}
+
+.ring,
+.line {
+  position: absolute;
+  left: 0;
+  top: 0;
+  visibility: hidden;
+}
+
+.ring[data-on],
+.line[data-on] {
+  visibility: visible;
+}
+
+.ring {
+  border-radius: 50%;
+  will-change: transform;
+}
+
+.ring::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: 0.16em solid var(--red);
+  border-radius: 50%;
+  animation: close 0.4s var(--out) both;
+}
+
+@keyframes close {
+  from {
+    opacity: 0;
+    transform: scale(2.4);
+  }
+}
+
+.line {
+  width: 0.14em;
+  height: 1em;
+  margin-left: -0.07em;
+  background: var(--red);
+  transform-origin: 50% 0;
+  will-change: transform;
+}
+
+/* Without anything to point at, the card stands in the middle. */
+.card {
+  position: absolute;
+  left: 50%;
+  top: 20%;
+  width: max-content;
+  max-width: min(25em, 100cqw - 2.4em);
+  transform: translateX(-50%);
+}
+
+.card[data-at] {
+  left: 0;
+  top: 0;
+}
+
+.card > div {
+  padding: 0.75em 1.1em 0.85em;
+  background: rgb(4 13 16 / 0.88);
+  border-bottom: 0.18em solid var(--red);
+  border-radius: 0.2em 0.2em 0 0;
+  transform-origin: 50% 100%;
+  animation: unfold 0.35s 0.1s var(--out) both;
+}
+
+@keyframes unfold {
+  from {
+    opacity: 0;
+    transform: translateY(1em) scaleY(0.4);
+  }
+}
+
+.card strong {
+  display: block;
+  font-family: var(--display);
+  font-size: 2.7em;
+  font-weight: 900;
+  line-height: 0.95;
+  color: #ff7a80;
+}
+
+.card p {
+  margin-top: 0.3em;
+  font-size: 1.25em;
+  line-height: 1.3;
+}
+
+/* A phone has less room below the picture. */
+@container (height <= 45.3rem) {
+  .room {
+    top: calc(var(--safe-top) + 3.4em);
+    bottom: calc(var(--safe-bottom) + 6em);
+  }
+
+  .card strong {
+    font-size: 2.2em;
+  }
+
+  .card p {
+    font-size: 1.1em;
+  }
+}

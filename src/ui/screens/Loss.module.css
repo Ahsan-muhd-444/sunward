@@ -1,0 +1,171 @@
+.hits h2 {
+  font-size: 1.5rem;
+  font-weight: 700;
+  color: var(--dim);
+}
+
+.killer {
+  display: flex;
+  align-items: center;
+  gap: 1.4rem;
+  margin-top: 0.7rem;
+}
+
+.killer .face {
+  width: 8.4rem;
+}
+
+.killer b {
+  display: block;
+  font-family: var(--display);
+  font-size: 2.8rem;
+  font-weight: 900;
+  line-height: 0.95;
+  color: #ff7a80;
+}
+
+.killer p {
+  margin-top: 0.5rem;
+  font-size: 1.15rem;
+  line-height: 1.4;
+  text-wrap: balance;
+}
+
+.others {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 1.6rem;
+  margin-top: 1.1rem;
+  color: var(--dim);
+}
+
+.others li {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.others .small {
+  width: 2.8rem;
+}
+
+.way {
+  flex: 1;
+  min-width: 0;
+  max-width: 62rem;
+}
+
+/* An open hand, not a warning, so it stays calm. */
+.offer {
+  display: flex;
+  align-items: center;
+  gap: 1.6rem;
+  margin-top: 1.8rem;
+  padding-top: 1.4rem;
+  border-top: 0.08rem solid rgb(163 203 200 / 0.28);
+}
+
+.offer p {
+  flex: 1;
+  max-width: 34rem;
+  line-height: 1.45;
+  color: var(--dim);
+}
+
+.offer b {
+  font-weight: 400;
+  color: var(--bone);
+}
+
+@container (width <= 84rem) and (height > 45.3rem) {
+  .way {
+    flex: 0 0 100%;
+  }
+}
+
+/* The picture of the way is three times as wide as high, so the width makes it smaller. */
+@container (width <= 84rem) and (45.3rem < height <= 80rem) {
+  .way > :first-child {
+    width: min(100%, 42rem);
+    margin: 0 auto;
+  }
+
+  .killer .face {
+    width: 6rem;
+  }
+
+  .offer {
+    margin-top: 0.8rem;
+    padding-top: 0.9rem;
+  }
+}
+
+/* In a small window the offer is worth more than the numbers. */
+@container (width <= 84rem) and (45.3rem < height <= 66rem) {
+  .way:has(.offer) dl {
+    display: none;
+  }
+}
+
+@container (75rem < width <= 84rem) and (45.3rem < height <= 51rem) {
+  .way {
+    flex: 1;
+  }
+}
+
+@container (height <= 45.3rem) {
+  .way {
+    max-width: 32rem;
+  }
+
+  .hits h2 {
+    font-size: 1.1rem;
+  }
+
+  .killer {
+    gap: 0.8rem;
+    margin-top: 0.3rem;
+  }
+
+  .killer .face {
+    width: 5rem;
+  }
+
+  .killer b {
+    font-size: 1.9rem;
+  }
+
+  .killer p {
+    margin-top: 0.2rem;
+    font-size: max(0.95rem, var(--small));
+  }
+
+  .others {
+    margin-top: 0.5rem;
+    font-size: var(--small);
+  }
+
+  .others .small {
+    width: 2rem;
+  }
+
+  .offer {
+    margin-top: 0.7rem;
+    padding-top: 0.6rem;
+    gap: 1rem;
+  }
+
+  .offer p {
+    font-size: var(--small);
+  }
+}
+
+/* The smallest phones, held sideways: only the reason, the way and the offer. */
+@container (height <= 30.8rem) {
+  .hits h2,
+  .others,
+  .offer p span,
+  .way:has(.offer) dl {
+    display: none;
+  }
+}

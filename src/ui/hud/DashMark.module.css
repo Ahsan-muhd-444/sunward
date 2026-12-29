@@ -1,0 +1,29 @@
+.mark {
+  position: absolute;
+  left: -2.2em;
+  top: 0.9em;
+  width: 4.4em;
+  height: 0.34em;
+  border-radius: 1em;
+  overflow: hidden;
+  background: rgb(4 13 16 / 0.6);
+  opacity: 0;
+  transition: opacity 0.22s 0.16s;
+  will-change: transform;
+}
+
+.mark[data-on] {
+  opacity: 1;
+  transition: opacity 0.06s;
+}
+
+.mark i {
+  display: block;
+  height: 100%;
+  background: var(--mint);
+  transform-origin: 0 50%;
+}
+
+.mark[data-on] i {
+  background: rgb(181 232 234 / 0.75);
+}

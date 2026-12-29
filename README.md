@@ -8,7 +8,7 @@
 
 Sunward is a 3D space shooter that runs in the browser. Machines are building a black shell around
 the sun. You start at the frozen edge of the solar system, fly inward and break the shell open. After that
-you follow its pieces into the dark, to find out who built it.
+you follow its pieces into the dark, to find out who built it and what they wanted with all that light.
 
 Every model, planet, sound and song is made by code. There is no downloaded art or music in it.
 
@@ -41,21 +41,26 @@ All keys can be changed in the settings.
   on your ship.
 - Seven weapons with five levels each. Next to the right power, a weapon melts into a golden form.
 - 14 kinds of enemies. Each one needs a different answer.
+- A story about a child who draws the sun before she forgets how big it is. After every level there is a letter from
+  her, and three of them ask you to decide something.
+- A flight of the day, with one rule that is different, and three medals in every level.
 - An endless mode with a new boss every five waves.
 - Three ships and eleven upgrades for them.
-- 24 songs that get fuller when the fight gets wilder, and 70 sounds.
+- 24 songs that get fuller when the fight gets wilder, and 71 sounds.
 - 36 awards, ranks from S to D, a top ten and a photo mode.
-- Four difficulty levels. It is a hard game, so there is no shame in Cadet.
+- Easy, Medium and Hard. The first level teaches every key, one after the other, and waits until you have tried it.
+- It is free. There are no ads and there is nothing to buy.
 
-People played the first version and told me what they did not like: it was too easy, some rocks in the background looked
-like the dangerous ones, and the powers were a bit boring. Version 2 is my answer. What I changed and why is in the
-[game design](docs/02-game-design.md).
+People played version 1 and said it was too easy. So I made version 2 a lot harder, and that was a mistake: in the first
+level you got hit by things you could not avoid. Version 3 starts friendly, shows every danger before it hurts, and only gets
+really hard towards the end. What I changed and why is in the [game design](docs/02-game-design.md).
 
 ## Pictures
 
 | | |
 |---|---|
 | ![Title screen](docs/images/title.webp) | ![Star chart](docs/images/chart.webp) |
+| ![The first level explains the dash](docs/images/lesson.webp) | ![A letter from Noor, and a decision](docs/images/letter.webp) |
 | ![A fight in the ice ring, the first sector](docs/images/ice.webp) | ![Three gates with a power each](docs/images/gates.webp) |
 | ![Leviathan, the boss of the second sector](docs/images/leviathan.webp) | ![Anvil, the boss of the third sector](docs/images/anvil.webp) |
 | ![Ash and Ember, the bosses of the fourth sector](docs/images/twins.webp) | ![Eclipse, the boss in front of the sun](docs/images/eclipse.webp) |

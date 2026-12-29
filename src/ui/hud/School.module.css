@@ -1,0 +1,189 @@
+/* Large, because everything else waits until it has been read. */
+.task {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 9%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2em;
+  padding: 2.2em 2em 2.6em;
+  /* Half as high as the box, so it has no edge. */
+  background: radial-gradient(46em 50% at 50% 50%, rgb(4 13 16 / 0.86), rgb(4 13 16 / 0.6) 52%, transparent);
+  animation: come 0.45s var(--out);
+}
+
+@keyframes come {
+  from {
+    opacity: 0;
+    transform: translateY(-1.2em);
+  }
+}
+
+.words {
+  display: grid;
+  gap: 0.35em;
+}
+
+.words strong {
+  font-family: var(--display);
+  font-size: 4.2em;
+  font-weight: 900;
+  line-height: 0.95;
+  color: var(--sun-1);
+}
+
+.words p {
+  font-size: 1.35em;
+  line-height: 1.35;
+  animation: turn 0.35s var(--out);
+}
+
+.words p[data-help] {
+  color: var(--ice);
+}
+
+@keyframes turn {
+  from {
+    opacity: 0;
+    transform: translateX(-0.8em);
+  }
+}
+
+.words small {
+  margin-top: 0.3em;
+  font-size: 1em;
+  color: var(--dim);
+}
+
+/* ------------------------------------------------------------ keys */
+
+.cap {
+  display: grid;
+  place-items: center;
+  min-width: 2.1em;
+  height: 2.1em;
+  padding: 0 0.6em;
+  font-family: var(--text);
+  font-size: 2em;
+  line-height: 1;
+  white-space: nowrap;
+  color: var(--bone);
+  background: var(--ink-3);
+  border-radius: 0.24em;
+  box-shadow:
+    inset 0 0 0 0.05em rgb(163 203 200 / 0.5),
+    0 0.16em 0 rgb(163 203 200 / 0.38);
+  transition:
+    transform 0.06s,
+    background 0.12s,
+    color 0.12s,
+    box-shadow 0.06s;
+}
+
+/* It asks to be pressed. */
+.task:not([data-done]) > .cap:not([data-down]) {
+  animation: ask 1.3s ease-in-out infinite;
+}
+
+@keyframes ask {
+  0%,
+  62%,
+  100% {
+    transform: none;
+  }
+  76% {
+    transform: translateY(0.13em);
+  }
+}
+
+.cap[data-down],
+.task[data-done] .cap {
+  color: var(--ink);
+  background: var(--mint);
+  transform: translateY(0.12em);
+  box-shadow:
+    inset 0 0 0 0.05em var(--mint),
+    0 0.04em 0 rgb(163 203 200 / 0.38);
+}
+
+.cross {
+  display: grid;
+  grid-template-columns: repeat(3, auto);
+  gap: 0.55em 0.4em;
+}
+
+.cross .cap {
+  font-size: 1.6em;
+  padding: 0;
+}
+
+.cross [data-key='up'] {
+  grid-area: 1 / 2;
+}
+
+.cross [data-key='left'] {
+  grid-area: 2 / 1;
+}
+
+.cross [data-key='down'] {
+  grid-area: 2 / 2;
+}
+
+.cross [data-key='right'] {
+  grid-area: 2 / 3;
+}
+
+/* ------------------------------------------------------------ done */
+
+.task[data-done] {
+  opacity: 0;
+  transition: opacity 0.3s 0.5s;
+}
+
+.task[data-done] strong {
+  color: var(--mint);
+}
+
+.task[data-done] p {
+  visibility: hidden;
+}
+
+/* A phone, or a small window. */
+@container (height <= 45.3rem) or (width <= 70em) {
+  .task {
+    top: 5%;
+    gap: 1.4em;
+    padding: 1.4em 1.4em 1.8em;
+  }
+
+  .words strong {
+    font-size: 3em;
+  }
+
+  .words p {
+    font-size: 1.15em;
+  }
+
+  .cap {
+    font-size: 1.6em;
+  }
+
+  .cross .cap {
+    font-size: 1.25em;
+  }
+}
+
+/* An upright window: the keys stand above the words. */
+@container (aspect-ratio < 1) {
+  .task {
+    top: 12%;
+    flex-direction: column;
+    text-align: center;
+  }
+
+  .words {
+    justify-items: center;
+  }
+}

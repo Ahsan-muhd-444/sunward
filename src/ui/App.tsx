@@ -14,6 +14,7 @@ import { Awards } from './screens/Awards';
 import { Cover } from './screens/Cover';
 import { Ending } from './screens/Ending';
 import { Hangar } from './screens/Hangar';
+import { Letter } from './screens/Letter';
 import { Loading } from './screens/Loading';
 import { PictureLost } from './screens/PictureLost';
 import { Records } from './screens/Records';
@@ -51,6 +52,7 @@ export const App = () => {
         {screen === 'hangar' && <Hangar />}
         {screen === 'records' && <Records />}
         {screen === 'results' && <Results />}
+        {screen === 'letter' && <Letter />}
         {screen === 'ending' && <Ending />}
         {screen === 'run' && <Hud hidden={front !== undefined} />}
       </div>
