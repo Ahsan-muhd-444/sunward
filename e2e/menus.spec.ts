@@ -150,7 +150,7 @@ test('the hangar: buy, choose a weapon, swap a power, change the ship, and find 
   const saved = () =>
     page.evaluate(
       () =>
-        JSON.parse(localStorage.getItem('sunward:profile')!) as {
+        JSON.parse(localStorage.getItem('sunward:profile-3')!) as {
           salvage: number;
           ship: string;
           upgrades: Record<string, number>;
@@ -213,6 +213,20 @@ test('settings work at once and are remembered', async ({ game, page }) => {
   await expect(page.getByRole('switch', { name: /Fire on its own/ })).toBeChecked();
   await expect(page.getByLabel('Music')).toHaveValue('0.7');
   await expect(game.button('Nova, first key: Q')).toBeVisible();
+});
+
+test('who has played before version 3 starts at level 1 again, with the same settings', async ({ game, page }) => {
+  await page.addInitScript(() => {
+    if (localStorage.length > 0) return;
+    const won = { cleared: true, rank: 'A', score: 98000, time: 171, difficulty: 'pilot' };
+    localStorage.setItem('sunward:profile', JSON.stringify({ salvage: 2150, sectors: { rime: won, tempest: won } }));
+    localStorage.setItem('sunward:settings', JSON.stringify({ hudScale: 1.2 }));
+  });
+  await game.start();
+  await expect(game.button(/^Start.*Rime Belt/)).toBeVisible();
+  await expect(game.button(/^Flight of the day/)).toHaveCount(0);
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('sunward:settings')!).hudScale)).toBe(1.2);
+  expect(await page.evaluate(() => localStorage.getItem('sunward:profile'))).toContain('2150');
 });
 
 test('a damaged save does not stop the game', async ({ game, page }) => {

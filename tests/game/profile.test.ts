@@ -261,7 +261,26 @@ describe('saving in the browser', () => {
     vi.resetModules();
     const second = await withStorage(storage);
     expect(second.profile.get()).toMatchObject({ salvage: 777, learned: ['move'] });
-    expect([...data.keys()]).toEqual(['sunward:profile']);
+    expect([...data.keys()]).toEqual(['sunward:profile-3']);
+  });
+
+  it('everybody starts again once: a save from before the new start is not read, and not touched either', async () => {
+    const old = JSON.stringify({
+      salvage: 2150,
+      sectors: { rime: { cleared: true, rank: 'A', score: 98000, time: 171 } },
+    });
+    const data = new Map([['sunward:profile', old]]);
+    const storage = {
+      getItem: (k: string) => data.get(k) ?? null,
+      setItem: (k: string, v: string) => void data.set(k, v),
+    };
+    const m = await withStorage(storage);
+    expect(m.profile.get()).toEqual(m.newProfile());
+    m.profile.set({ salvage: 40 });
+    expect(data.get('sunward:profile')).toBe(old);
+    vi.resetModules();
+    // Only once. What was won after that is still there the next time.
+    expect((await withStorage(storage)).profile.get().salvage).toBe(40);
   });
 
   it('survives a damaged save', async () => {

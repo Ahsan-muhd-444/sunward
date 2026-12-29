@@ -24,7 +24,7 @@ Those computers are smaller than my laptop and have no graphics card, so the pro
 why each of the five browser tests gets its own computer there, and the unit tests are split between three.
 
 When a new version is online, I let a script open it at its real address: as a computer, as a phone, and as somebody
-who comes back with a save from version 1. It flies for a few seconds each time and looks for errors and missing files.
+who comes back with an old save. It flies for a few seconds each time and looks for errors and missing files.
 
 ## Run the tests yourself
 

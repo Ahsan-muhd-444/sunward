@@ -79,6 +79,10 @@ At a checkpoint the rules put everything that matters into one small object: the
 fired. A lost flight starts again from that object. It is saved as well, so you can close the browser and go on
 tomorrow.
 
+The save is a piece of text in the browser of the player. With version 3 everybody starts at level 1 again, because the
+levels and the story are new. For that the save got a new name (`SAVE` in `src/game/profile.ts`). The old one stays where it is,
+and the game does not read it any more. Settings have their own save, so nobody has to set the keys or the sound again.
+
 ## The flight of the day
 
 There is no server. The date is the seed, so everybody gets the same level and the same rocks on the same day.

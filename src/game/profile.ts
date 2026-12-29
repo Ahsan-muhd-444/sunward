@@ -286,8 +286,14 @@ export const readProfile = (raw: unknown): Profile => {
   return p;
 };
 
-export const profile = new Store<Profile>(readProfile(load('profile')));
-profile.subscribe(() => save('profile', profile.get()));
+/**
+ * With version 3 everybody starts at level 1 again, because the levels, the modes and the story are new.
+ * Another name for the save is all it takes. The old save stays in the browser, and nobody reads it.
+ */
+export const SAVE = 'profile-3';
+
+export const profile = new Store<Profile>(readProfile(load(SAVE)));
+profile.subscribe(() => save(SAVE, profile.get()));
 
 // ---------------------------------------------------------------- rules around the profile
 

@@ -67,9 +67,10 @@ export class Game {
         link.call(this, program);
       };
       if (localStorage.length > 0) return;
-      if (typeof data === 'string') localStorage.setItem('sunward:profile', data);
+      if (typeof data === 'string') localStorage.setItem('sunward:profile-3', data);
       else
-        for (const [key, value] of Object.entries(data)) localStorage.setItem(`sunward:${key}`, JSON.stringify(value));
+        for (const [key, value] of Object.entries(data))
+          localStorage.setItem(`sunward:${key === 'profile' ? 'profile-3' : key}`, JSON.stringify(value));
     }, saved);
     await this.page.goto(url);
     await this.loaded();

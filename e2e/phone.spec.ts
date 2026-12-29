@@ -71,7 +71,7 @@ test('the first tap shows what an upgrade does, and the second one buys it', asy
   const magnet = page.getByRole('button', { name: /^Salvage magnet/ });
   const owned = (): Promise<unknown> =>
     page.evaluate(() => {
-      const saved = JSON.parse(localStorage.getItem('sunward:profile')!);
+      const saved = JSON.parse(localStorage.getItem('sunward:profile-3')!);
       return { magnet: saved.upgrades.magnet ?? 0, salvage: saved.salvage };
     });
   await magnet.tap();

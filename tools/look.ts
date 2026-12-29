@@ -48,8 +48,10 @@ try {
   );
   if (process.env.STORE) {
     await context.addInitScript((data) => {
-      for (const [k, v] of Object.entries(JSON.parse(data) as Record<string, unknown>))
+      for (const [name, v] of Object.entries(JSON.parse(data) as Record<string, unknown>)) {
+        const k = name === 'profile' ? 'profile-3' : name;
         if (localStorage.getItem(`sunward:${k}`) === null) localStorage.setItem(`sunward:${k}`, JSON.stringify(v));
+      }
     }, process.env.STORE);
   }
   await page.goto(process.env.URL ?? 'http://localhost:5173/');

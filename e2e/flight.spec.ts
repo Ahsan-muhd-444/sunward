@@ -58,7 +58,7 @@ test('the first flight teaches, and nothing attacks until it was tried', async (
 
   // Both lessons are over for good, even if the window is closed right now.
   const learned = (): Promise<string[]> =>
-    page.evaluate(() => (JSON.parse(localStorage.getItem('sunward:profile')!) as { learned: string[] }).learned);
+    page.evaluate(() => (JSON.parse(localStorage.getItem('sunward:profile-3')!) as { learned: string[] }).learned);
   expect(await learned()).toEqual(['move', 'fire']);
 
   // Somebody who has flown before goes straight on.
@@ -212,7 +212,7 @@ test('a sector from the first wave to the result, which opens the next one', asy
   expect(await page.evaluate(() => window.sunward.state.get().sector)).toBe('tempest');
   const saved = await page.evaluate(
     () =>
-      JSON.parse(localStorage.getItem('sunward:profile')!) as {
+      JSON.parse(localStorage.getItem('sunward:profile-3')!) as {
         sectors: { rime?: { cleared: boolean } };
         salvage: number;
       },

@@ -63,7 +63,7 @@ try {
   await page.addInitScript(
     ([q, profile]) => {
       localStorage.setItem('sunward:settings', JSON.stringify({ quality: q }));
-      localStorage.setItem('sunward:profile', JSON.stringify(profile));
+      localStorage.setItem('sunward:profile-3', JSON.stringify(profile));
     },
     [quality, process.env.LESSON === '1' ? {} : seasoned] as const,
   );

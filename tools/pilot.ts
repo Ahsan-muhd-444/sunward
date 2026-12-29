@@ -55,7 +55,8 @@ export const openGame = async (
     isMobile: touch,
   });
   await page.addInitScript((data) => {
-    for (const [key, value] of Object.entries(data)) localStorage.setItem(`sunward:${key}`, JSON.stringify(value));
+    for (const [key, value] of Object.entries(data))
+      localStorage.setItem(`sunward:${key === 'profile' ? 'profile-3' : key}`, JSON.stringify(value));
   }, store);
   await page.goto(process.env.URL ?? 'http://localhost:5173/');
   await page.waitForFunction('window.sunward?.state.get().ready', null, { timeout: 60_000 });
